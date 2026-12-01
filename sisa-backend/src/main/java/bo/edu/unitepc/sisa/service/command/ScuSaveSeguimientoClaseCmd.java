@@ -126,6 +126,13 @@ public class ScuSaveSeguimientoClaseCmd {
         seguimiento.setEstadoCumplimiento(request.estadoCumplimiento());
         seguimiento.setCumplimientoScore(request.estadoCumplimiento().getScore());
         seguimiento.setObservacionesDocente(request.observacionesDocente());
+        seguimiento.setSaberesCumplidos(request.saberesCumplidos() != null ? request.saberesCumplidos() : Boolean.TRUE);
+        seguimiento.setInstrumentosCumplidos(request.instrumentosCumplidos() != null ? request.instrumentosCumplidos() : Boolean.TRUE);
+        seguimiento.setMotivoDificultad(
+                request.motivoDificultad() != null && !request.motivoDificultad().isBlank()
+                        ? request.motivoDificultad().trim()
+                        : null
+        );
 
         if (seguimiento.getId() != null) {
             seguimiento.setActualizadoEn(OffsetDateTime.now());
@@ -176,7 +183,10 @@ public class ScuSaveSeguimientoClaseCmd {
                 s.getObservacionesDocente(),
                 planClaseEstado,
                 s.getCreadoEn(),
-                s.getActualizadoEn()
+                s.getActualizadoEn(),
+                s.getSaberesCumplidos(),
+                s.getInstrumentosCumplidos(),
+                s.getMotivoDificultad()
         );
     }
 }

@@ -39,5 +39,31 @@ public record SeguimientoClaseDto(
         String observacionesDocente,
         String planClaseEstadoActualizado,
         OffsetDateTime creadoEn,
-        OffsetDateTime actualizadoEn
-) {}
+        OffsetDateTime actualizadoEn,
+        Boolean saberesCumplidos,
+        Boolean instrumentosCumplidos,
+        String motivoDificultad
+) {
+    public SeguimientoClaseDto(
+            Long id, Long sesionMatriz7Id, String materiaCodigo, String carreraCodigo,
+            String docenteCi, LocalDate fechaEjecucion, TipoSesion tipoClase, String comision,
+            String temaOficial, String temaEjecutado, List<String> recursosPlanificados,
+            List<String> recursosUtilizados, Boolean momentoInicioCumplido,
+            Boolean momentoDesarrolloCumplido, Boolean momentoCierreCumplido,
+            Boolean secuenciaIntroduccion, Boolean secuenciaResultados,
+            Boolean secuenciaContenidos, Boolean secuenciaCuerpo, Boolean secuenciaCierre,
+            EstadoCumplimientoTema estadoCumplimiento, BigDecimal cumplimientoScore,
+            String observacionesDocente, String planClaseEstadoActualizado,
+            OffsetDateTime creadoEn, OffsetDateTime actualizadoEn
+    ) {
+        this(
+                id, sesionMatriz7Id, materiaCodigo, carreraCodigo, docenteCi, fechaEjecucion,
+                tipoClase, comision, temaOficial, temaEjecutado, recursosPlanificados,
+                recursosUtilizados, momentoInicioCumplido, momentoDesarrolloCumplido,
+                momentoCierreCumplido, secuenciaIntroduccion, secuenciaResultados,
+                secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
+                cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
+                creadoEn, actualizadoEn, Boolean.TRUE, Boolean.TRUE, null
+        );
+    }
+}

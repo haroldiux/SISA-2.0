@@ -15331,6 +15331,10 @@ document.addEventListener('change', (e) => {
   let activeAttendanceCareerFilter = 'ALL';
   let activeRosterStudents = [];
   let cumulativeAttendanceMetrics = {}; // studentCode -> AsistenciaEstudianteResumenDto
+  let cumulativeAttendanceSummary = null;
+  let activeAttendanceRiskFilter = 'ALL'; // 'ALL' | 'CRITICO' | 'ATENCION'
+  let activeAttendanceSearchTerm = '';
+  let activeApoyoStudentContext = null;
 
   const BOLIVIAN_PATERNAL_SURNAMES = [
     'Mamani', 'Condori', 'Quispe', 'Flores', 'Rodriguez',
@@ -15640,9 +15644,43 @@ document.addEventListener('change', (e) => {
       return;
     }
 
-    const displayStudents = (activeAttendanceCareerFilter === 'ALL')
+    const careerStudents = (activeAttendanceCareerFilter === 'ALL')
       ? students
       : students.filter(s => s.carreraCodigo === activeAttendanceCareerFilter);
+
+    if (typeof window.renderAttendanceAlertsSummary === 'function') {
+      window.renderAttendanceAlertsSummary(careerStudents);
+    }
+
+    const searchQ = (activeAttendanceSearchTerm || '').trim().toLowerCase();
+    const displayStudents = careerStudents.filter(s => {
+      if (searchQ) {
+        const hay = `${s.code || ''} ${s.fullName || ''} ${s.carreraCodigo || ''}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      if (activeAttendanceRiskFilter !== 'ALL') {
+        const cum = cumulativeAttendanceMetrics[s.code];
+        const level = (cum && cum.nivelAlerta) ? cum.nivelAlerta : 'NORMAL';
+        if (activeAttendanceRiskFilter === 'CRITICO' && level !== 'CRITICO') return false;
+        if (activeAttendanceRiskFilter === 'ATENCION' && level !== 'ATENCION' && !(cum && cum.atrasosRecurrentes)) return false;
+      }
+      return true;
+    });
+
+    if (displayStudents.length === 0) {
+      container.innerHTML = `
+        <div class="p-8 text-center text-slate-500 dark:text-slate-400">
+          <p class="font-bold text-sm text-slate-700 dark:text-slate-200">No hay estudiantes que coincidan con el filtro aplicado</p>
+          <p class="text-xs mt-1">Ajusta la búsqueda o vuelve a la vista completa de la nómina.</p>
+          <button type="button" onclick="window.setAttendanceRiskFilter('ALL'); const si=document.getElementById('asistencia-student-search'); if(si){si.value='';} window.setAttendanceSearchTerm('');" class="mt-3 px-3.5 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">
+            Mostrar Toda la Nómina
+          </button>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      window.updateAttendanceLiveKPIs();
+      return;
+    }
 
     displayStudents.forEach(s => {
       if (!currentAttendanceSession.estudiantes[s.code]) {
@@ -15682,7 +15720,7 @@ document.addEventListener('change', (e) => {
               <th class="py-3 px-3 w-28 text-center">Carrera</th>
               <th class="py-3 px-4 text-center w-64">Marcación de Asistencia</th>
               <th class="py-3 px-4">Observaciones / Justificación</th>
-              <th class="py-3 px-3 w-44 text-center" title="Cumplimiento de asistencia mínima requerida para rendir evaluaciones finales (Art. 42 Reglamento UNITEPC)">Estado Regla 80% (Habilitación)</th>
+              <th class="py-3 px-3 w-52 text-center" title="Cumplimiento reglamentario 80%, alertas tempranas de faltas o atrasos y registro de apoyo">Resumen, Alertas &amp; Apoyo</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -15727,29 +15765,66 @@ document.addEventListener('change', (e) => {
         const cum = cumulativeAttendanceMetrics[s.code];
         const pct = (cum && typeof cum.porcentajeAsistencia === 'number') ? cum.porcentajeAsistencia : 100;
         const isHabilitado = (cum && cum.cumpleNormativa80Pct !== undefined) ? cum.cumpleNormativa80Pct : (pct >= 80);
+        const nivelAlerta = (cum && cum.nivelAlerta) ? cum.nivelAlerta : (isHabilitado ? 'NORMAL' : 'CRITICO');
+        const faltasConsec = (cum && cum.faltasConsecutivas) ? cum.faltasConsecutivas : 0;
+        const atrasosRec = Boolean(cum && cum.atrasosRecurrentes);
+        const accionesCount = (cum && cum.accionesCount) ? cum.accionesCount : 0;
+        const motivoAlerta = (cum && cum.motivoAlerta) ? cum.motivoAlerta : '';
 
         let cumBadgeHtml = '';
-        if (isHabilitado) {
+        if (!isHabilitado || nivelAlerta === 'CRITICO') {
+          const labelTxt = !isHabilitado ? `Inhabilitado (${pct}%)` : `Riesgo Crítico (${pct}%)`;
+          cumBadgeHtml = `
+            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-800 flex items-center justify-center gap-1.5 shadow-2xs" title="${motivoAlerta || 'Estudiante en alerta crítica de asistencia'}">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-600"></i>
+              <span>${labelTxt}</span>
+            </span>
+          `;
+        } else if (nivelAlerta === 'ATENCION') {
+          cumBadgeHtml = `
+            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-amber-50 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800 flex items-center justify-center gap-1.5 shadow-2xs" title="${motivoAlerta || 'Seguimiento preventivo de asistencia'}">
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Preventivo (${pct}%)</span>
+            </span>
+          `;
+        } else {
           cumBadgeHtml = `
             <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center gap-1.5 shadow-2xs" title="Asistencia acumulada: ${pct}% (Mínimo requerido: 80% según Reglamento UNITEPC) • Estudiante habilitado a evaluaciones">
               <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
               <span>Habilitado (${pct}%)</span>
             </span>
           `;
-        } else {
-          cumBadgeHtml = `
-            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-800 flex items-center justify-center gap-1.5 animate-pulse shadow-2xs" title="Asistencia acumulada: ${pct}% (< 80% requerido por UNITEPC) • Estudiante inhabilitado por inasistencias">
-              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-600"></i>
-              <span>Inhabilitado (${pct}%)</span>
-            </span>
-          `;
         }
 
+        let extraAlertChips = '';
+        if (faltasConsec >= 3) {
+          extraAlertChips += `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">🔥 ${faltasConsec} faltas seg.</span>`;
+        } else if (faltasConsec === 2) {
+          extraAlertChips += `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-black">⚠️ 2 faltas seg.</span>`;
+        }
+        if (atrasosRec) {
+          extraAlertChips += `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 text-[9px] font-bold">⏰ ${cum.atrasos} atrasos rec.</span>`;
+        }
+
+        const statsLine = cum
+          ? `<div class="text-[10px] font-mono text-slate-400 mt-0.5">P:${cum.presentes} · F:${cum.faltas} · A:${cum.atrasos} · L:${cum.licencias}</div>`
+          : '';
+
+        const apoyoBtnLabel = accionesCount > 0 ? `Apoyo (${accionesCount})` : 'Apoyo';
+        const apoyoBtnClass = accionesCount > 0
+          ? 'bg-teal-600 text-white hover:bg-teal-700'
+          : (nivelAlerta !== 'NORMAL'
+            ? 'bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+            : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700');
+
         html += `
-          <tr id="row-student-${s.code}" class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+          <tr id="row-student-${s.code}" class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors ${nivelAlerta === 'CRITICO' ? 'bg-rose-50/30 dark:bg-rose-950/10' : ''}">
             <td class="py-2.5 px-3 text-center font-bold text-slate-400 text-xs">${globalIdx++}</td>
             <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-700 dark:text-slate-300 text-xs">${s.code}</td>
-            <td class="py-2.5 px-4 font-semibold text-slate-900 dark:text-white text-xs">${s.fullName}</td>
+            <td class="py-2.5 px-4 font-semibold text-slate-900 dark:text-white text-xs">
+              <div>${s.fullName}</div>
+              ${statsLine}
+            </td>
             <td class="py-2.5 px-3 text-center">
               <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isTelecom ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'}">${careerCode}</span>
             </td>
@@ -15765,7 +15840,14 @@ document.addEventListener('change', (e) => {
               <input type="text" id="obs-${s.code}" value="${obs}" placeholder="${estado === 'ATRASO' ? 'Motivo de atraso (opcional)...' : (estado === 'LICENCIA' ? 'Nro. justificación / permiso (opcional)...' : (estado === 'FALTA' ? 'Motivo de inasistencia (opcional)...' : 'Observación (opcional)...'))}" class="w-full px-2.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 outline-none transition-all" oninput="window.setStudentAttendanceObs('${s.code}', this.value)">
             </td>
             <td class="py-2.5 px-3 text-center">
-              ${cumBadgeHtml}
+              <div class="flex flex-col items-center gap-1">
+                ${cumBadgeHtml}
+                ${extraAlertChips ? `<div class="flex flex-wrap items-center justify-center gap-1">${extraAlertChips}</div>` : ''}
+                <button type="button" onclick="window.openStudentApoyoModal('${s.code}')" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${apoyoBtnClass} flex items-center gap-1 cursor-pointer transition-colors" title="Registrar o consultar acciones tempranas de apoyo estudiantil">
+                  <i data-lucide="heart-handshake" class="w-3 h-3"></i>
+                  <span>${apoyoBtnLabel}</span>
+                </button>
+              </div>
             </td>
           </tr>
         `;
@@ -16085,6 +16167,7 @@ document.addEventListener('change', (e) => {
       if (res.ok) {
         const json = await res.json();
         const summary = json.data || json;
+        cumulativeAttendanceSummary = summary || null;
         if (summary && summary.estudiantesResumen) {
           cumulativeAttendanceMetrics = {};
           summary.estudiantesResumen.forEach(er => {
@@ -16094,6 +16177,316 @@ document.addEventListener('change', (e) => {
         }
       }
     } catch (e) {}
+  };
+
+  function escHtmlSafe(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  window.renderAttendanceAlertsSummary = function(careerStudents) {
+    const list = Array.isArray(careerStudents)
+      ? careerStudents
+      : ((activeAttendanceCareerFilter === 'ALL')
+          ? activeRosterStudents
+          : activeRosterStudents.filter(s => s.carreraCodigo === activeAttendanceCareerFilter));
+
+    let critico = 0;
+    let atencion = 0;
+    let atrasosRec = 0;
+    list.forEach(s => {
+      const cum = cumulativeAttendanceMetrics[s.code];
+      if (!cum) return;
+      if (cum.nivelAlerta === 'CRITICO' || cum.cumpleNormativa80Pct === false) critico++;
+      else if (cum.nivelAlerta === 'ATENCION') atencion++;
+      if (cum.atrasosRecurrentes) atrasosRec++;
+    });
+
+    const elTotal = document.getElementById('alerta-count-total');
+    const elCrit = document.getElementById('alerta-count-critico');
+    const elAten = document.getElementById('alerta-count-atencion');
+    const elAtr = document.getElementById('alerta-count-atrasos');
+    if (elTotal) elTotal.textContent = String(list.length);
+    if (elCrit) elCrit.textContent = String(critico);
+    if (elAten) elAten.textContent = String(atencion);
+    if (elAtr) elAtr.textContent = String(atrasosRec);
+  };
+
+  window.setAttendanceRiskFilter = function(level) {
+    activeAttendanceRiskFilter = level || 'ALL';
+    const styles = {
+      ALL: activeAttendanceRiskFilter === 'ALL'
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 cursor-pointer transition-colors'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors',
+      CRITICO: activeAttendanceRiskFilter === 'CRITICO'
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-600 text-white shadow-xs cursor-pointer transition-colors'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 cursor-pointer transition-colors',
+      ATENCION: activeAttendanceRiskFilter === 'ATENCION'
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-white shadow-xs cursor-pointer transition-colors'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 cursor-pointer transition-colors'
+    };
+    ['ALL', 'CRITICO', 'ATENCION'].forEach(k => {
+      const btn = document.getElementById('btn-risk-filter-' + k);
+      if (btn) btn.className = styles[k];
+    });
+    window.renderAttendanceRoster(activeRosterStudents);
+  };
+
+  window.setAttendanceSearchTerm = function(term) {
+    activeAttendanceSearchTerm = term || '';
+    window.renderAttendanceRoster(activeRosterStudents);
+  };
+
+  window.exportAttendanceRiskCsv = function() {
+    const careerStudents = (activeAttendanceCareerFilter === 'ALL')
+      ? activeRosterStudents
+      : activeRosterStudents.filter(s => s.carreraCodigo === activeAttendanceCareerFilter);
+
+    const rows = careerStudents.map(s => {
+      const cum = cumulativeAttendanceMetrics[s.code] || {};
+      return {
+        codigo: s.code,
+        nombre: s.fullName || '',
+        carrera: s.carreraCodigo || 'CARSIS',
+        sesiones: cum.totalSesiones || 0,
+        presentes: cum.presentes || 0,
+        faltas: cum.faltas || 0,
+        atrasos: cum.atrasos || 0,
+        licencias: cum.licencias || 0,
+        porcentaje: cum.porcentajeAsistencia !== undefined ? cum.porcentajeAsistencia : 100,
+        faltasConsecutivas: cum.faltasConsecutivas || 0,
+        nivelAlerta: cum.nivelAlerta || 'NORMAL',
+        motivo: cum.motivoAlerta || '',
+        acciones: cum.accionesCount || 0
+      };
+    }).filter(r => r.nivelAlerta !== 'NORMAL' || r.faltas > 0 || r.atrasos > 0);
+
+    if (rows.length === 0) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('Sin estudiantes con faltas, atrasos o alertas registradas para exportar.');
+      }
+      return;
+    }
+
+    const header = ['Codigo', 'Estudiante', 'Carrera', 'Sesiones', 'Presentes', 'Faltas', 'Atrasos', 'Licencias', '% Asistencia', 'Faltas Consecutivas', 'Nivel Alerta', 'Motivo', 'Acciones Apoyo'];
+    const csvSafe = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [header.join(',')].concat(rows.map(r => [
+      csvSafe(r.codigo), csvSafe(r.nombre), csvSafe(r.carrera),
+      r.sesiones, r.presentes, r.faltas, r.atrasos, r.licencias, r.porcentaje,
+      r.faltasConsecutivas, csvSafe(r.nivelAlerta), csvSafe(r.motivo), r.acciones
+    ].join(',')));
+
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const ctx = (typeof resolveActiveSeguimientoContext === 'function') ? resolveActiveSeguimientoContext() : { materiaCodigo: 'MATERIA' };
+    link.href = url;
+    link.download = `Alertas_Asistencia_${ctx.materiaCodigo}_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    if (typeof window.showToast === 'function') {
+      window.showToast(`✓ Reporte de riesgo descargado (${rows.length} estudiante(s))`);
+    }
+  };
+
+  window.openStudentApoyoModal = function(studentCode) {
+    const modal = document.getElementById('modal-student-apoyo');
+    if (!modal) return;
+    const student = activeRosterStudents.find(s => s.code === studentCode) || { code: studentCode, fullName: studentCode, carreraCodigo: 'CARSIS' };
+    const cum = cumulativeAttendanceMetrics[studentCode] || {};
+    const ctx = (typeof resolveActiveSeguimientoContext === 'function') ? resolveActiveSeguimientoContext() : { materiaCodigo: 'SIS-213', materia: {} };
+
+    activeApoyoStudentContext = {
+      materiaCodigo: ctx.materiaCodigo,
+      materiaNombre: (ctx.materia && ctx.materia.nombre) ? ctx.materia.nombre : ctx.materiaCodigo,
+      carreraCodigo: student.carreraCodigo || ctx.carreraCodigo || 'CARSIS',
+      estudianteCodigo: student.code,
+      estudianteNombre: student.fullName || student.code
+    };
+
+    const elName = document.getElementById('apoyo-modal-student-name');
+    const elMeta = document.getElementById('apoyo-modal-student-meta');
+    const elBanner = document.getElementById('apoyo-modal-alert-banner');
+    const elAlertTxt = document.getElementById('apoyo-modal-alert-text');
+    const elStats = document.getElementById('apoyo-modal-stats-pill');
+
+    if (elName) elName.textContent = activeApoyoStudentContext.estudianteNombre;
+    if (elMeta) elMeta.textContent = `${activeApoyoStudentContext.estudianteCodigo} • ${activeApoyoStudentContext.carreraCodigo} • ${activeApoyoStudentContext.materiaCodigo}`;
+
+    const pct = cum.porcentajeAsistencia !== undefined ? cum.porcentajeAsistencia : 100;
+    const nivel = cum.nivelAlerta || 'NORMAL';
+    if (elAlertTxt) {
+      elAlertTxt.textContent = cum.motivoAlerta
+        ? `${nivel}: ${cum.motivoAlerta}`
+        : `Asistencia acumulada actual: ${pct}%`;
+    }
+    if (elBanner) {
+      elBanner.className = nivel === 'CRITICO'
+        ? 'px-4 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800 text-xs flex flex-wrap items-center justify-between gap-2'
+        : (nivel === 'ATENCION'
+          ? 'px-4 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 text-xs flex flex-wrap items-center justify-between gap-2'
+          : 'px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-800/60 text-xs flex flex-wrap items-center justify-between gap-2');
+    }
+    if (elStats) {
+      elStats.textContent = `Asist: ${pct}% · P:${cum.presentes || 0} F:${cum.faltas || 0} A:${cum.atrasos || 0} L:${cum.licencias || 0}`;
+    }
+
+    const selAlerta = document.getElementById('apoyo-tipo-alerta');
+    if (selAlerta) {
+      if ((cum.faltasConsecutivas || 0) >= 2) selAlerta.value = 'FALTAS_CONSECUTIVAS';
+      else if (cum.atrasosRecurrentes) selAlerta.value = 'ATRASOS_RECURRENTES';
+      else if (cum.cumpleNormativa80Pct === false) selAlerta.value = 'BAJA_ASISTENCIA_80';
+      else selAlerta.value = 'PREVENTIVO';
+    }
+    const detalleInput = document.getElementById('apoyo-detalle-input');
+    if (detalleInput) detalleInput.value = '';
+
+    modal.classList.remove('hidden');
+    if (window.lucide) window.lucide.createIcons();
+    window.loadStudentApoyoHistory(activeApoyoStudentContext.materiaCodigo, activeApoyoStudentContext.estudianteCodigo);
+  };
+
+  window.closeStudentApoyoModal = function() {
+    const modal = document.getElementById('modal-student-apoyo');
+    if (modal) modal.classList.add('hidden');
+  };
+
+  window.fillApoyoTemplate = function(txt) {
+    const el = document.getElementById('apoyo-detalle-input');
+    if (el) {
+      el.value = txt;
+      el.focus();
+    }
+  };
+
+  window.loadStudentApoyoHistory = async function(materiaCodigo, studentCode) {
+    const listEl = document.getElementById('apoyo-modal-history-list');
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="text-slate-400 italic py-2">Cargando historial de seguimiento...</div>';
+
+    try {
+      const token = localStorage.getItem('scu_access_token');
+      const headers = token && token !== 'demo_token' ? { 'Authorization': 'Bearer ' + token } : {};
+      const res = await fetch(`/api/v1/asistencias/acciones-estudiantiles/materia/${encodeURIComponent(materiaCodigo)}?gestionCodigo=2-2026&estudianteCodigo=${encodeURIComponent(studentCode)}`, { headers });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const items = json.data || [];
+
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-slate-500">Aún no existen acciones de apoyo registradas para este estudiante en esta asignatura.</div>';
+        return;
+      }
+
+      listEl.innerHTML = items.map(it => {
+        const badgeCls = it.estado === 'RESUELTO'
+          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+          : (it.estado === 'EN_SEGUIMIENTO'
+            ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300');
+        const fechaTxt = it.creadoEn ? new Date(it.creadoEn).toLocaleDateString('es-BO') : '';
+        return `
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded font-bold text-[10px] ${badgeCls}">${escHtmlSafe(it.estado)}</span>
+                <span class="font-bold text-slate-800 dark:text-slate-200">${escHtmlSafe(it.tipoAccion)}</span>
+                <span class="text-[10px] text-slate-400">• ${escHtmlSafe(it.tipoAlerta)}</span>
+              </div>
+              <span class="text-[10px] text-slate-400">${escHtmlSafe(fechaTxt)}</span>
+            </div>
+            <p class="text-slate-700 dark:text-slate-300 whitespace-pre-line">${escHtmlSafe(it.detalle)}</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+              <span class="text-[10px] text-slate-400">Por: ${escHtmlSafe(it.registradoPorNombre || it.registradoPorUsername || 'Docente')}</span>
+              <div class="flex items-center gap-1.5">
+                ${it.estado === 'ABIERTO' ? `<button type="button" onclick="window.updateStudentApoyoEstado(${it.id}, 'EN_SEGUIMIENTO')" class="px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 text-[10px] font-bold cursor-pointer">En Seguimiento</button>` : ''}
+                ${it.estado !== 'RESUELTO' ? `<button type="button" onclick="window.updateStudentApoyoEstado(${it.id}, 'RESUELTO')" class="px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer">✓ Marcar Resuelto</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '<div class="text-rose-500 text-xs">No se pudo cargar el historial de apoyo en este momento.</div>';
+    }
+  };
+
+  window.submitStudentApoyoAction = async function(event) {
+    if (event) event.preventDefault();
+    if (!activeApoyoStudentContext) return;
+    const detalleEl = document.getElementById('apoyo-detalle-input');
+    const detalle = detalleEl ? detalleEl.value.trim() : '';
+    if (!detalle) return;
+
+    const tipoAlerta = (document.getElementById('apoyo-tipo-alerta') || {}).value || 'PREVENTIVO';
+    const tipoAccion = (document.getElementById('apoyo-tipo-accion') || {}).value || 'ENTREVISTA_APOYO';
+    const btn = document.getElementById('btn-submit-student-apoyo');
+    if (btn) btn.disabled = true;
+
+    try {
+      const token = localStorage.getItem('scu_access_token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token && token !== 'demo_token') headers['Authorization'] = 'Bearer ' + token;
+
+      const res = await fetch('/api/v1/asistencias/acciones-estudiantiles', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          materiaCodigo: activeApoyoStudentContext.materiaCodigo,
+          materiaNombre: activeApoyoStudentContext.materiaNombre,
+          carreraCodigo: activeApoyoStudentContext.carreraCodigo,
+          gestionCodigo: '2-2026',
+          estudianteCodigo: activeApoyoStudentContext.estudianteCodigo,
+          estudianteNombre: activeApoyoStudentContext.estudianteNombre,
+          tipoAlerta,
+          tipoAccion,
+          detalle,
+          estado: 'ABIERTO'
+        })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (detalleEl) detalleEl.value = '';
+      if (typeof window.showToast === 'function') {
+        window.showToast('✓ Acción temprana de apoyo registrada');
+      }
+      await window.loadStudentApoyoHistory(activeApoyoStudentContext.materiaCodigo, activeApoyoStudentContext.estudianteCodigo);
+      await window.loadAttendanceResumen(activeApoyoStudentContext.materiaCodigo);
+    } catch (e) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('Error al guardar acción de apoyo estudiantil');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.updateStudentApoyoEstado = async function(id, nuevoEstado) {
+    if (!activeApoyoStudentContext) return;
+    try {
+      const token = localStorage.getItem('scu_access_token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token && token !== 'demo_token') headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(`/api/v1/asistencias/acciones-estudiantiles/${id}/estado`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ estado: nuevoEstado })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (typeof window.showToast === 'function') {
+        window.showToast('✓ Estado actualizado a ' + nuevoEstado);
+      }
+      await window.loadStudentApoyoHistory(activeApoyoStudentContext.materiaCodigo, activeApoyoStudentContext.estudianteCodigo);
+      await window.loadAttendanceResumen(activeApoyoStudentContext.materiaCodigo);
+    } catch (e) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('No se pudo actualizar el estado de la acción');
+      }
+    }
   };
 
   window.loadAttendanceHistory = async function() {
@@ -16618,6 +17011,19 @@ document.addEventListener('change', (e) => {
     const mKey = activeMateriaKey || (Object.keys(materiasData)[0] || '');
     const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
 
+    cumulativeAttendanceMetrics = {};
+    cumulativeAttendanceSummary = null;
+    activeAttendanceRiskFilter = 'ALL';
+    activeAttendanceSearchTerm = '';
+    const searchInput = document.getElementById('asistencia-student-search');
+    if (searchInput) searchInput.value = '';
+    if (typeof window.setAttendanceRiskFilter === 'function') {
+      const btnAll = document.getElementById('btn-risk-filter-ALL');
+      if (btnAll) {
+        btnAll.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 cursor-pointer transition-colors';
+      }
+    }
+
     window.loadSubjectRoster(mKey);
     window.initCourseAttendanceSessions(mKey);
     window.loadAttendanceResumen(data.codigo || mKey);
@@ -16641,6 +17047,9 @@ document.addEventListener('change', (e) => {
     momentoInicioCumplido: true,
     momentoDesarrolloCumplido: true,
     momentoCierreCumplido: true,
+    saberesCumplidos: true,
+    instrumentosCumplidos: true,
+    motivoDificultad: '',
     estadoCumplimiento: 'TOTALMENTE_CUMPLIDO',
     cumplimientoScore: 1.0,
     recursosUtilizados: ['Pizarra Acrílica', 'Diapositivas', 'Proyector Multimedia'],
@@ -16930,6 +17339,19 @@ document.addEventListener('change', (e) => {
       if (cbDes) cbDes.checked = (contVal && cuerVal);
       if (cbCierre) cbCierre.checked = cierVal;
 
+      const cbSaberes = document.getElementById('seg-cb-saberes');
+      const cbSecuencia = document.getElementById('seg-cb-secuencia');
+      const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
+      const sabVal = (data.saberesCumplidos !== undefined ? Boolean(data.saberesCumplidos) : true);
+      const secVal = (introVal && resVal && contVal && cuerVal && cierVal);
+      const instVal = (data.instrumentosCumplidos !== undefined ? Boolean(data.instrumentosCumplidos) : true);
+      if (cbSaberes) cbSaberes.checked = sabVal;
+      if (cbSecuencia) cbSecuencia.checked = secVal;
+      if (cbInstrumentos) cbInstrumentos.checked = instVal;
+
+      const motivoInput = document.getElementById('seg-motivo-input');
+      if (motivoInput) motivoInput.value = data.motivoDificultad || '';
+
       window.setSeguimientoCumplimiento(data.estadoCumplimiento || 'TOTALMENTE_CUMPLIDO', false);
 
       const recursos = data.recursosUtilizados || (isPractica
@@ -17017,6 +17439,42 @@ document.addEventListener('change', (e) => {
       window.__ACTIVE_SEGUIMIENTO_STATE__.estadoCumplimiento = estado;
       window.__ACTIVE_SEGUIMIENTO_STATE__.cumplimientoScore = score;
     }
+
+    const motivoBox = document.getElementById('seg-motivo-container');
+    if (motivoBox) {
+      if (estado === 'PARCIALMENTE_CUMPLIDO' || estado === 'NO_CUMPLIDO') {
+        motivoBox.classList.remove('hidden');
+      } else {
+        motivoBox.classList.add('hidden');
+      }
+    }
+  };
+
+  window.onApartadoSeguimientoChange = function() {
+    const cbSaberes = document.getElementById('seg-cb-saberes');
+    const cbSecuencia = document.getElementById('seg-cb-secuencia');
+    const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
+    const checks = [
+      cbSaberes ? cbSaberes.checked : true,
+      cbSecuencia ? cbSecuencia.checked : true,
+      cbInstrumentos ? cbInstrumentos.checked : true
+    ];
+    const done = checks.filter(Boolean).length;
+    if (done === 3) {
+      window.setSeguimientoCumplimiento('TOTALMENTE_CUMPLIDO', true);
+    } else if (done > 0) {
+      window.setSeguimientoCumplimiento('PARCIALMENTE_CUMPLIDO', true);
+    } else {
+      window.setSeguimientoCumplimiento('NO_CUMPLIDO', true);
+    }
+  };
+
+  window.selectMotivoDificultad = function(motivo) {
+    const input = document.getElementById('seg-motivo-input');
+    if (input) {
+      input.value = motivo || '';
+      input.focus();
+    }
   };
 
   window.saveSeguimientoSesion = function() {
@@ -17028,12 +17486,23 @@ document.addEventListener('change', (e) => {
     const cbCont = document.getElementById('seg-sec-contenidos');
     const cbCuer = document.getElementById('seg-sec-cuerpo');
     const cbCier = document.getElementById('seg-sec-cierre');
+    const cbSaberes = document.getElementById('seg-cb-saberes');
+    const cbSecuencia = document.getElementById('seg-cb-secuencia');
+    const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
+    const motivoInput = document.getElementById('seg-motivo-input');
 
-    state.secuenciaIntroduccion = cbIntro ? cbIntro.checked : true;
-    state.secuenciaResultados = cbRes ? cbRes.checked : true;
-    state.secuenciaContenidos = cbCont ? cbCont.checked : true;
-    state.secuenciaCuerpo = cbCuer ? cbCuer.checked : true;
-    state.secuenciaCierre = cbCier ? cbCier.checked : true;
+    const secChecked = cbSecuencia ? cbSecuencia.checked : true;
+    state.secuenciaIntroduccion = secChecked ? (cbIntro ? cbIntro.checked : true) : false;
+    state.secuenciaResultados = secChecked ? (cbRes ? cbRes.checked : true) : false;
+    state.secuenciaContenidos = secChecked ? (cbCont ? cbCont.checked : true) : false;
+    state.secuenciaCuerpo = secChecked ? (cbCuer ? cbCuer.checked : true) : false;
+    state.secuenciaCierre = secChecked ? (cbCier ? cbCier.checked : true) : false;
+
+    state.saberesCumplidos = cbSaberes ? cbSaberes.checked : true;
+    state.instrumentosCumplidos = cbInstrumentos ? cbInstrumentos.checked : true;
+    state.motivoDificultad = (state.estadoCumplimiento !== 'TOTALMENTE_CUMPLIDO' && motivoInput)
+      ? motivoInput.value.trim()
+      : '';
 
     state.momentoInicioCumplido = state.secuenciaIntroduccion && state.secuenciaResultados;
     state.momentoDesarrolloCumplido = state.secuenciaContenidos && state.secuenciaCuerpo;
@@ -17076,7 +17545,10 @@ document.addEventListener('change', (e) => {
       secuenciaCuerpo: state.secuenciaCuerpo,
       secuenciaCierre: state.secuenciaCierre,
       estadoCumplimiento: state.estadoCumplimiento,
-      observacionesDocente: state.observacionesDocente
+      observacionesDocente: state.observacionesDocente,
+      saberesCumplidos: state.saberesCumplidos,
+      instrumentosCumplidos: state.instrumentosCumplidos,
+      motivoDificultad: state.motivoDificultad
     };
 
     const cacheKey = `sisa_seguimiento_${payload.materiaCodigo}_${payload.fechaEjecucion}_${payload.tipoClase}_${payload.comision}`;

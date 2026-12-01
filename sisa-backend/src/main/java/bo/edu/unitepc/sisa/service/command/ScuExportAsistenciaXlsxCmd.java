@@ -3,8 +3,10 @@ package bo.edu.unitepc.sisa.service.command;
 import bo.edu.unitepc.sisa.domain.enums.EstadoAsistencia;
 import bo.edu.unitepc.sisa.domain.model.AsistenciaEstudiante;
 import bo.edu.unitepc.sisa.domain.model.AsistenciaSesion;
+import bo.edu.unitepc.sisa.domain.model.SeguimientoAccionEstudiante;
 import bo.edu.unitepc.sisa.domain.repository.AsistenciaEstudianteRepository;
 import bo.edu.unitepc.sisa.domain.repository.AsistenciaSesionRepository;
+import bo.edu.unitepc.sisa.domain.repository.SeguimientoAccionEstudianteRepository;
 import bo.edu.unitepc.sisa.exception.ScuException;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -14,6 +16,7 @@ import org.apache.poi.xssf.usermodel.XSSFFont;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,12 +45,22 @@ public class ScuExportAsistenciaXlsxCmd {
 
     private final AsistenciaSesionRepository sesionRepository;
     private final AsistenciaEstudianteRepository estudianteRepository;
+    private final SeguimientoAccionEstudianteRepository accionRepository;
 
     public ScuExportAsistenciaXlsxCmd(
             AsistenciaSesionRepository sesionRepository,
             AsistenciaEstudianteRepository estudianteRepository) {
+        this(sesionRepository, estudianteRepository, null);
+    }
+
+    @Autowired
+    public ScuExportAsistenciaXlsxCmd(
+            AsistenciaSesionRepository sesionRepository,
+            AsistenciaEstudianteRepository estudianteRepository,
+            SeguimientoAccionEstudianteRepository accionRepository) {
         this.sesionRepository = sesionRepository;
         this.estudianteRepository = estudianteRepository;
+        this.accionRepository = accionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -360,6 +373,20 @@ public class ScuExportAsistenciaXlsxCmd {
             int grandTotalL = 0;
             double grandTotalPctSum = 0;
 
+            class StudentAlertData {
+                final String code, name, careerCode, nivel, motivo;
+                final int p, f, a, l, consec;
+                final double pct;
+
+                StudentAlertData(String code, String name, String careerCode, int p, int f, int a, int l,
+                                 double pct, int consec, String nivel, String motivo) {
+                    this.code = code; this.name = name; this.careerCode = careerCode;
+                    this.p = p; this.f = f; this.a = a; this.l = l;
+                    this.pct = pct; this.consec = consec; this.nivel = nivel; this.motivo = motivo;
+                }
+            }
+            List<StudentAlertData> alertRows = new ArrayList<>();
+
             for (Map.Entry<String, List<StudentRowData>> careerEntry : byCareer.entrySet()) {
                 String careerTitle = careerEntry.getKey();
                 List<StudentRowData> careerStudents = careerEntry.getValue();
@@ -399,6 +426,7 @@ public class ScuExportAsistenciaXlsxCmd {
                     int fCount = 0;
                     int aCount = 0;
                     int lCount = 0;
+                    int trailingAbsences = 0;
 
                     int dateCol = 4;
                     for (AsistenciaSesion s : sesiones) {
@@ -412,17 +440,22 @@ public class ScuExportAsistenciaXlsxCmd {
                             if (mark.getEstado() == EstadoAsistencia.PRESENTE) {
                                 markCell.setCellStyle(markPStyle);
                                 pCount++;
+                                trailingAbsences = 0;
                             } else if (mark.getEstado() == EstadoAsistencia.FALTA) {
                                 markCell.setCellStyle(markFStyle);
                                 fCount++;
+                                trailingAbsences++;
                             } else if (mark.getEstado() == EstadoAsistencia.ATRASO) {
                                 markCell.setCellStyle(markAStyle);
                                 aCount++;
+                                trailingAbsences = 0;
                             } else if (mark.getEstado() == EstadoAsistencia.LICENCIA) {
                                 markCell.setCellStyle(markLStyle);
                                 lCount++;
+                                trailingAbsences = 0;
                             } else {
                                 markCell.setCellStyle(dataCenterStyle);
+                                trailingAbsences = 0;
                             }
                         } else {
                             markCell.setCellValue("-");
@@ -435,6 +468,29 @@ public class ScuExportAsistenciaXlsxCmd {
                     double pct = sesiones.isEmpty() ? 100.0 :
                             BigDecimal.valueOf((weightedPoints / totalSesiones) * 100.0).setScale(1, RoundingMode.HALF_UP).doubleValue();
                     boolean cumple = pct >= 80.0;
+
+                    if (!cumple || trailingAbsences >= 2 || aCount >= 3 || fCount >= 2 || pct < 85.0) {
+                        String nivel = (!cumple || trailingAbsences >= 3 || (aCount >= 4 && pct < 85.0)) ? "CRITICO" : "ATENCION";
+                        List<String> motivos = new ArrayList<>();
+                        if (!cumple) {
+                            motivos.add("Asistencia < 80% (" + pct + "%)");
+                        } else if (pct < 85.0) {
+                            motivos.add("Zona preventiva (" + pct + "% < 85%)");
+                        }
+                        if (trailingAbsences >= 2) {
+                            motivos.add(trailingAbsences + " faltas consecutivas");
+                        } else if (fCount >= 2) {
+                            motivos.add(fCount + " faltas acumuladas");
+                        }
+                        if (aCount >= 3) {
+                            motivos.add(aCount + " atrasos recurrentes");
+                        }
+                        alertRows.add(new StudentAlertData(
+                                sData.code, sData.name, sData.careerCode,
+                                pCount, fCount, aCount, lCount, pct, trailingAbsences,
+                                nivel, String.join(" · ", motivos)
+                        ));
+                    }
 
                     grandTotalP += pCount;
                     grandTotalF += fCount;
@@ -542,6 +598,82 @@ public class ScuExportAsistenciaXlsxCmd {
             sheet.setColumnWidth(trailStart++, 2200); // L
             sheet.setColumnWidth(trailStart++, 2600); // %
             sheet.setColumnWidth(trailStart, 3800);   // Estado
+
+            // Second Sheet: Alertas y Seguimiento Estudiantil
+            Sheet alertSheet = workbook.createSheet("Alertas y Seguimiento");
+            alertSheet.setDisplayGridlines(true);
+            alertSheet.setPrintGridlines(true);
+
+            Map<String, List<SeguimientoAccionEstudiante>> accionesPorEst = (this.accionRepository != null)
+                    ? this.accionRepository.findByMateriaCodigoAndGestionCodigoOrderByCreadoEnDesc(cleanMateria, cleanGestion)
+                            .stream()
+                            .collect(Collectors.groupingBy(SeguimientoAccionEstudiante::getEstudianteCodigo))
+                    : Collections.emptyMap();
+
+            int alertCols = 13;
+            Row aTitleRow = alertSheet.createRow(0);
+            aTitleRow.setHeightInPoints(24);
+            for (int c = 0; c < alertCols; c++) {
+                Cell cell = aTitleRow.createCell(c);
+                cell.setCellStyle(titleStyle);
+            }
+            aTitleRow.getCell(0).setCellValue("UNITEPC SISA — ALERTAS TEMPRANAS Y APOYO ESTUDIANTIL (" + cleanMateria + " · " + cleanGestion + ")");
+            alertSheet.addMergedRegion(new CellRangeAddress(0, 0, 0, alertCols - 1));
+
+            Row aHeadRow = alertSheet.createRow(2);
+            aHeadRow.setHeightInPoints(24);
+            String[] aHeaders = {"Nº", "Código", "Apellidos y Nombres", "Carrera", "P", "F", "A", "L", "% Asist.", "Faltas Consec.", "Nivel Alerta", "Motivo / Riesgo", "Acciones de Apoyo"};
+            for (int c = 0; c < aHeaders.length; c++) {
+                Cell cell = aHeadRow.createCell(c);
+                cell.setCellValue(aHeaders[c]);
+                cell.setCellStyle(tableHeaderStyle);
+            }
+
+            alertRows.sort(Comparator.comparing((StudentAlertData r) -> "CRITICO".equals(r.nivel) ? 0 : 1)
+                    .thenComparingDouble(r -> r.pct)
+                    .thenComparing(r -> r.name, String.CASE_INSENSITIVE_ORDER));
+
+            int aRowIdx = 3;
+            if (alertRows.isEmpty()) {
+                Row emptyRow = alertSheet.createRow(aRowIdx);
+                emptyRow.setHeightInPoints(20);
+                for (int c = 0; c < alertCols; c++) {
+                    Cell cell = emptyRow.createCell(c);
+                    cell.setCellStyle(habilitadoStyle);
+                }
+                emptyRow.getCell(0).setCellValue("Sin estudiantes en alerta temprana ni con atrasos o faltas recurrentes.");
+                alertSheet.addMergedRegion(new CellRangeAddress(aRowIdx, aRowIdx, 0, alertCols - 1));
+            } else {
+                int seq = 1;
+                for (StudentAlertData ar : alertRows) {
+                    Row r = alertSheet.createRow(aRowIdx++);
+                    r.setHeightInPoints(20);
+                    Cell c0 = r.createCell(0); c0.setCellValue(seq++); c0.setCellStyle(dataCenterStyle);
+                    Cell c1 = r.createCell(1); c1.setCellValue(ar.code); c1.setCellStyle(dataCenterStyle);
+                    Cell c2 = r.createCell(2); c2.setCellValue(ar.name); c2.setCellStyle(dataLeftStyle);
+                    Cell c3 = r.createCell(3); c3.setCellValue(ar.careerCode); c3.setCellStyle(dataCenterStyle);
+                    Cell c4 = r.createCell(4); c4.setCellValue(ar.p); c4.setCellStyle(dataCenterStyle);
+                    Cell c5 = r.createCell(5); c5.setCellValue(ar.f); c5.setCellStyle(dataCenterStyle);
+                    Cell c6 = r.createCell(6); c6.setCellValue(ar.a); c6.setCellStyle(dataCenterStyle);
+                    Cell c7 = r.createCell(7); c7.setCellValue(ar.l); c7.setCellStyle(dataCenterStyle);
+                    Cell c8 = r.createCell(8); c8.setCellValue(ar.pct + "%"); c8.setCellStyle(dataCenterStyle);
+                    Cell c9 = r.createCell(9); c9.setCellValue(ar.consec); c9.setCellStyle(dataCenterStyle);
+                    Cell c10 = r.createCell(10); c10.setCellValue(ar.nivel);
+                    c10.setCellStyle("CRITICO".equals(ar.nivel) ? inhabilitadoStyle : markAStyle);
+                    Cell c11 = r.createCell(11); c11.setCellValue(ar.motivo); c11.setCellStyle(dataLeftStyle);
+
+                    List<SeguimientoAccionEstudiante> stAccs = accionesPorEst.getOrDefault(ar.code, Collections.emptyList());
+                    String accSummary = stAccs.isEmpty()
+                            ? "Sin acciones registradas"
+                            : stAccs.size() + " acción(es) — [" + stAccs.get(0).getEstado() + "] " + stAccs.get(0).getTipoAccion();
+                    Cell c12 = r.createCell(12); c12.setCellValue(accSummary); c12.setCellStyle(dataLeftStyle);
+                }
+            }
+
+            int[] aWidths = {1400, 3600, 8200, 2800, 1500, 1500, 1500, 1500, 2600, 3000, 3200, 9000, 8500};
+            for (int c = 0; c < aWidths.length; c++) {
+                alertSheet.setColumnWidth(c, aWidths[c]);
+            }
 
             workbook.write(baos);
             return baos.toByteArray();

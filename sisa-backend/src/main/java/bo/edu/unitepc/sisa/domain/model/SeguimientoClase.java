@@ -100,6 +100,15 @@ public class SeguimientoClase {
     @Column(name = "secuencia_cierre", nullable = false)
     private Boolean secuenciaCierre = Boolean.TRUE;
 
+    @Column(name = "saberes_cumplidos", nullable = false)
+    private Boolean saberesCumplidos = Boolean.TRUE;
+
+    @Column(name = "instrumentos_cumplidos", nullable = false)
+    private Boolean instrumentosCumplidos = Boolean.TRUE;
+
+    @Column(name = "motivo_dificultad", length = 255)
+    private String motivoDificultad;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "estado_cumplimiento", nullable = false, length = 30)
     private EstadoCumplimientoTema estadoCumplimiento = EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO;

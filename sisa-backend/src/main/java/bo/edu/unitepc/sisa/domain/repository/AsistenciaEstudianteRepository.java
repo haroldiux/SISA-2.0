@@ -18,8 +18,9 @@ public interface AsistenciaEstudianteRepository extends JpaRepository<Asistencia
 
     List<AsistenciaEstudiante> findBySesionId(Long sesionId);
 
-    @Query("SELECT ae FROM AsistenciaEstudiante ae JOIN ae.sesion s " +
-           "WHERE s.materiaCodigo = :materiaCodigo AND s.gestionCodigo = :gestionCodigo")
+    @Query("SELECT ae FROM AsistenciaEstudiante ae JOIN FETCH ae.sesion s " +
+           "WHERE s.materiaCodigo = :materiaCodigo AND s.gestionCodigo = :gestionCodigo " +
+           "ORDER BY s.fecha ASC, ae.id ASC")
     List<AsistenciaEstudiante> findByMateriaAndGestion(
             @Param("materiaCodigo") String materiaCodigo,
             @Param("gestionCodigo") String gestionCodigo);
