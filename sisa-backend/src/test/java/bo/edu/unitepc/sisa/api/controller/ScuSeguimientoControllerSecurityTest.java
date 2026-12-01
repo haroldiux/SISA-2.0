@@ -4,6 +4,7 @@ import bo.edu.unitepc.sisa.infrastructure.security.JwtTokenProvider;
 import bo.edu.unitepc.sisa.infrastructure.security.ScuJwtAuthenticationFilter;
 import bo.edu.unitepc.sisa.infrastructure.security.ScuUserDetailsService;
 import bo.edu.unitepc.sisa.infrastructure.security.SecurityConfig;
+import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
 import bo.edu.unitepc.sisa.service.command.ScuGetMateriaAuditoriaCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSeguimientoSesionCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSemaforoCarreraCmd;
@@ -63,6 +64,9 @@ class ScuSeguimientoControllerSecurityTest {
     @MockBean
     private ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd;
 
+    @MockBean
+    private ScuAccionCarreraService accionCarreraService;
+
     @Test
     @DisplayName("Rutas de seguimiento rechazan peticiones anónimas no autenticadas")
     void shouldRejectAnonymousRequests() throws Exception {
@@ -114,6 +118,25 @@ class ScuSeguimientoControllerSecurityTest {
     @DisplayName("DIR_CARRERA tiene acceso permitido a semáforo de carrera")
     void shouldAllowDirCarreraToAccessSemaforoCarrera() throws Exception {
         this.mockMvc.perform(get("/api/v1/seguimiento/semaforo-carrera/CARSIS"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST /acciones-carrera excluye ROLE_DOCENTE y autoriza ROLE_DIR_CARRERA")
+    void shouldRestrictAccionesCarreraCreationToDirectors() {
+        Method method = getMethodByName(ScuSeguimientoController.class, "registrarAccionCarrera");
+        PreAuthorize preAuth = method.getAnnotation(PreAuthorize.class);
+        assertTrue(preAuth != null, "registrarAccionCarrera debe tener @PreAuthorize");
+        assertTrue(preAuth.value().contains("ROLE_DIR_CARRERA"));
+        assertTrue(preAuth.value().contains("ROLE_DIR_ACADEMICA"));
+        assertFalse(preAuth.value().contains("ROLE_DOCENTE"), "DOCENTE no debe crear acciones directivas");
+    }
+
+    @Test
+    @WithMockUser(roles = "DIR_CARRERA")
+    @DisplayName("DIR_CARRERA puede consultar historial de acciones de carrera")
+    void shouldAllowDirCarreraToListAccionesCarrera() throws Exception {
+        this.mockMvc.perform(get("/api/v1/seguimiento/acciones-carrera/CARSIS"))
                 .andExpect(status().isOk());
     }
 

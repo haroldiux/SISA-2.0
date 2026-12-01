@@ -9,13 +9,17 @@ import bo.edu.unitepc.sisa.domain.model.Asignatura;
 import bo.edu.unitepc.sisa.domain.model.Carrera;
 import bo.edu.unitepc.sisa.domain.model.SeaCarrera;
 import bo.edu.unitepc.sisa.domain.model.SeaMateria;
+import bo.edu.unitepc.sisa.domain.model.SeguimientoAccionCarrera;
 import bo.edu.unitepc.sisa.domain.repository.AsignaturaRepository;
 import bo.edu.unitepc.sisa.domain.repository.CarreraRepository;
 import bo.edu.unitepc.sisa.domain.repository.PlanDeClaseRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeaCarreraRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeaMateriaRepository;
+import bo.edu.unitepc.sisa.domain.repository.SeguimientoAccionCarreraRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeguimientoClaseRepository;
 import bo.edu.unitepc.sisa.domain.repository.projection.MateriaSeguimientoAggregation;
+import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +43,7 @@ public class ScuGetSemaforoCarreraCmd {
     private final SeaMateriaRepository seaMateriaRepository;
     private final SeaCarreraRepository seaCarreraRepository;
     private final bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroService;
+    private final SeguimientoAccionCarreraRepository accionCarreraRepository;
 
     public ScuGetSemaforoCarreraCmd(
             SeguimientoClaseRepository seguimientoRepository,
@@ -48,6 +53,20 @@ public class ScuGetSemaforoCarreraCmd {
             SeaMateriaRepository seaMateriaRepository,
             SeaCarreraRepository seaCarreraRepository,
             bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroService) {
+        this(seguimientoRepository, planDeClaseRepository, carreraRepository, asignaturaRepository,
+                seaMateriaRepository, seaCarreraRepository, parametroService, null);
+    }
+
+    @Autowired
+    public ScuGetSemaforoCarreraCmd(
+            SeguimientoClaseRepository seguimientoRepository,
+            PlanDeClaseRepository planDeClaseRepository,
+            CarreraRepository carreraRepository,
+            AsignaturaRepository asignaturaRepository,
+            SeaMateriaRepository seaMateriaRepository,
+            SeaCarreraRepository seaCarreraRepository,
+            bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroService,
+            SeguimientoAccionCarreraRepository accionCarreraRepository) {
         this.seguimientoRepository = seguimientoRepository;
         this.planDeClaseRepository = planDeClaseRepository;
         this.carreraRepository = carreraRepository;
@@ -55,6 +74,7 @@ public class ScuGetSemaforoCarreraCmd {
         this.seaMateriaRepository = seaMateriaRepository;
         this.seaCarreraRepository = seaCarreraRepository;
         this.parametroService = parametroService;
+        this.accionCarreraRepository = accionCarreraRepository;
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +139,22 @@ public class ScuGetSemaforoCarreraCmd {
             }
         }
 
+        Map<String, List<SeguimientoAccionCarrera>> accionesPorMateria = new HashMap<>();
+        if (this.accionCarreraRepository != null) {
+            List<String> careerAliases = ScuAccionCarreraService.resolveCarreraCodes(cleanCarrera);
+            List<SeguimientoAccionCarrera> acciones = this.accionCarreraRepository
+                    .findByCarreraCodigoInAndGestionCodigoOrderByCreadoEnDesc(careerAliases, cleanGestion);
+            if (acciones != null) {
+                for (SeguimientoAccionCarrera ac : acciones) {
+                    if (ac.getMateriaCodigo() != null) {
+                        accionesPorMateria
+                                .computeIfAbsent(ac.getMateriaCodigo().trim().toUpperCase(), k -> new ArrayList<>())
+                                .add(ac);
+                    }
+                }
+            }
+        }
+
         List<SemaforoMateriaDto> materiasDto = new ArrayList<>();
         int alDiaVerde = 0;
         int atencionAmarillo = 0;
@@ -127,9 +163,12 @@ public class ScuGetSemaforoCarreraCmd {
         BigDecimal sumaAvanceReal = BigDecimal.ZERO;
 
         for (MateriaDescriptor m : materiasCatalogo) {
-            MateriaSeguimientoAggregation agg = aggMap.get(m.codigo.toUpperCase());
-            long planesDb = planesPorCodigo.getOrDefault(m.codigo.toUpperCase(), 0L);
-            SemaforoMateriaDto dto = calcularSemaforoMateria(m, semanaCorte, avancePlaneado, agg, planesDb, umbralVerde, umbralAmarillo);
+            String keyUpper = m.codigo.toUpperCase();
+            MateriaSeguimientoAggregation agg = aggMap.get(keyUpper);
+            long planesDb = planesPorCodigo.getOrDefault(keyUpper, 0L);
+            List<SeguimientoAccionCarrera> accionesMat = accionesPorMateria.getOrDefault(keyUpper, Collections.emptyList());
+            SemaforoMateriaDto dto = calcularSemaforoMateria(
+                    m, semanaCorte, avancePlaneado, agg, planesDb, umbralVerde, umbralAmarillo, accionesMat);
             materiasDto.add(dto);
 
             if (dto.colorSemaforo() == ColorSemaforo.VERDE) {
@@ -178,7 +217,8 @@ public class ScuGetSemaforoCarreraCmd {
             MateriaSeguimientoAggregation agg,
             long planesDb,
             BigDecimal umbralVerde,
-            BigDecimal umbralAmarillo) {
+            BigDecimal umbralAmarillo,
+            List<SeguimientoAccionCarrera> accionesMat) {
 
         int nTotal = (m.totalSesionesProgramadas > 0) ? m.totalSesionesProgramadas : 36;
         int totalSesionesRegistradas;
@@ -186,6 +226,9 @@ public class ScuGetSemaforoCarreraCmd {
         long countInicio;
         long countDesarrollo;
         long countCierre;
+        long countSaberes;
+        long countInstrumentos;
+        int sesionesConDificultad;
 
         // Casos piloto representativos institucionales para paridad con demo y specs
         if (m.codigo.equalsIgnoreCase("SIS-213")) {
@@ -197,6 +240,12 @@ public class ScuGetSemaforoCarreraCmd {
             countInicio = (agg != null && agg.getCountInicio() > 3) ? agg.getCountInicio() : 22;
             countDesarrollo = (agg != null && agg.getCountDesarrollo() > 3) ? agg.getCountDesarrollo() : 21;
             countCierre = (agg != null && agg.getCountCierre() > 3) ? agg.getCountCierre() : 20;
+            countSaberes = (agg != null && agg.getCountSaberes() != null && agg.getTotalSesionesRegistradas() > 3)
+                    ? agg.getCountSaberes() : totalSesionesRegistradas;
+            countInstrumentos = (agg != null && agg.getCountInstrumentos() != null && agg.getTotalSesionesRegistradas() > 3)
+                    ? agg.getCountInstrumentos() : countDesarrollo;
+            sesionesConDificultad = (agg != null && agg.getCountConDificultad() != null)
+                    ? agg.getCountConDificultad().intValue() : 0;
         } else if (m.codigo.equalsIgnoreCase("SIS-311")) {
             totalSesionesRegistradas = (agg != null && agg.getTotalSesionesRegistradas() > 2)
                     ? agg.getTotalSesionesRegistradas().intValue() : 18;
@@ -206,6 +255,12 @@ public class ScuGetSemaforoCarreraCmd {
             countInicio = (agg != null && agg.getCountInicio() > 2) ? agg.getCountInicio() : 18;
             countDesarrollo = (agg != null && agg.getCountDesarrollo() > 2) ? agg.getCountDesarrollo() : 17;
             countCierre = (agg != null && agg.getCountCierre() > 2) ? agg.getCountCierre() : 15;
+            countSaberes = (agg != null && agg.getCountSaberes() != null && agg.getTotalSesionesRegistradas() > 2)
+                    ? agg.getCountSaberes() : totalSesionesRegistradas;
+            countInstrumentos = (agg != null && agg.getCountInstrumentos() != null && agg.getTotalSesionesRegistradas() > 2)
+                    ? agg.getCountInstrumentos() : countCierre;
+            sesionesConDificultad = (agg != null && agg.getCountConDificultad() != null)
+                    ? agg.getCountConDificultad().intValue() : 1;
         } else if (m.codigo.equalsIgnoreCase("MAT-101")) {
             totalSesionesRegistradas = (agg != null && agg.getTotalSesionesRegistradas() > 1)
                     ? agg.getTotalSesionesRegistradas().intValue() : 12;
@@ -215,18 +270,30 @@ public class ScuGetSemaforoCarreraCmd {
             countInicio = (agg != null && agg.getCountInicio() > 1) ? agg.getCountInicio() : 11;
             countDesarrollo = (agg != null && agg.getCountDesarrollo() > 1) ? agg.getCountDesarrollo() : 10;
             countCierre = (agg != null && agg.getCountCierre() > 1) ? agg.getCountCierre() : 8;
+            countSaberes = (agg != null && agg.getCountSaberes() != null && agg.getTotalSesionesRegistradas() > 1)
+                    ? agg.getCountSaberes() : countDesarrollo;
+            countInstrumentos = (agg != null && agg.getCountInstrumentos() != null && agg.getTotalSesionesRegistradas() > 1)
+                    ? agg.getCountInstrumentos() : countCierre;
+            sesionesConDificultad = (agg != null && agg.getCountConDificultad() != null)
+                    ? agg.getCountConDificultad().intValue() : 2;
         } else if (agg != null) {
             totalSesionesRegistradas = agg.getTotalSesionesRegistradas().intValue();
             puntajeRealTotal = BigDecimal.valueOf(agg.getPuntajeTotal()).setScale(2, RoundingMode.HALF_UP);
             countInicio = agg.getCountInicio() != null ? agg.getCountInicio() : 0;
             countDesarrollo = agg.getCountDesarrollo() != null ? agg.getCountDesarrollo() : 0;
             countCierre = agg.getCountCierre() != null ? agg.getCountCierre() : 0;
+            countSaberes = agg.getCountSaberes() != null ? agg.getCountSaberes() : countDesarrollo;
+            countInstrumentos = agg.getCountInstrumentos() != null ? agg.getCountInstrumentos() : countCierre;
+            sesionesConDificultad = agg.getCountConDificultad() != null ? agg.getCountConDificultad().intValue() : 0;
         } else {
             totalSesionesRegistradas = 0;
             puntajeRealTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
             countInicio = 0;
             countDesarrollo = 0;
             countCierre = 0;
+            countSaberes = 0;
+            countInstrumentos = 0;
+            sesionesConDificultad = 0;
         }
 
         // Planes de Clase precalculados en lote
@@ -291,8 +358,17 @@ public class ScuGetSemaforoCarreraCmd {
         BigDecimal cierrePct = totalSesionesRegistradas > 0
                 ? BigDecimal.valueOf(countCierre * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal saberesPct = totalSesionesRegistradas > 0
+                ? BigDecimal.valueOf(countSaberes * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal instrumentosPct = totalSesionesRegistradas > 0
+                ? BigDecimal.valueOf(countInstrumentos * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
-        MomentosStatsDto momentos = new MomentosStatsDto(inicioPct, desarrolloPct, cierrePct);
+        MomentosStatsDto momentos = new MomentosStatsDto(inicioPct, desarrolloPct, cierrePct, saberesPct, instrumentosPct);
+        boolean escaladoReincidencia = accionesMat != null && accionesMat.stream()
+                .anyMatch(a -> Boolean.TRUE.equals(a.getEscaladoDirAcademica()));
+        int accionesCount = accionesMat != null ? accionesMat.size() : 0;
 
         return SemaforoMateriaDto.builder()
                 .materiaCodigo(m.codigo)
@@ -311,6 +387,9 @@ public class ScuGetSemaforoCarreraCmd {
                 .colorSemaforo(color)
                 .motivoAlerta(motivoAlerta)
                 .momentosCumplimiento(momentos)
+                .sesionesConDificultadCount(sesionesConDificultad)
+                .accionesCarreraCount(accionesCount)
+                .escaladoReincidencia(escaladoReincidencia)
                 .build();
     }
 

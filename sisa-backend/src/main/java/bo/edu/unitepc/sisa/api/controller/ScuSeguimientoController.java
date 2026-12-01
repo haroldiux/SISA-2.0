@@ -1,19 +1,26 @@
 package bo.edu.unitepc.sisa.api.controller;
 
 import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse;
+import bo.edu.unitepc.sisa.api.dto.SeguimientoAccionCarreraDto;
 import bo.edu.unitepc.sisa.api.dto.SeguimientoClaseDto;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse;
+import bo.edu.unitepc.sisa.api.request.GuardarAccionCarreraRequest;
 import bo.edu.unitepc.sisa.api.request.GuardarSeguimientoClaseRequest;
 import bo.edu.unitepc.sisa.builder.ResourceBuilder;
+import bo.edu.unitepc.sisa.builder.ResourcesBuilder;
+import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
 import bo.edu.unitepc.sisa.service.command.ScuGetMateriaAuditoriaCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSeguimientoSesionCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSemaforoCarreraCmd;
 import bo.edu.unitepc.sisa.service.command.ScuSaveSeguimientoClaseCmd;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,16 +36,28 @@ public class ScuSeguimientoController {
     private final ScuGetSeguimientoSesionCmd getSeguimientoSesionCmd;
     private final ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd;
     private final ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd;
+    private final ScuAccionCarreraService accionCarreraService;
 
     public ScuSeguimientoController(
             ScuSaveSeguimientoClaseCmd saveSeguimientoCmd,
             ScuGetSeguimientoSesionCmd getSeguimientoSesionCmd,
             ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd,
             ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd) {
+        this(saveSeguimientoCmd, getSeguimientoSesionCmd, getMateriaAuditoriaCmd, getSemaforoCarreraCmd, null);
+    }
+
+    @Autowired
+    public ScuSeguimientoController(
+            ScuSaveSeguimientoClaseCmd saveSeguimientoCmd,
+            ScuGetSeguimientoSesionCmd getSeguimientoSesionCmd,
+            ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd,
+            ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd,
+            ScuAccionCarreraService accionCarreraService) {
         this.saveSeguimientoCmd = saveSeguimientoCmd;
         this.getSeguimientoSesionCmd = getSeguimientoSesionCmd;
         this.getMateriaAuditoriaCmd = getMateriaAuditoriaCmd;
         this.getSemaforoCarreraCmd = getSemaforoCarreraCmd;
+        this.accionCarreraService = accionCarreraService;
     }
 
     @PostMapping("/sesion")
@@ -96,6 +115,49 @@ public class ScuSeguimientoController {
         return ResponseEntity.ok(
                 ResourceBuilder.of(response)
                         .message("Semáforo curricular de carrera calculado exitosamente")
+                        .build()
+        );
+    }
+
+    @PostMapping("/acciones-carrera")
+    @PreAuthorize("hasAnyRole('ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> registrarAccionCarrera(
+            @Valid @RequestBody GuardarAccionCarreraRequest request) {
+        SeguimientoAccionCarreraDto saved = this.accionCarreraService.registrarAccion(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ResourceBuilder.of(saved)
+                        .message("Acción de Dirección de Carrera registrada exitosamente")
+                        .build()
+        );
+    }
+
+    @GetMapping("/acciones-carrera/{carreraCodigo}")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> listarAccionesCarrera(
+            @PathVariable String carreraCodigo,
+            @RequestParam(required = false) String materiaCodigo,
+            @RequestParam(defaultValue = "2-2026") String gestionCodigo) {
+        List<SeguimientoAccionCarreraDto> list = this.accionCarreraService
+                .listarPorCarrera(carreraCodigo, materiaCodigo, gestionCodigo);
+        return ResponseEntity.ok(
+                ResourcesBuilder.of(list)
+                        .message("Historial de acciones y escalamientos de carrera obtenido exitosamente")
+                        .build()
+        );
+    }
+
+    @PatchMapping("/acciones-carrera/{id}/estado")
+    @PreAuthorize("hasAnyRole('ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> actualizarEstadoAccionCarrera(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> payload) {
+        String estado = payload != null && payload.get("estado") != null ? String.valueOf(payload.get("estado")) : null;
+        String respuesta = payload != null && payload.get("respuestaSeguimiento") != null ? String.valueOf(payload.get("respuestaSeguimiento")) : null;
+        Boolean escalar = payload != null && payload.get("escaladoDirAcademica") instanceof Boolean b ? b : null;
+        SeguimientoAccionCarreraDto updated = this.accionCarreraService.actualizarEstado(id, estado, respuesta, escalar);
+        return ResponseEntity.ok(
+                ResourceBuilder.of(updated)
+                        .message("Estado de acción de carrera actualizado exitosamente")
                         .build()
         );
     }

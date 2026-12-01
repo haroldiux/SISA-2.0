@@ -44,7 +44,10 @@ public interface SeguimientoClaseRepository extends JpaRepository<SeguimientoCla
             COALESCE(SUM(s.cumplimiento_score), 0.0) AS puntajeTotal,
             COALESCE(SUM(CASE WHEN s.momento_inicio_cumplido THEN 1 ELSE 0 END), 0) AS countInicio,
             COALESCE(SUM(CASE WHEN s.momento_desarrollo_cumplido THEN 1 ELSE 0 END), 0) AS countDesarrollo,
-            COALESCE(SUM(CASE WHEN s.momento_cierre_cumplido THEN 1 ELSE 0 END), 0) AS countCierre
+            COALESCE(SUM(CASE WHEN s.momento_cierre_cumplido THEN 1 ELSE 0 END), 0) AS countCierre,
+            COALESCE(SUM(CASE WHEN s.saberes_cumplidos THEN 1 ELSE 0 END), 0) AS countSaberes,
+            COALESCE(SUM(CASE WHEN s.instrumentos_cumplidos THEN 1 ELSE 0 END), 0) AS countInstrumentos,
+            COALESCE(SUM(CASE WHEN s.motivo_dificultad IS NOT NULL AND s.motivo_dificultad <> '' THEN 1 ELSE 0 END), 0) AS countConDificultad
         FROM seguimientos_clases s
         WHERE (s.carrera_codigo = :carreraCodigo 
            OR (:carreraCodigo = 'SIS' AND s.carrera_codigo = 'CARSIS')

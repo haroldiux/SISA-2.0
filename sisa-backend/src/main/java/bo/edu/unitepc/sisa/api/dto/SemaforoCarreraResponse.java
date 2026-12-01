@@ -33,8 +33,18 @@ public record SemaforoCarreraResponse(
     public record MomentosStatsDto(
             BigDecimal inicioPorcentaje,
             BigDecimal desarrolloPorcentaje,
-            BigDecimal cierrePorcentaje
-    ) {}
+            BigDecimal cierrePorcentaje,
+            BigDecimal saberesPorcentaje,
+            BigDecimal instrumentosPorcentaje
+    ) {
+        public MomentosStatsDto(
+                BigDecimal inicioPorcentaje,
+                BigDecimal desarrolloPorcentaje,
+                BigDecimal cierrePorcentaje) {
+            this(inicioPorcentaje, desarrolloPorcentaje, cierrePorcentaje,
+                    desarrolloPorcentaje, cierrePorcentaje);
+        }
+    }
 
     @Builder
     public record SemaforoMateriaDto(
@@ -53,6 +63,9 @@ public record SemaforoCarreraResponse(
             BigDecimal diferenciaPorcentaje,
             ColorSemaforo colorSemaforo,
             String motivoAlerta,
-            MomentosStatsDto momentosCumplimiento
+            MomentosStatsDto momentosCumplimiento,
+            Integer sesionesConDificultadCount,
+            Integer accionesCarreraCount,
+            Boolean escaladoReincidencia
     ) {}
 }

@@ -33,10 +33,27 @@ public record ResumenMateriaSeguimientoResponse(
             BigDecimal resultadosPorcentaje,
             BigDecimal contenidosPorcentaje,
             BigDecimal cuerpoPorcentaje,
-            BigDecimal cierreSecuenciaPorcentaje
+            BigDecimal cierreSecuenciaPorcentaje,
+            BigDecimal saberesPorcentaje,
+            BigDecimal instrumentosPorcentaje
     ) {
+        public MomentosStatsDto(
+                BigDecimal inicioPorcentaje,
+                BigDecimal desarrolloPorcentaje,
+                BigDecimal cierrePorcentaje,
+                BigDecimal introduccionPorcentaje,
+                BigDecimal resultadosPorcentaje,
+                BigDecimal contenidosPorcentaje,
+                BigDecimal cuerpoPorcentaje,
+                BigDecimal cierreSecuenciaPorcentaje) {
+            this(inicioPorcentaje, desarrolloPorcentaje, cierrePorcentaje,
+                    introduccionPorcentaje, resultadosPorcentaje, contenidosPorcentaje,
+                    cuerpoPorcentaje, cierreSecuenciaPorcentaje,
+                    desarrolloPorcentaje, cierrePorcentaje);
+        }
+
         public MomentosStatsDto(BigDecimal inicio, BigDecimal desarrollo, BigDecimal cierre) {
-            this(inicio, desarrollo, cierre, inicio, inicio, desarrollo, desarrollo, cierre);
+            this(inicio, desarrollo, cierre, inicio, inicio, desarrollo, desarrollo, cierre, desarrollo, cierre);
         }
     }
 
@@ -64,6 +81,36 @@ public record ResumenMateriaSeguimientoResponse(
             Boolean secuenciaResultados,
             Boolean secuenciaContenidos,
             Boolean secuenciaCuerpo,
-            Boolean secuenciaCierre
-    ) {}
+            Boolean secuenciaCierre,
+            Boolean saberesCumplidos,
+            Boolean instrumentosCumplidos,
+            String motivoDificultad
+    ) {
+        public SesionSeguimientoItemDto(
+                Long id,
+                Integer nroSesion,
+                Integer semana,
+                LocalDate fechaEjecucion,
+                TipoSesion tipoClase,
+                String comision,
+                String temaOficial,
+                String temaEjecutado,
+                Boolean momentoInicioCumplido,
+                Boolean momentoDesarrolloCumplido,
+                Boolean momentoCierreCumplido,
+                EstadoCumplimientoTema estadoCumplimiento,
+                BigDecimal cumplimientoScore,
+                String observacionesDocente,
+                Boolean secuenciaIntroduccion,
+                Boolean secuenciaResultados,
+                Boolean secuenciaContenidos,
+                Boolean secuenciaCuerpo,
+                Boolean secuenciaCierre) {
+            this(id, nroSesion, semana, fechaEjecucion, tipoClase, comision, temaOficial, temaEjecutado,
+                    momentoInicioCumplido, momentoDesarrolloCumplido, momentoCierreCumplido,
+                    estadoCumplimiento, cumplimientoScore, observacionesDocente,
+                    secuenciaIntroduccion, secuenciaResultados, secuenciaContenidos,
+                    secuenciaCuerpo, secuenciaCierre, Boolean.TRUE, Boolean.TRUE, null);
+        }
+    }
 }

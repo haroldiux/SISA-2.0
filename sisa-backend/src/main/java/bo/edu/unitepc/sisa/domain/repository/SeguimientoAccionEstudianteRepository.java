@@ -17,4 +17,7 @@ public interface SeguimientoAccionEstudianteRepository extends JpaRepository<Seg
 
     List<SeguimientoAccionEstudiante> findByCarreraCodigoAndGestionCodigoOrderByCreadoEnDesc(
             String carreraCodigo, String gestionCodigo);
+
+    List<SeguimientoAccionEstudiante> findByCarreraCodigoInAndGestionCodigoOrderByCreadoEnDesc(
+            List<String> carreraCodigos, String gestionCodigo);
 }

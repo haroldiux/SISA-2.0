@@ -27,8 +27,21 @@ public record AsistenciaCarreraReporteDto(
             double porcentajeAsistenciaPromedio,
             int docentesConRetrasoCount,
             int estudiantesEnRiesgoCount,
-            int materiasAlDiaCount
-    ) {}
+            int materiasAlDiaCount,
+            int alertasPreventivasCount,
+            int atrasosRecurrentesCount
+    ) {
+        public AsistenciaCarreraKpisDto(
+                int totalMaterias,
+                int totalSesionesRegistradas,
+                double porcentajeAsistenciaPromedio,
+                int docentesConRetrasoCount,
+                int estudiantesEnRiesgoCount,
+                int materiasAlDiaCount) {
+            this(totalMaterias, totalSesionesRegistradas, porcentajeAsistenciaPromedio,
+                    docentesConRetrasoCount, estudiantesEnRiesgoCount, materiasAlDiaCount, 0, 0);
+        }
+    }
 
     public record AlertaAsistenciaDocenteDto(
             String materiaCodigo,
@@ -48,9 +61,26 @@ public record AsistenciaCarreraReporteDto(
             String materiaNombre,
             double porcentajeAsistencia,
             int faltasConsecutivas,
-            String tipoRiesgo, // 'PORCENTAJE_CRITICO', 'FALTAS_CONSECUTIVAS', 'AMBOS'
-            String mensaje
-    ) {}
+            String tipoRiesgo, // 'PORCENTAJE_CRITICO', 'FALTAS_CONSECUTIVAS', 'AMBOS', 'ATRASOS_RECURRENTES', 'PREVENTIVO'
+            String mensaje,
+            int atrasos,
+            String nivelAlerta, // 'CRITICO', 'ATENCION'
+            int accionesCount
+    ) {
+        public AlertaEstudianteRiesgoDto(
+                String estudianteCodigo,
+                String estudianteNombre,
+                String materiaCodigo,
+                String materiaNombre,
+                double porcentajeAsistencia,
+                int faltasConsecutivas,
+                String tipoRiesgo,
+                String mensaje) {
+            this(estudianteCodigo, estudianteNombre, materiaCodigo, materiaNombre,
+                    porcentajeAsistencia, faltasConsecutivas, tipoRiesgo, mensaje,
+                    0, "CRITICO", 0);
+        }
+    }
 
     @Builder
     public record AsistenciaMateriaSupervisionDto(

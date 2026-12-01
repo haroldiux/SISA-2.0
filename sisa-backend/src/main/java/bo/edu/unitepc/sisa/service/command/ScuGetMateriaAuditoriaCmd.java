@@ -87,6 +87,12 @@ public class ScuGetMateriaAuditoriaCmd {
         long countCier = seguimientos.stream()
                 .filter(s -> Boolean.TRUE.equals(s.getSecuenciaCierre()))
                 .count();
+        long countSaberes = seguimientos.stream()
+                .filter(s -> !Boolean.FALSE.equals(s.getSaberesCumplidos()))
+                .count();
+        long countInstrumentos = seguimientos.stream()
+                .filter(s -> !Boolean.FALSE.equals(s.getInstrumentosCumplidos()))
+                .count();
 
         BigDecimal inicioPct = calcPct(countInicio, totalSesionesRegistradas);
         BigDecimal desarrolloPct = calcPct(countDesarrollo, totalSesionesRegistradas);
@@ -97,6 +103,8 @@ public class ScuGetMateriaAuditoriaCmd {
         BigDecimal contPct = calcPct(countCont, totalSesionesRegistradas);
         BigDecimal cuerPct = calcPct(countCuer, totalSesionesRegistradas);
         BigDecimal cierPct = calcPct(countCier, totalSesionesRegistradas);
+        BigDecimal saberesPct = calcPct(countSaberes, totalSesionesRegistradas);
+        BigDecimal instrumentosPct = calcPct(countInstrumentos, totalSesionesRegistradas);
 
         MomentosStatsDto momentos = new MomentosStatsDto(
                 inicioPct,
@@ -106,7 +114,9 @@ public class ScuGetMateriaAuditoriaCmd {
                 resPct,
                 contPct,
                 cuerPct,
-                cierPct
+                cierPct,
+                saberesPct,
+                instrumentosPct
         );
 
         // 5. Calcular puntaje real acumulado
@@ -143,7 +153,10 @@ public class ScuGetMateriaAuditoriaCmd {
                         s.getSecuenciaResultados(),
                         s.getSecuenciaContenidos(),
                         s.getSecuenciaCuerpo(),
-                        s.getSecuenciaCierre()
+                        s.getSecuenciaCierre(),
+                        s.getSaberesCumplidos() != null ? s.getSaberesCumplidos() : Boolean.TRUE,
+                        s.getInstrumentosCumplidos() != null ? s.getInstrumentosCumplidos() : Boolean.TRUE,
+                        s.getMotivoDificultad()
                 ))
                 .collect(Collectors.toList());
 

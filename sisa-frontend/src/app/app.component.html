@@ -3618,6 +3618,12 @@
                   <i data-lucide="users" class="w-3.5 h-3.5"></i>
                   <span>👥 Control de Asistencia</span>
                 </button>
+
+                <button type="button" id="supervision-tab-acciones" onclick="window.setSupervisionActiveTab('ACCIONES_CARRERA')" class="font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer" title="Acciones correctivas por materia y escalamiento de reincidencias a Dirección Académica">
+                  <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                  <span>📋 Acciones y Reincidencias</span>
+                  <span id="badge-acciones-carrera-tab" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-600 text-white">0</span>
+                </button>
               </div>
             </div>
 
@@ -3916,16 +3922,24 @@
                 </div>
               </div>
 
-              <!-- Sub-panel 2: Alertas de Estudiantes en Riesgo Normativo -->
-              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-2xs">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <!-- Sub-panel 2: Alertas de Estudiantes en Riesgo Normativo & Apoyo Temprano -->
+              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-2xs space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                   <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    <span class="text-xs font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider">Estudiantes en Riesgo Normativo (Regla 80%)</span>
+                    <span class="text-xs font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider">Alertas Tempranas de Estudiantes</span>
                   </div>
-                  <span id="badge-alertas-estudiantes-count" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 font-mono">0 alumnos</span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="badge-alertas-estudiantes-count" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 font-mono">0 alumnos</span>
+                    <button type="button" onclick="window.exportCareerAttendanceRiskCsv()" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 cursor-pointer transition-colors" title="Exportar CSV de estudiantes con alertas tempranas">CSV Riesgo</button>
+                  </div>
                 </div>
-                <div id="asistencia-alertas-estudiantes-list" class="mt-3 space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                  <button type="button" id="btn-car-est-filter-ALL" onclick="window.setCareerStudentAlertFilter('ALL')" class="px-2 py-0.5 rounded-full font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 cursor-pointer">Todos</button>
+                  <button type="button" id="btn-car-est-filter-CRITICO" onclick="window.setCareerStudentAlertFilter('CRITICO')" class="px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 cursor-pointer">🔴 Críticos (&lt;80% / ≥3 F)</button>
+                  <button type="button" id="btn-car-est-filter-ATENCION" onclick="window.setCareerStudentAlertFilter('ATENCION')" class="px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 cursor-pointer">🟡 Atrasos / Preventivo</button>
+                </div>
+                <div id="asistencia-alertas-estudiantes-list" class="space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
                   <!-- Rendered dynamically by renderSupervisionAsistenciaView() -->
                 </div>
               </div>
@@ -3987,6 +4001,49 @@
               </div>
             </div>
 
+          </div>
+
+          <!-- Panel de Acciones Correctivas de Dirección de Carrera y Reincidencias Escaladas -->
+          <div id="supervision-acciones-container" class="space-y-5 hidden">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Total Acciones</div>
+                <div id="acc-car-kpi-total" class="mt-1 text-2xl font-black text-slate-900 dark:text-white font-mono">0</div>
+                <div class="text-[10px] text-slate-400">Seguimientos con docentes</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 shadow-2xs">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">Activas / Seguimiento</div>
+                <div id="acc-car-kpi-pendientes" class="mt-1 text-2xl font-black text-amber-700 dark:text-amber-300 font-mono">0</div>
+                <div class="text-[10px] text-amber-600 dark:text-amber-400">Pendientes de cumplimiento</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 shadow-2xs">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Cumplidas</div>
+                <div id="acc-car-kpi-cumplidas" class="mt-1 text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono">0</div>
+                <div class="text-[10px] text-emerald-600 dark:text-emerald-400">Compromisos cerrados</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 shadow-2xs">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">🚨 Escaladas (Dir. Acad.)</div>
+                <div id="acc-car-kpi-escaladas" class="mt-1 text-2xl font-black text-rose-700 dark:text-rose-300 font-mono">0</div>
+                <div class="text-[10px] text-rose-600 dark:text-rose-400">Reincidencias para auditoría</div>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+              <div class="p-4 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-black uppercase text-slate-700 dark:text-slate-200 tracking-wider">Bitácora de Acciones con Docentes por Materia</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="btn-acc-car-filter-ALL" onclick="window.setAccionesCarreraFilter('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#4f39f6] text-white cursor-pointer">Todas</button>
+                  <button type="button" id="btn-acc-car-filter-ACTIVAS" onclick="window.setAccionesCarreraFilter('ACTIVAS')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-300 cursor-pointer">⏳ Pendientes / Seg.</button>
+                  <button type="button" id="btn-acc-car-filter-ESCALADO" onclick="window.setAccionesCarreraFilter('ESCALADO')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300 cursor-pointer">🚨 Escaladas</button>
+                  <button type="button" id="btn-acc-car-filter-CUMPLIDO" onclick="window.setAccionesCarreraFilter('CUMPLIDO')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 cursor-pointer">✓ Cumplidas</button>
+                </div>
+              </div>
+              <div id="supervision-acciones-list" class="p-4 space-y-3 text-xs">
+                <!-- Rendered dynamically by renderAccionesCarreraView() -->
+              </div>
+            </div>
           </div>
 
         </div>
@@ -5859,6 +5916,23 @@
             <div class="text-[9px] text-slate-500 truncate">Síntesis y evaluación</div>
           </div>
         </div>
+        <!-- Apartados de Planificación Cumplidos (Saberes e Instrumentos) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase text-slate-500 block">Saberes y Contenidos</span>
+              <span class="text-[10px] text-slate-400">Cumplimiento de saberes planificados</span>
+            </div>
+            <span id="modal-seg-saberes-pct" class="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">100%</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/60 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase text-slate-500 block">Instrumentos y Evidencias</span>
+              <span class="text-[10px] text-slate-400">Evaluación formativa aplicada</span>
+            </div>
+            <span id="modal-seg-instrumentos-pct" class="text-lg font-black text-indigo-600 dark:text-indigo-400 font-mono">100%</span>
+          </div>
+        </div>
         <!-- Hidden backward-compatibility elements -->
         <div id="modal-seg-momento-inicio-pct" class="hidden">0%</div>
         <div id="modal-seg-momento-des-pct" class="hidden">0%</div>
@@ -5894,9 +5968,9 @@
                 <th class="p-2.5 min-w-[170px]">Tema Planificado (Matriz 7)</th>
                 <th class="p-2.5 min-w-[170px]">Tema Dictado en Aula</th>
                 <th class="p-2.5 text-center whitespace-nowrap">Concordancia</th>
-                <th class="p-2.5 text-center whitespace-nowrap">Secuencia (5 Mom.)</th>
+                <th class="p-2.5 text-center whitespace-nowrap">Apartados y Secuencia</th>
                 <th class="p-2.5 text-center whitespace-nowrap">Cumplimiento</th>
-                <th class="p-2.5 min-w-[140px]">Observaciones</th>
+                <th class="p-2.5 min-w-[160px]">Motivo / Observaciones</th>
               </tr>
             </thead>
             <tbody id="modal-seg-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -5911,12 +5985,90 @@
     </div>
 
     <!-- Footer -->
-    <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex justify-end gap-2">
+    <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-wrap justify-between items-center gap-2">
+      <button type="button" onclick="window.openModalAccionCarreraFromDetalle()" class="px-4 py-2 rounded-lg bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer">
+        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+        <span>Registrar Acción / Escalar con Docente</span>
+      </button>
       <button type="button" onclick="window.closeModalSeguimientoDetalle()" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer">
         Cerrar
       </button>
     </div>
 
+  </div>
+</div>
+
+<!-- MODAL: ACCIÓN DE DIRECCIÓN DE CARRERA POR MATERIA / ESCALAMIENTO POR REINCIDENCIA -->
+<div id="modal-accion-carrera" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-scaleIn">
+    <div class="p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="p-2 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-[#4f39f6]">
+          <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+        </span>
+        <div>
+          <h3 id="acc-car-modal-title" class="font-black text-sm text-slate-900 dark:text-white">Acción con Docente</h3>
+          <div id="acc-car-modal-subtitle" class="text-[11px] text-slate-500 font-mono mt-0.5">Materia • Docente</div>
+        </div>
+      </div>
+      <button type="button" onclick="window.closeModalAccionCarrera()" class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-rose-500 hover:text-white transition-colors flex items-center justify-center font-bold text-xs cursor-pointer">
+        ✕
+      </button>
+    </div>
+
+    <div class="p-5 overflow-y-auto custom-scrollbar space-y-5 flex-1">
+      <form id="form-accion-carrera" onsubmit="window.submitAccionCarrera(event)" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="acc-car-tipo" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Tipo de Acción</label>
+            <select id="acc-car-tipo" onchange="window.onAccionCarreraTipoChange(this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none">
+              <option value="REUNION_COORDINACION">Reunión de coordinación y apoyo</option>
+              <option value="EXHORTO_PREVENTIVO">Exhorto preventivo de cumplimiento</option>
+              <option value="PLAN_NIVELACION">Plan de nivelación / reprogramación</option>
+              <option value="ESCALAR_REINCIDENCIA">🚨 Escalar Reincidencia a Dir. Académica (Auditoría)</option>
+            </select>
+          </div>
+          <div>
+            <label for="acc-car-fecha-compromiso" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Fecha Límite / Compromiso (Opcional)</label>
+            <input type="date" id="acc-car-fecha-compromiso" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none">
+          </div>
+        </div>
+
+        <div id="acc-car-escalado-banner" class="hidden p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-[11px] text-rose-800 dark:text-rose-200 font-semibold">
+          Al escalar como reincidencia, el caso pasará automáticamente a la bandeja de <strong>Casos Graves / Reincidencias</strong> de Dirección Académica para Auditoría In Situ.
+        </div>
+
+        <div>
+          <label for="acc-car-motivo" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Motivo Principal *</label>
+          <input type="text" id="acc-car-motivo" required maxlength="255" placeholder="Ej. Desfase en avance de contenidos / Omisión de secuencia e instrumentos..." class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="window.fillAccionCarreraTemplate('Retraso en cumplimiento de cronograma', 'Se acordó con el docente reprogramar las sesiones atrasadas y completar instrumentos de evaluación en la siguiente semana.')" class="px-2 py-1 rounded text-[10px] font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-500 cursor-pointer">+ Reprogramar avance</button>
+          <button type="button" onclick="window.fillAccionCarreraTemplate('Falta de plan de clase / secuencia incompleta', 'Se solicitó regularizar planificaciones de clase y evidencias didácticas antes de la fecha compromiso.')" class="px-2 py-1 rounded text-[10px] font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-500 cursor-pointer">+ Regularizar plan</button>
+          <button type="button" onclick="window.fillAccionCarreraTemplate('Reincidencia reiterada sin mejora tras exhorto previo', 'Se escala a Dirección Académica para auditoría presencial en aula por persistencia en incumplimiento de planificación.')" class="px-2 py-1 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 cursor-pointer">+ Escalar por reincidencia</button>
+        </div>
+
+        <div>
+          <label for="acc-car-detalle" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Acuerdos y Acciones a Tomar *</label>
+          <textarea id="acc-car-detalle" rows="2" required placeholder="Detalle los compromisos acordados con el docente o el sustento para Dirección Académica..." class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" id="btn-submit-accion-carrera" class="px-4 py-2 rounded-xl bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Guardar Acción de Carrera</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-300">Historial en esta Asignatura</div>
+        <div id="acc-car-modal-history" class="space-y-2 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 

@@ -18,4 +18,10 @@ public interface MateriaSeguimientoAggregation {
     Long getCountDesarrollo();
 
     Long getCountCierre();
+
+    Long getCountSaberes();
+
+    Long getCountInstrumentos();
+
+    Long getCountConDificultad();
 }
