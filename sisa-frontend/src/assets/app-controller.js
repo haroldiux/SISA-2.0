@@ -453,7 +453,9 @@
 
       const defaultTargetView = (newRole === 'ROLE_ADMIN')
         ? 'view6'
-        : ((newRole === 'ROLE_DIR_CARRERA') ? 'view2' : 'view-dashboard');
+        : ((newRole === 'ROLE_DIR_CARRERA')
+          ? 'view2'
+          : ((newRole === 'ROLE_DIR_ACADEMICA') ? 'view3' : 'view-dashboard'));
       if (typeof window.switchView === 'function') {
         window.switchView(defaultTargetView);
       }
@@ -614,6 +616,10 @@
         }
         if (typeof window.loadAccionesCarreraData === 'function') {
           window.loadAccionesCarreraData();
+        }
+      } else if (viewId === 'view3') {
+        if (typeof window.initView3AuditoriaInSitu === 'function') {
+          window.initView3AuditoriaInSitu();
         }
       } else if (viewId === 'view6' && typeof window.loadAdminUsers === 'function') {
         window.loadAdminUsers();
@@ -13375,6 +13381,8 @@ document.addEventListener('change', (e) => {
       targetViewId = 'view-dashboard';
     } else if (currentUser && currentUser.role === 'ROLE_DIR_CARRERA' && (!targetViewId || targetViewId === 'view-dashboard')) {
       targetViewId = savedActiveView || 'view2';
+    } else if (currentUser && currentUser.role === 'ROLE_DIR_ACADEMICA' && (!targetViewId || targetViewId === 'view-dashboard')) {
+      targetViewId = savedActiveView || 'view3';
     }
 
     if (typeof window.switchView === 'function') {
@@ -15308,7 +15316,11 @@ document.addEventListener('change', (e) => {
     // 1. Immediate synchronous UI hydration to prevent any reload login flicker
     try {
       const savedView = localStorage.getItem('sisa_active_view_id');
-      const defaultRoleView = (user && user.role === 'ROLE_ADMIN') ? 'view6' : ((user && user.role === 'ROLE_DIR_CARRERA') ? 'view2' : 'view-dashboard');
+      const defaultRoleView = (user && user.role === 'ROLE_ADMIN')
+        ? 'view6'
+        : ((user && user.role === 'ROLE_DIR_CARRERA')
+          ? 'view2'
+          : ((user && user.role === 'ROLE_DIR_ACADEMICA') ? 'view3' : 'view-dashboard'));
       const targetInitView = savedView || defaultRoleView;
       if (user) {
         window.updateUserProfileUi(user);
@@ -19568,6 +19580,752 @@ document.addEventListener('change', (e) => {
 
     setInterval(() => checkAppState('interval'), CHECK_INTERVAL_MS);
     setTimeout(() => checkAppState('startup'), 3000);
+  };
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MODULE: PART 3 - DIRECCIÓN ACADÉMICA • AUDITORÍA IN SITU LIVE (#view3)
+  // ═══════════════════════════════════════════════════════════════════════════
+  const auditViewState = {
+    activeTab: 'LIVE',
+    sedeId: null,
+    sedeLocked: true,
+    sedesLoaded: false,
+    campuses: [],
+    carreras: [],
+    clases: [],
+    reincidencias: [],
+    historial: [],
+    selectedItem: null,
+    searchTimer: null,
+    clockTimer: null,
+    timeInitialized: false
+  };
+
+  function getBoliviaNowParts() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/La_Paz',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(now);
+
+    const map = {};
+    parts.forEach((p) => { map[p.type] = p.value; });
+    const weekdayTokenMap = { Sun: 'LU', Mon: 'LU', Tue: 'MA', Wed: 'MI', Thu: 'JU', Fri: 'VI', Sat: 'SA' };
+    const weekdayLabelMap = { Sun: 'Dom', Mon: 'Lun', Tue: 'Mar', Wed: 'Mié', Thu: 'Jue', Fri: 'Vie', Sat: 'Sáb' };
+    const wShort = map.weekday || 'Mon';
+    const hh = map.hour === '24' ? '00' : (map.hour || '08');
+    const mm = map.minute || '00';
+    return {
+      day: weekdayTokenMap[wShort] || 'LU',
+      dayLabel: weekdayLabelMap[wShort] || 'Lun',
+      hourMin: `${hh}:${mm}`
+    };
+  }
+
+  function updateAuditClockUi() {
+    const clockEl = document.getElementById('audit-clock-text');
+    if (!clockEl) return;
+    const p = getBoliviaNowParts();
+    clockEl.textContent = `${p.dayLabel} ${p.hourMin} (America/La_Paz)`;
+  }
+
+  async function apiFetchAuditJson(url, options = {}) {
+    const headers = Object.assign(
+      { 'Content-Type': 'application/json' },
+      typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {},
+      options.headers || {}
+    );
+    const resp = await fetch(url, Object.assign({}, options, { headers }));
+    let json = {};
+    try {
+      json = await resp.json();
+    } catch (e) {}
+    if (!resp.ok) {
+      const msg = (json && (json.message || json.error)) || `Error HTTP ${resp.status}`;
+      throw new Error(msg);
+    }
+    return (json && json.data !== undefined) ? json.data : json;
+  }
+
+  function syncAuditSedeSelector(meta) {
+    const badgeEl = document.getElementById('audit-sede-badge');
+    const selectEl = document.getElementById('audit-sede-select');
+    if (badgeEl && meta && (meta.sedeNombre || meta.sedeCodigo)) {
+      const prefix = meta.sedeCodigo ? `[${meta.sedeCodigo}] ` : '';
+      badgeEl.textContent = `${prefix}${meta.sedeNombre || ''}`.trim();
+    }
+    if (meta && typeof meta.sedeLocked === 'boolean') {
+      auditViewState.sedeLocked = meta.sedeLocked;
+    }
+    if (!selectEl) return;
+
+    if (auditViewState.sedeLocked) {
+      selectEl.classList.add('hidden');
+      return;
+    }
+
+    selectEl.classList.remove('hidden');
+    if (!auditViewState.sedesLoaded) {
+      auditViewState.sedesLoaded = true;
+      apiFetchAuditJson('/api/v1/academic/sedes').then((sedes) => {
+        if (!Array.isArray(sedes)) return;
+        const current = auditViewState.sedeId != null
+          ? String(auditViewState.sedeId)
+          : (meta && meta.sedeId != null ? String(meta.sedeId) : '');
+        selectEl.innerHTML = sedes.map((s) => (
+          `<option value="${escHtmlSafe(String(s.id))}" ${String(s.id) === current ? 'selected' : ''}>${escHtmlSafe(s.codigo || '')} — ${escHtmlSafe(s.nombre || '')}</option>`
+        )).join('');
+      }).catch(() => {});
+    }
+  }
+
+  function renderAuditCampusAndCareerOptions(data) {
+    const campusSelect = document.getElementById('audit-campus-select');
+    const carreraSelect = document.getElementById('audit-carrera-select');
+
+    const campuses = Array.isArray(data.campusesDisponibles) ? data.campusesDisponibles : [];
+    const carreras = Array.isArray(data.carrerasDisponibles) ? data.carrerasDisponibles : [];
+    auditViewState.campuses = campuses;
+    auditViewState.carreras = carreras;
+
+    if (campusSelect) {
+      const prevCampus = campusSelect.value || 'ALL';
+      const validCampus = (prevCampus === 'ALL' || campuses.includes(prevCampus)) ? prevCampus : 'ALL';
+      campusSelect.innerHTML = `<option value="ALL">Todos los campus de la Sede (${campuses.length})</option>`
+        + campuses.map((c) => `<option value="${escHtmlSafe(c)}" ${c === validCampus ? 'selected' : ''}>${escHtmlSafe(c)}</option>`).join('');
+      campusSelect.value = validCampus;
+    }
+
+    if (carreraSelect) {
+      const prevCarrera = carreraSelect.value || 'ALL';
+      const validCarrera = (prevCarrera === 'ALL' || carreras.includes(prevCarrera)) ? prevCarrera : 'ALL';
+      carreraSelect.innerHTML = `<option value="ALL">Todas las carreras del campus (${carreras.length})</option>`
+        + carreras.map((c) => `<option value="${escHtmlSafe(c)}" ${c === validCarrera ? 'selected' : ''}>${escHtmlSafe(c)}</option>`).join('');
+      carreraSelect.value = validCarrera;
+    }
+  }
+
+  function renderAuditLiveCards(data) {
+    const grid = document.getElementById('audit-live-cards-grid');
+    if (!grid) return;
+
+    const clases = Array.isArray(data.clases) ? data.clases : [];
+    auditViewState.clases = clases;
+
+    const kpiMostradas = document.getElementById('audit-kpi-mostradas');
+    const kpiCarreras = document.getElementById('audit-kpi-carreras');
+    const kpiPrioridad = document.getElementById('audit-kpi-prioridad');
+    const countLiveEl = document.getElementById('audit-count-live');
+
+    if (kpiMostradas) kpiMostradas.textContent = String(clases.length);
+    if (kpiCarreras) kpiCarreras.textContent = String(Array.isArray(data.carrerasDisponibles) ? data.carrerasDisponibles.length : 0);
+    if (kpiPrioridad) {
+      const escaladasCount = clases.filter((c) => Boolean(c.esReincidencia)).length;
+      kpiPrioridad.textContent = String(escaladasCount);
+    }
+    if (countLiveEl) countLiveEl.textContent = String(clases.length);
+
+    if (clases.length === 0) {
+      grid.innerHTML = `
+        <div class="col-span-full p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center space-y-2">
+          <div class="text-sm font-bold text-slate-700 dark:text-slate-200">No hay clases coincidentes en este filtro</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Campus: <span class="font-bold">${escHtmlSafe(document.getElementById('audit-campus-select')?.value || 'ALL')}</span> •
+            Horario evaluado: <span class="font-mono font-bold">${escHtmlSafe(data.diaEvaluado || '')} ${escHtmlSafe(data.horaEvaluada || '')}</span>.
+            Prueba desmarcando "Solo en curso a esta hora" o cambiando campus/hora.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = clases.map((c, idx) => {
+      const isEscalated = Boolean(c.esReincidencia);
+      const isLive = Boolean(c.enCursoAhora);
+      const cardBorder = isEscalated
+        ? 'border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/20'
+        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
+
+      return `
+        <article onclick="window.openAuditDrawerForClass(${idx})" class="p-4 rounded-2xl border ${cardBorder} shadow-xs hover:shadow-md hover:border-[#4f39f6] transition-all cursor-pointer flex flex-col justify-between gap-3">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-black font-mono bg-slate-900 dark:bg-slate-800 text-white">
+                  Aula ${escHtmlSafe(c.classroom || 'S/A')}
+                </span>
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300">
+                  ${escHtmlSafe(c.campus || 'Campus')}
+                </span>
+                ${isLive
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">● EN CURSO</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Programada</span>'}
+              </div>
+              <span class="text-[11px] font-mono font-bold text-[#4f39f6]">${escHtmlSafe(c.horario || '')}</span>
+            </div>
+
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/70 text-[#4f39f6]">${escHtmlSafe(c.careerCode || 'GENERAL')}</span>
+                <span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">${escHtmlSafe(c.materiaCodigo || 'SEA')}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escHtmlSafe(c.codigoGrupo || '')} ${c.tipoClase ? `• ${escHtmlSafe(c.tipoClase)}` : ''}</span>
+              </div>
+              <h4 class="text-sm font-black text-slate-900 dark:text-white leading-snug">${escHtmlSafe(c.materiaNombre || '')}</h4>
+              <div class="text-xs text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span class="font-semibold">${escHtmlSafe(c.teacherName || 'Docente sin asignar')}</span>
+                ${c.teacherCi ? `<span class="text-[10px] font-mono text-slate-400">(${escHtmlSafe(c.teacherCi)})</span>` : ''}
+              </div>
+            </div>
+
+            ${isEscalated ? `
+              <div class="p-2 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-800 dark:text-rose-200 font-semibold">
+                ⚠️ Caso escalado por Dirección de Carrera: ${escHtmlSafe(c.escalamientoMotivo || 'Reincidencia de incumplimiento / seguimiento')}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
+            <span class="text-slate-500 dark:text-slate-400 font-semibold">
+              ${(c.auditoriasPreviasCount || 0) > 0 ? `${c.auditoriasPreviasCount} auditoría(s) previa(s)` : 'Sin auditoría previa'}
+            </span>
+            <span class="font-extrabold text-[#4f39f6]">Ver planificación y auditar →</span>
+          </div>
+        </article>
+      `;
+    }).join('');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+
+  window.loadAuditLiveClasses = async function () {
+    const grid = document.getElementById('audit-live-cards-grid');
+    if (grid) {
+      grid.innerHTML = `<div class="col-span-full p-8 text-center text-xs text-slate-500">Consultando aulas activas en Sede desde SEA...</div>`;
+    }
+    try {
+      const campus = document.getElementById('audit-campus-select')?.value || 'ALL';
+      const carrera = document.getElementById('audit-carrera-select')?.value || 'ALL';
+      const dia = document.getElementById('audit-dia-select')?.value || getBoliviaNowParts().day;
+      const hora = document.getElementById('audit-hora-input')?.value || getBoliviaNowParts().hourMin;
+      const search = document.getElementById('audit-search-input')?.value || '';
+      const soloEnCurso = document.getElementById('audit-solo-encurso-cb')?.checked !== false;
+
+      const params = new URLSearchParams({
+        campus,
+        carreraCodigo: carrera,
+        dia,
+        hora,
+        soloEnCurso: String(soloEnCurso)
+      });
+      if (auditViewState.sedeId != null) params.set('sedeId', String(auditViewState.sedeId));
+      if (search.trim()) params.set('search', search.trim());
+
+      const data = await apiFetchAuditJson(`/api/v1/auditorias/in-situ/live-classes?${params.toString()}`);
+      syncAuditSedeSelector(data);
+      renderAuditCampusAndCareerOptions(data);
+      renderAuditLiveCards(data);
+    } catch (err) {
+      if (grid) {
+        grid.innerHTML = `<div class="col-span-full p-6 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">Error cargando aulas en vivo: ${escHtmlSafe(err.message || '')}</div>`;
+      }
+    }
+  };
+
+  function renderAuditReincidencias(data) {
+    const listEl = document.getElementById('audit-reincidencias-list');
+    const badgeEl = document.getElementById('audit-count-reinc');
+    const casos = Array.isArray(data.casos) ? data.casos : [];
+    auditViewState.reincidencias = casos;
+    if (badgeEl) badgeEl.textContent = String(casos.length);
+    if (!listEl) return;
+
+    if (casos.length === 0) {
+      listEl.innerHTML = `
+        <div class="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
+          No existen casos escalados por Dirección de Carrera pendientes en este filtro/sede.
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = casos.map((cs, idx) => `
+      <div onclick="window.openAuditDrawerForCase(${idx})" class="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 hover:border-[#4f39f6] shadow-xs hover:shadow-md transition-all cursor-pointer space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 uppercase">
+              ${escHtmlSafe(cs.severidad || 'ALTA')} • ${escHtmlSafe(cs.estado || 'ABIERTA')}
+            </span>
+            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/70 text-[#4f39f6]">${escHtmlSafe(cs.carreraCodigo || '')}</span>
+            ${cs.enCursoAhora ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">● EN AULA AHORA</span>' : ''}
+          </div>
+          <span class="text-[11px] font-mono font-bold text-slate-500">${escHtmlSafe(cs.campus || '')} • Aula ${escHtmlSafe(cs.classroom || 'S/A')}</span>
+        </div>
+
+        <div>
+          <h4 class="text-sm font-black text-slate-900 dark:text-white">${escHtmlSafe(cs.materiaNombre || cs.materiaCodigo || '')} <span class="font-mono text-xs text-slate-500">(${escHtmlSafe(cs.materiaCodigo || '')})</span></h4>
+          <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            Docente: <span class="font-bold">${escHtmlSafe(cs.docenteNombre || '')}</span> (${escHtmlSafe(cs.docenteCi || '')}) • Grupo ${escHtmlSafe(cs.codigoGrupo || 'TA-01')} • ${escHtmlSafe(cs.horario || '')}
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-xs space-y-1">
+          <div class="font-bold text-rose-800 dark:text-rose-200">${escHtmlSafe(cs.motivoResumen || '')}</div>
+          ${cs.detalle ? `<p class="text-slate-700 dark:text-slate-300 text-[11px]">${escHtmlSafe(cs.detalle)}</p>` : ''}
+          ${cs.respuestaSeguimiento ? `<p class="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">Descargo/Respuesta previa: ${escHtmlSafe(cs.respuestaSeguimiento)}</p>` : ''}
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] pt-1">
+          <span class="text-slate-400">Escalado por: ${escHtmlSafe(cs.registradoPorNombre || 'Dirección de Carrera')}</span>
+          <span class="font-extrabold text-[#4f39f6]">Ver qué debe estar avanzando y auditar →</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.loadAuditReincidencias = async function () {
+    const listEl = document.getElementById('audit-reincidencias-list');
+    try {
+      const campus = document.getElementById('audit-campus-select')?.value || 'ALL';
+      const params = new URLSearchParams({ campus });
+      if (auditViewState.sedeId != null) params.set('sedeId', String(auditViewState.sedeId));
+      const data = await apiFetchAuditJson(`/api/v1/auditorias/in-situ/reincidencias-escaladas?${params.toString()}`);
+      syncAuditSedeSelector(data);
+      renderAuditReincidencias(data);
+    } catch (err) {
+      if (listEl) {
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">Error cargando casos escalados: ${escHtmlSafe(err.message || '')}</div>`;
+      }
+    }
+  };
+
+  window.loadAuditHistorial = async function () {
+    const listEl = document.getElementById('audit-historial-list');
+    const badgeEl = document.getElementById('audit-count-hist');
+    try {
+      const campus = document.getElementById('audit-campus-select')?.value || 'ALL';
+      const params = new URLSearchParams({ campus });
+      if (auditViewState.sedeId != null) params.set('sedeId', String(auditViewState.sedeId));
+      const items = await apiFetchAuditJson(`/api/v1/auditorias/in-situ/historial?${params.toString()}`);
+      const list = Array.isArray(items) ? items : [];
+      auditViewState.historial = list;
+      if (badgeEl) badgeEl.textContent = String(list.length);
+      if (!listEl) return;
+
+      if (list.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
+            Aún no se han registrado actas de auditoría in situ para esta Sede/Campus.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = list.map((it) => {
+        const resColor = it.resultado === 'CONFORME'
+          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+          : (it.resultado === 'CASO_GRAVE'
+            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
+            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300');
+        const dateStr = it.fechaHoraAuditoria ? new Date(it.fechaHoraAuditoria).toLocaleString('es-BO') : '';
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${resColor}">${escHtmlSafe(it.resultado || '')}</span>
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${escHtmlSafe(it.campus || '')} • Aula ${escHtmlSafe(it.aula || 'S/A')}</span>
+                <span class="text-[11px] font-mono text-slate-500">${escHtmlSafe(it.carreraCodigo || '')} • ${escHtmlSafe(it.codigoGrupo || '')}</span>
+              </div>
+              <span class="text-[11px] font-mono text-slate-400">${escHtmlSafe(dateStr)}</span>
+            </div>
+            <div>
+              <div class="text-sm font-black text-slate-900 dark:text-white">${escHtmlSafe(it.materiaNombre || '')} <span class="text-xs font-mono text-slate-500">${escHtmlSafe(it.materiaCodigo || '')}</span></div>
+              <div class="text-xs text-slate-600 dark:text-slate-300">Docente: <strong>${escHtmlSafe(it.docenteNombre || '')}</strong> • Puntualidad: ${escHtmlSafe(it.puntualidad || '')} • Momento: ${escHtmlSafe(it.momentoObservado || '')}</div>
+            </div>
+            <div class="flex flex-wrap gap-2 text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Saberes: ${it.cumpleSaberes ? '✅' : '❌'}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Secuencia: ${it.cumpleSecuencia ? '✅' : '❌'}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Instrumentos: ${it.cumpleInstrumentos ? '✅' : '❌'}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">Estudiantes: ${it.estudiantesPresentes ?? 0}/${it.estudiantesInscritos ?? 0}</span>
+            </div>
+            ${it.hallazgos ? `<p class="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">${escHtmlSafe(it.hallazgos)}</p>` : ''}
+            <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+              <span>Auditor: ${escHtmlSafe(it.auditorNombre || it.auditorUsername || '')}</span>
+              <span class="font-mono">Firma SHA-256: ${escHtmlSafe((it.hashFirmaDigital || '').slice(0, 14))}...</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch (err) {
+      if (listEl) {
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">Error cargando historial: ${escHtmlSafe(err.message || '')}</div>`;
+      }
+    }
+  };
+
+  function renderAuditPlanningBox(detalle) {
+    const box = document.getElementById('audit-drawer-planning-box');
+    if (!box) return;
+
+    const sp = detalle && detalle.sesionPlanificada;
+    const segs = Array.isArray(detalle?.ultimosSeguimientos) ? detalle.ultimosSeguimientos : [];
+    const accs = Array.isArray(detalle?.accionesCarrera) ? detalle.accionesCarrera : [];
+
+    let html = `
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-[11px] font-black uppercase tracking-wider text-[#4f39f6]">Lo que debe estar ejecutando según PAC</div>
+        ${detalle?.pacEstado ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300">PAC ${escHtmlSafe(detalle.pacEstado)}</span>` : ''}
+      </div>
+    `;
+
+    if (detalle?.tienePlanificacion && sp) {
+      const momentos = Array.isArray(sp.momentos) ? sp.momentos : [];
+      html += `
+        <div class="space-y-2 text-xs">
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+            <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">Semana ${escHtmlSafe(String(sp.semana || '-'))} • Sesión ${escHtmlSafe(String(sp.nroSesion || '-'))}</span>
+            ${sp.fechaProgramada ? `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 font-mono">${escHtmlSafe(sp.fechaProgramada)}</span>` : ''}
+            ${sp.tipoSesion ? `<span class="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">${escHtmlSafe(sp.tipoSesion)}</span>` : ''}
+          </div>
+          <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-slate-800 space-y-1">
+            <div class="font-black text-slate-900 dark:text-white">${escHtmlSafe(sp.unidadTematica || 'Unidad temática')}</div>
+            <div class="text-slate-700 dark:text-slate-300">${escHtmlSafe(sp.contenidoEspecifico || sp.objetivoSesion || 'Sin descripción específica')}</div>
+          </div>
+          <div class="grid grid-cols-1 gap-1.5 text-[11px]">
+            ${sp.saberConceptual ? `<div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70"><strong class="text-indigo-700 dark:text-indigo-300">Saber Conceptual:</strong> ${escHtmlSafe(sp.saberConceptual)}</div>` : ''}
+            ${sp.saberProcedimental ? `<div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70"><strong class="text-indigo-700 dark:text-indigo-300">Saber Procedimental:</strong> ${escHtmlSafe(sp.saberProcedimental)}</div>` : ''}
+            ${sp.saberActitudinal ? `<div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70"><strong class="text-indigo-700 dark:text-indigo-300">Saber Actitudinal:</strong> ${escHtmlSafe(sp.saberActitudinal)}</div>` : ''}
+          </div>
+          <div class="p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/80 text-[11px] space-y-1">
+            <div><strong>Instrumento / Evidencia:</strong> ${escHtmlSafe(sp.instrumentoEvaluacion || 'N/A')} — ${escHtmlSafe(sp.evidenciaAprendizaje || 'Sin evidencia definida')}</div>
+            ${sp.recursosDidacticos ? `<div><strong>Recursos esperados:</strong> ${escHtmlSafe(sp.recursosDidacticos)}</div>` : ''}
+          </div>
+          ${momentos.length > 0 ? `
+            <div class="space-y-1">
+              <div class="text-[10px] font-extrabold uppercase text-slate-500">Secuencia Didáctica Planificada (${momentos.length} momentos)</div>
+              ${momentos.map((m) => `
+                <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
+                  <span class="font-black text-[#4f39f6]">${escHtmlSafe(m.tipoMomento || '')}</span> (${m.duracionMin || 0} min): ${escHtmlSafe(m.actividadesDocente || m.actividadesEstudiante || '')}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 font-semibold">
+          Esta materia aún no cuenta con una sesión cargada en Matriz 7 / Plan de Clase en SISA para la fecha actual. Puedes auditar presencia, puntualidad y desarrollo general igualmente.
+        </div>
+      `;
+    }
+
+    if (segs.length > 0) {
+      html += `
+        <div class="pt-1 space-y-1">
+          <div class="text-[10px] font-extrabold uppercase text-slate-500">Últimos avances declarados por el docente</div>
+          ${segs.slice(0, 3).map((s) => `
+            <div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/80 text-[11px] border border-slate-200 dark:border-slate-800">
+              <span class="font-mono font-bold">${escHtmlSafe(s.fecha || '')}</span> • <span class="font-bold">${escHtmlSafe(s.estadoCumplimiento || '')}</span>: ${escHtmlSafe(s.temaEjecutado || '')}
+              ${s.motivoDificultad ? `<div class="text-amber-700 dark:text-amber-300 mt-0.5">Dificultad reportada: ${escHtmlSafe(s.motivoDificultad)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    if (accs.length > 0) {
+      html += `
+        <div class="pt-1 space-y-1">
+          <div class="text-[10px] font-extrabold uppercase text-rose-600">Historial de Dirección de Carrera (${accs.length})</div>
+          ${accs.slice(0, 3).map((a) => `
+            <div class="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-[11px] border border-rose-200 dark:border-rose-800">
+              <span class="font-black">${escHtmlSafe(a.tipoAccion || '')}</span> (${escHtmlSafe(a.estado || '')}): ${escHtmlSafe(a.motivoResumen || '')}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    box.innerHTML = html;
+  }
+
+  async function openAuditDrawerWithContext(ctx) {
+    auditViewState.selectedItem = ctx;
+    const panel = document.getElementById('audit-drawer-panel');
+    const titleEl = document.getElementById('audit-drawer-title');
+    const subEl = document.getElementById('audit-drawer-subtitle');
+    const planBox = document.getElementById('audit-drawer-planning-box');
+
+    if (titleEl) titleEl.textContent = ctx.materiaNombre || 'Auditoría In Situ';
+    if (subEl) {
+      subEl.textContent = `${ctx.campus || ''} • Aula ${ctx.classroom || 'S/A'} • Grupo ${ctx.codigoGrupo || ''} • ${ctx.teacherName || ''}`;
+    }
+
+    // Reset form controls cleanly for each class opened
+    const puntSel = document.getElementById('audit-puntualidad-select');
+    const momSel = document.getElementById('audit-momento-select');
+    const resSel = document.getElementById('audit-resultado-select');
+    const cbSab = document.getElementById('audit-cb-saberes');
+    const cbSec = document.getElementById('audit-cb-secuencia');
+    const cbIns = document.getElementById('audit-cb-instrumentos');
+    const estPres = document.getElementById('audit-est-presentes');
+    const estInsc = document.getElementById('audit-est-inscritos');
+    const hallInput = document.getElementById('audit-hallazgos-input');
+
+    if (puntSel) puntSel.value = 'PUNTUAL';
+    if (momSel) momSel.value = 'DESARROLLO';
+    if (resSel) resSel.value = ctx.escalamientoId ? 'OBSERVADO' : 'CONFORME';
+    if (cbSab) cbSab.checked = true;
+    if (cbSec) cbSec.checked = true;
+    if (cbIns) cbIns.checked = true;
+    if (estPres) estPres.value = '0';
+    if (estInsc) estInsc.value = '0';
+    if (hallInput) hallInput.value = '';
+
+    if (panel) panel.classList.remove('hidden');
+    if (planBox) {
+      planBox.innerHTML = `<div class="text-xs text-slate-500 py-3 text-center">Cargando planificación PAC, secuencia didáctica e historial de carrera...</div>`;
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (ctx.materiaCodigo) params.set('materiaCodigo', ctx.materiaCodigo);
+      if (ctx.syllabusCourseId) params.set('syllabusCourseId', ctx.syllabusCourseId);
+      if (ctx.materiaNombre) params.set('courseName', ctx.materiaNombre);
+      if (ctx.careerCode) params.set('careerCode', ctx.careerCode);
+      if (ctx.teacherCi) params.set('docenteCi', ctx.teacherCi);
+
+      const detalle = await apiFetchAuditJson(`/api/v1/auditorias/in-situ/clase-detalle?${params.toString()}`);
+      if (detalle && detalle.materiaCodigo && !ctx.materiaCodigo) {
+        ctx.materiaCodigo = detalle.materiaCodigo;
+      }
+      renderAuditPlanningBox(detalle);
+    } catch (err) {
+      if (planBox) {
+        planBox.innerHTML = `<div class="text-xs text-rose-600 font-bold">No se pudo cargar el detalle de planificación: ${escHtmlSafe(err.message || '')}</div>`;
+      }
+    }
+  }
+
+  window.openAuditDrawerForClass = function (idx) {
+    const c = auditViewState.clases[idx];
+    if (!c) return;
+    openAuditDrawerWithContext({
+      seaGrupoId: c.seaGrupoId,
+      codigoGrupo: c.codigoGrupo,
+      tipoClase: c.tipoClase,
+      careerCode: c.careerCode,
+      materiaCodigo: c.materiaCodigo,
+      materiaNombre: c.materiaNombre,
+      syllabusCourseId: c.syllabusCourseId,
+      teacherCi: c.teacherCi,
+      teacherName: c.teacherName,
+      campus: c.campus,
+      classroom: c.classroom,
+      horario: c.horario,
+      escalamientoId: c.escalamientoId || null
+    });
+  };
+
+  window.openAuditDrawerForCase = function (idx) {
+    const cs = auditViewState.reincidencias[idx];
+    if (!cs) return;
+    openAuditDrawerWithContext({
+      seaGrupoId: cs.seaGrupoId,
+      codigoGrupo: cs.codigoGrupo,
+      tipoClase: cs.tipoClase,
+      careerCode: cs.carreraCodigo,
+      materiaCodigo: cs.materiaCodigo,
+      materiaNombre: cs.materiaNombre,
+      syllabusCourseId: cs.syllabusCourseId,
+      teacherCi: cs.docenteCi,
+      teacherName: cs.docenteNombre,
+      campus: cs.campus,
+      classroom: cs.classroom,
+      horario: cs.horario,
+      escalamientoId: cs.id
+    });
+  };
+
+  window.closeAuditDrawer = function () {
+    const panel = document.getElementById('audit-drawer-panel');
+    if (panel) panel.classList.add('hidden');
+  };
+
+  window.submitAuditInSituSea = async function (event) {
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    const ctx = auditViewState.selectedItem;
+    if (!ctx) return;
+
+    const btn = document.getElementById('btn-submit-audit-insitu');
+    if (btn) btn.disabled = true;
+
+    try {
+      const puntualidad = document.getElementById('audit-puntualidad-select')?.value || 'PUNTUAL';
+      const momentoObservado = document.getElementById('audit-momento-select')?.value || 'DESARROLLO';
+      const cumpleSaberes = document.getElementById('audit-cb-saberes')?.checked !== false;
+      const cumpleSecuencia = document.getElementById('audit-cb-secuencia')?.checked !== false;
+      const cumpleInstrumentos = document.getElementById('audit-cb-instrumentos')?.checked !== false;
+      const estudiantesPresentes = Math.max(0, Number(document.getElementById('audit-est-presentes')?.value || 0));
+      const estudiantesInscritos = Math.max(0, Number(document.getElementById('audit-est-inscritos')?.value || 0));
+      const resultado = document.getElementById('audit-resultado-select')?.value || 'CONFORME';
+      const hallazgos = (document.getElementById('audit-hallazgos-input')?.value || '').trim();
+
+      const recursos = [];
+      if (cumpleSaberes) recursos.push('SABERES');
+      if (cumpleSecuencia) recursos.push('SECUENCIA_DIDACTICA');
+      if (cumpleInstrumentos) recursos.push('INSTRUMENTOS');
+
+      const saved = await apiFetchAuditJson('/api/v1/auditorias/in-situ/registrar', {
+        method: 'POST',
+        body: JSON.stringify({
+          sedeId: auditViewState.sedeId,
+          campus: ctx.campus || 'CAMPUS',
+          aula: ctx.classroom || '',
+          seaGrupoId: ctx.seaGrupoId || '',
+          codigoGrupo: ctx.codigoGrupo || 'TA-01',
+          tipoClase: ctx.tipoClase || 'TEORICA',
+          carreraCodigo: ctx.careerCode || '',
+          materiaCodigo: ctx.materiaCodigo || '',
+          materiaNombre: ctx.materiaNombre || 'Asignatura',
+          docenteCi: ctx.teacherCi || '',
+          docenteNombre: ctx.teacherName || 'Docente',
+          horarioClase: ctx.horario || '',
+          accionCarreraId: ctx.escalamientoId || null,
+          docentePresente: puntualidad !== 'AUSENTE',
+          puntualidad,
+          cumpleSaberes,
+          cumpleSecuencia,
+          cumpleInstrumentos,
+          concordanciaTema: cumpleSaberes ? 'ALINEADO' : 'DESFASE',
+          momentoObservado,
+          recursosVerificados: recursos,
+          estudiantesPresentes,
+          estudiantesInscritos,
+          resultado,
+          hallazgos
+        })
+      });
+
+      const sigShort = saved && saved.hashFirmaDigital ? ` • Firma ${saved.hashFirmaDigital.slice(0, 10)}` : '';
+      if (typeof window.showToast === 'function') {
+        window.showToast(`✅ Auditoría in situ registrada (${resultado})${sigShort}`);
+      }
+      window.closeAuditDrawer();
+      await window.refreshAuditWorkspace();
+    } catch (err) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(`❌ No se pudo registrar la auditoría: ${err.message || ''}`);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.setAuditActiveTab = function (tab, skipFetch = false) {
+    const validTab = ['LIVE', 'REINCIDENCIAS', 'HISTORIAL'].includes(tab) ? tab : 'LIVE';
+    auditViewState.activeTab = validTab;
+
+    const panels = {
+      LIVE: document.getElementById('audit-panel-live'),
+      REINCIDENCIAS: document.getElementById('audit-panel-reincidencias'),
+      HISTORIAL: document.getElementById('audit-panel-historial')
+    };
+    const buttons = {
+      LIVE: document.getElementById('btn-audit-tab-LIVE'),
+      REINCIDENCIAS: document.getElementById('btn-audit-tab-REINCIDENCIAS'),
+      HISTORIAL: document.getElementById('btn-audit-tab-HISTORIAL')
+    };
+
+    Object.keys(panels).forEach((k) => {
+      if (panels[k]) panels[k].classList.toggle('hidden', k !== validTab);
+      if (buttons[k]) {
+        if (k === validTab) {
+          buttons[k].className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-[#4f39f6] text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors';
+        } else {
+          buttons[k].className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors';
+        }
+      }
+    });
+
+    if (skipFetch) return;
+    if (validTab === 'LIVE') window.loadAuditLiveClasses();
+    if (validTab === 'REINCIDENCIAS') window.loadAuditReincidencias();
+    if (validTab === 'HISTORIAL') window.loadAuditHistorial();
+  };
+
+  window.handleAuditSedeChange = function (sedeId) {
+    auditViewState.sedeId = sedeId ? Number(sedeId) : null;
+    const campusSel = document.getElementById('audit-campus-select');
+    const carreraSel = document.getElementById('audit-carrera-select');
+    if (campusSel) campusSel.value = 'ALL';
+    if (carreraSel) carreraSel.value = 'ALL';
+    window.refreshAuditWorkspace();
+  };
+
+  window.handleAuditCampusChange = function () {
+    const carreraSel = document.getElementById('audit-carrera-select');
+    if (carreraSel) carreraSel.value = 'ALL';
+    window.refreshAuditWorkspace();
+  };
+
+  window.handleAuditSearchDebounced = function () {
+    if (auditViewState.searchTimer) clearTimeout(auditViewState.searchTimer);
+    auditViewState.searchTimer = setTimeout(() => {
+      window.loadAuditLiveClasses();
+    }, 250);
+  };
+
+  window.resetAuditToCurrentTime = function () {
+    const p = getBoliviaNowParts();
+    const diaEl = document.getElementById('audit-dia-select');
+    const horaEl = document.getElementById('audit-hora-input');
+    const cbEl = document.getElementById('audit-solo-encurso-cb');
+    if (diaEl) diaEl.value = p.day;
+    if (horaEl) horaEl.value = p.hourMin;
+    if (cbEl) cbEl.checked = true;
+    auditViewState.timeInitialized = true;
+    window.loadAuditLiveClasses();
+  };
+
+  window.refreshAuditWorkspace = async function () {
+    await Promise.allSettled([
+      window.loadAuditLiveClasses(),
+      window.loadAuditReincidencias(),
+      window.loadAuditHistorial()
+    ]);
+  };
+
+  window.initView3AuditoriaInSitu = function () {
+    updateAuditClockUi();
+    if (auditViewState.clockTimer) clearInterval(auditViewState.clockTimer);
+    auditViewState.clockTimer = setInterval(updateAuditClockUi, 30000);
+
+    try {
+      const u = JSON.parse(localStorage.getItem('sisa_user') || 'null');
+      if (u && u.sedeNombre) {
+        syncAuditSedeSelector({ sedeId: u.sedeId, sedeNombre: u.sedeNombre });
+      }
+    } catch (e) {}
+
+    if (!auditViewState.timeInitialized) {
+      const p = getBoliviaNowParts();
+      const diaEl = document.getElementById('audit-dia-select');
+      const horaEl = document.getElementById('audit-hora-input');
+      const cbEl = document.getElementById('audit-solo-encurso-cb');
+      if (diaEl) diaEl.value = p.day;
+      if (horaEl) horaEl.value = p.hourMin;
+      if (cbEl) cbEl.checked = true;
+      auditViewState.timeInitialized = true;
+    }
+
+    window.setAuditActiveTab(auditViewState.activeTab || 'LIVE', true);
+    window.refreshAuditWorkspace();
   };
 
   // Initial check on load: run checkInitialAuth immediately to restore view/session without delay

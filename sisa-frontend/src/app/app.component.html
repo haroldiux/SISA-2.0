@@ -4054,199 +4054,261 @@
     <!-- VIEW 3: [DIRECCIÓN ACADÉMICA] AUDITORÍA DE CLASES IN SITU & CONTROL       -->
     <!-- ========================================================================= -->
     <div id="view3" class="frame-view w-full min-h-[920px] bg-slate-50 dark:bg-[#0B0F19] rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden relative hidden transition-colors duration-200">
-      
-      <!-- Main View Area + Drawer -->
-      <div class="flex-1 flex h-full overflow-hidden relative">
-        
-        <!-- Center Monitoring Panel -->
-        <div class="flex-1 flex flex-col h-full overflow-hidden">
-          <header class="h-[68px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-8 flex items-center justify-between flex-shrink-0 transition-colors">
-            <div class="flex items-center gap-3">
-              <h2 class="text-base font-bold font-display text-slate-900 dark:text-white">Auditoría Curricular en Tiempo Real</h2>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                Turno Mañana Activo
-              </span>
+      <div class="flex-1 flex flex-col lg:flex-row h-full overflow-hidden relative">
+        <!-- Main Monitoring Panel -->
+        <div class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+          <header class="min-h-[68px] py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 transition-colors">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="h-9 w-9 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 flex items-center justify-center">
+                <i data-lucide="radar" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-base font-black font-display text-slate-900 dark:text-white leading-tight">Dirección Académica • Auditoría In Situ</h2>
+                <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                  <span id="audit-sede-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/60 text-[#4f39f6] border border-indigo-200 dark:border-indigo-800">Sede asignada</span>
+                  <span id="audit-clock-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span id="audit-clock-text">Horario en vivo</span>
+                  </span>
+                </div>
+              </div>
             </div>
-            <button onclick="window.showToast('Abriendo panel para nueva auditoría')" class="px-3.5 py-1.5 rounded-lg bg-brand-600 text-white font-bold text-xs shadow-sm hover:bg-brand-700 flex items-center gap-1.5 transition-colors cursor-pointer">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              Nueva Auditoría In Situ
-            </button>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="audit-sede-select" onchange="window.handleAuditSedeChange(this.value)" class="hidden text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-slate-900 dark:text-white cursor-pointer">
+                <option value="1">Cochabamba (CBB)</option>
+                <option value="2">La Paz (LPZ)</option>
+                <option value="3">El Alto (EAL)</option>
+                <option value="4">Cobija (CBJ)</option>
+              </select>
+              <button type="button" onclick="window.refreshAuditWorkspace()" class="px-3 py-1.5 rounded-xl bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Actualizar Clases</span>
+              </button>
+            </div>
           </header>
 
-          <div class="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
-            
-            <!-- Filters Toolbar -->
-            <div class="grid grid-cols-3 gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+          <div class="flex-1 overflow-y-auto p-5 lg:p-7 space-y-5 custom-scrollbar">
+            <!-- Sub-Tabs Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="btn-audit-tab-LIVE" onclick="window.setAuditActiveTab('LIVE')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#4f39f6] text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+                  <span>Clases en Curso</span>
+                  <span id="audit-count-live" class="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px] font-mono">0</span>
+                </button>
+                <button type="button" id="btn-audit-tab-REINCIDENCIAS" onclick="window.setAuditActiveTab('REINCIDENCIAS')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <i data-lucide="alert-octagon" class="w-3.5 h-3.5 text-rose-500"></i>
+                  <span>Reincidencias / Casos Graves</span>
+                  <span id="audit-count-reinc" class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-mono">0</span>
+                </button>
+                <button type="button" id="btn-audit-tab-HISTORIAL" onclick="window.setAuditActiveTab('HISTORIAL')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                  <span>Bitácora de Auditorías</span>
+                  <span id="audit-count-hist" class="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-[10px] font-mono">0</span>
+                </button>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 px-2">
+                Mostrando solo materias del campus seleccionado y sede activa
+              </div>
+            </div>
+
+            <!-- Filters Toolbar (Campus + Carrera del Campus + Día/Hora Actual + Búsqueda) -->
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end">
               <div>
-                <label class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Campus</label>
-                <select class="w-full text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white">
-                  <option>Campus Juan Pablo II (Principal)</option>
-                  <option>Campus Tupuraya</option>
+                <label for="audit-campus-select" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Campus Físico</label>
+                <select id="audit-campus-select" onchange="window.handleAuditCampusChange(this.value)" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2 text-slate-900 dark:text-white cursor-pointer outline-none focus:border-[#4f39f6]">
+                  <option value="ALL">Todos los Campus de la Sede</option>
                 </select>
               </div>
+
               <div>
-                <label class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Sede Regional</label>
-                <input type="text" value="Cochabamba" disabled class="w-full text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-700 dark:text-slate-300">
+                <label for="audit-carrera-select" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Carrera (en este Campus)</label>
+                <select id="audit-carrera-select" onchange="window.loadAuditLiveClasses()" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2 text-slate-900 dark:text-white cursor-pointer outline-none focus:border-[#4f39f6]">
+                  <option value="ALL">Todas las Carreras del Campus</option>
+                </select>
               </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="audit-dia-select" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Día</label>
+                  <select id="audit-dia-select" onchange="window.loadAuditLiveClasses()" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2 text-slate-900 dark:text-white cursor-pointer outline-none">
+                    <option value="LU">Lunes</option>
+                    <option value="MA">Martes</option>
+                    <option value="MI">Miércoles</option>
+                    <option value="JU">Jueves</option>
+                    <option value="VI">Viernes</option>
+                    <option value="SA">Sábado</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="audit-hora-input" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Hora</label>
+                  <input type="time" id="audit-hora-input" onchange="window.loadAuditLiveClasses()" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5 text-slate-900 dark:text-white outline-none">
+                </div>
+              </div>
+
               <div>
-                <label class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Bloque Horario Actual</label>
-                <div class="text-xs font-bold text-purple-800 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/70 border border-purple-200 dark:border-purple-800/60 rounded-lg p-2 flex items-center justify-between">
-                  <span>10:00 - 11:30 (En curso)</span>
-                  <i data-lucide="clock" class="w-4 h-4"></i>
+                <label for="audit-search-input" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Aula / Materia / Docente</label>
+                <input type="text" id="audit-search-input" oninput="window.handleAuditSearchDebounced()" placeholder="Ej. C 103, Anatomía, Morales..." class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2 text-slate-900 dark:text-white outline-none focus:border-[#4f39f6]">
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                  <input type="checkbox" id="audit-solo-encurso-cb" checked onchange="window.loadAuditLiveClasses()" class="w-4 h-4 rounded text-[#4f39f6]">
+                  <span>Solo en curso a esta hora</span>
+                </label>
+                <button type="button" onclick="window.resetAuditToCurrentTime()" class="text-[11px] font-bold text-[#4f39f6] hover:underline text-left cursor-pointer">
+                  ⏱️ Volver al día y hora actual
+                </button>
+              </div>
+            </div>
+
+            <!-- TAB 1: LIVE CLASSES IN PROGRESS -->
+            <div id="audit-panel-live" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs flex items-center justify-between">
+                  <div>
+                    <div class="text-[10px] font-extrabold uppercase text-slate-400">Clases Filtradas</div>
+                    <div id="audit-kpi-mostradas" class="text-2xl font-black font-mono text-slate-900 dark:text-white mt-0.5">0</div>
+                  </div>
+                  <span class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600"><i data-lucide="door-open" class="w-5 h-5"></i></span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs flex items-center justify-between">
+                  <div>
+                    <div class="text-[10px] font-extrabold uppercase text-slate-400">Carreras Activas Aquí</div>
+                    <div id="audit-kpi-carreras" class="text-2xl font-black font-mono text-[#4f39f6] mt-0.5">0</div>
+                  </div>
+                  <span class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-[#4f39f6]"><i data-lucide="building" class="w-5 h-5"></i></span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 shadow-2xs flex items-center justify-between">
+                  <div>
+                    <div class="text-[10px] font-extrabold uppercase text-rose-700 dark:text-rose-300">🚨 Prioridad (Reincid.)</div>
+                    <div id="audit-kpi-prioridad" class="text-2xl font-black font-mono text-rose-700 dark:text-rose-300 mt-0.5">0</div>
+                  </div>
+                  <span class="p-2 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600"><i data-lucide="alert-triangle" class="w-5 h-5"></i></span>
+                </div>
+              </div>
+
+              <div id="audit-live-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="col-span-full p-10 text-center text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+                  Cargando horario activo desde SEA y SISA...
                 </div>
               </div>
             </div>
 
-            <!-- Active Class Grid -->
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Clases en Curso en Campus Juan Pablo II</h3>
-              
-              <div class="grid grid-cols-2 gap-4">
-                
-                <!-- Class Card 1 (Selected for Audit) -->
-                <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border-2 border-brand-600 shadow-md relative transition-colors">
-                  <div class="flex justify-between items-start">
-                    <div>
-                      <span class="text-xs font-extrabold text-purple-800 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/70 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800/60">AULA 302</span>
-                      <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">SIS-213 Programación III</h4>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Ing. de Sistemas • 3º Semestre</p>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">Docente Activo</span>
-                  </div>
-
-                  <div class="mt-3 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Tema Programado en PAC (Sesión 2):</div>
-                    <div class="text-xs font-bold text-slate-900 dark:text-white">"Anatomía de la Entidad y el Objeto (SOLID / DDD)"</div>
-                  </div>
-
-                  <div class="mt-4 flex items-center justify-between">
-                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Docente: Ing. Marcos Rojas</span>
-                    <span class="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1">
-                      <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                      Auditoría Abierta
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Class Card 2 -->
-                <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
-                  <div class="flex justify-between items-start">
-                    <div>
-                      <span class="text-xs font-extrabold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">AULA 104</span>
-                      <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">ODO-101 Morfología Dental</h4>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Odontología • 1º Semestre</p>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">Docente Activo</span>
-                  </div>
-
-                  <div class="mt-3 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Tema Programado en PAC (Sesión 4):</div>
-                    <div class="text-xs font-bold text-slate-900 dark:text-white">"Anatomía Coronaria y Oclusal de Premolares"</div>
-                  </div>
-
-                  <div class="mt-4 flex items-center justify-between">
-                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Docente: Dra. Valeria Paz</span>
-                    <button onclick="window.showToast('Cargando datos de ODO-101 para auditoría')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">Auditar esta aula</button>
-                  </div>
-                </div>
-
+            <!-- TAB 2: REINCIDENCIAS Y CASOS GRAVES ESCALADOS -->
+            <div id="audit-panel-reincidencias" class="space-y-3 hidden">
+              <div class="p-3.5 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-900 dark:text-rose-200 flex items-center justify-between flex-wrap gap-2">
+                <span><strong>Casos Escalados por Dirección de Carrera:</strong> Materias con incumplimiento reiterado o faltas graves que requieren verificación presencial en aula.</span>
+              </div>
+              <div id="audit-reincidencias-list" class="space-y-3">
+                <!-- Populated dynamically -->
               </div>
             </div>
 
+            <!-- TAB 3: HISTORIAL DE AUDITORÍAS IN SITU -->
+            <div id="audit-panel-historial" class="space-y-3 hidden">
+              <div id="audit-historial-list" class="space-y-3">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Component/InSituAuditDrawer (Width: 440px Panel) -->
-        <div class="w-[440px] h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-drawer flex flex-col justify-between p-6 z-20 overflow-y-auto custom-scrollbar transition-colors">
-          <div class="space-y-5">
-            <!-- Header -->
-            <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 flex items-center justify-center font-bold">
-                  <i data-lucide="clipboard-check" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Auditoría en Progreso</h3>
-                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Aula 302 • Campus Juan Pablo II</div>
-                </div>
+        <!-- Right Drawer: Planned Session ("Qué debería estar haciendo") + Audit Form -->
+        <aside id="audit-drawer-panel" class="hidden w-full lg:w-[460px] h-full bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col z-20 overflow-hidden transition-colors">
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 flex items-center justify-center shrink-0">
+                <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <h3 id="audit-drawer-title" class="text-sm font-black text-slate-900 dark:text-white truncate">Auditoría In Situ</h3>
+                <div id="audit-drawer-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Selecciona un aula para inspeccionar</div>
               </div>
             </div>
-
-            <!-- Real-time Matched Subject Card -->
-            <div class="bg-purple-50/60 dark:bg-purple-950/40 rounded-xl p-4 border border-purple-200 dark:border-purple-800/60 space-y-1">
-              <div class="text-[10px] font-bold text-brand-600 dark:text-brand-400 uppercase tracking-wider">Cruce con PAC Oficial</div>
-              <div class="text-xs font-bold text-slate-900 dark:text-white">SIS-213 Programación III</div>
-              <div class="text-[11px] text-slate-600 dark:text-slate-400">Docente Titular: <strong class="text-slate-900 dark:text-white">Ing. Marcos Rojas</strong></div>
-              <div class="text-[11px] text-purple-800 dark:text-purple-300 font-medium pt-1">Tema: Anatomía de la Entidad y el Objeto</div>
-            </div>
-
-            <!-- Verification Checklist / Form -->
-            <div class="space-y-4">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Verificación Presencial</div>
-
-              <!-- Switch 1 -->
-              <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                <div>
-                  <div class="text-xs font-bold text-slate-900 dark:text-white">Docente en Aula</div>
-                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Verificado puntualmente</div>
-                </div>
-                <div class="w-10 h-6 bg-brand-600 rounded-full flex items-center justify-end p-1 cursor-pointer">
-                  <div class="w-4 h-4 bg-white rounded-full shadow-sm"></div>
-                </div>
-              </div>
-
-              <!-- Switch 2 -->
-              <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                <div>
-                  <div class="text-xs font-bold text-slate-900 dark:text-white">Tema Coincidente con PAC</div>
-                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Contenido impartido coincide</div>
-                </div>
-                <div class="w-10 h-6 bg-brand-600 rounded-full flex items-center justify-end p-1 cursor-pointer">
-                  <div class="w-4 h-4 bg-white rounded-full shadow-sm"></div>
-                </div>
-              </div>
-
-              <!-- Checkboxes: Recursos -->
-              <div>
-                <label class="text-xs font-bold text-slate-900 dark:text-white block mb-2">Material Didáctico Utilizado:</label>
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                  <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer">
-                    <input type="checkbox" checked class="text-brand-600 rounded">
-                    <span class="text-slate-800 dark:text-slate-200">Proyector</span>
-                  </label>
-                  <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer">
-                    <input type="checkbox" checked class="text-brand-600 rounded">
-                    <span class="text-slate-800 dark:text-slate-200">Código en Vivo</span>
-                  </label>
-                  <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer">
-                    <input type="checkbox" checked class="text-brand-600 rounded">
-                    <span class="text-slate-800 dark:text-slate-200">Pizarra / Diagrama</span>
-                  </label>
-                  <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer">
-                    <input type="checkbox" class="text-brand-600 rounded">
-                    <span class="text-slate-800 dark:text-slate-200">Guía Práctica</span>
-                  </label>
-                </div>
-              </div>
-
-              <!-- Observations Field -->
-              <div>
-                <label class="text-xs font-bold text-slate-900 dark:text-white block mb-1">Observaciones de la Auditoría:</label>
-                <textarea rows="3" class="w-full text-xs p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 outline-none" placeholder="El docente inició puntualmente y los estudiantes se encuentran desarrollando el modelo de dominio en IDE..."></textarea>
-              </div>
-            </div>
+            <button type="button" onclick="window.closeAuditDrawer()" class="w-7 h-7 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-rose-500 hover:text-white text-xs font-bold flex items-center justify-center cursor-pointer">✕</button>
           </div>
 
-          <!-- Bottom Action Button -->
-          <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
-            <button onclick="window.showToast('✓ Reporte de auditoría enviado a Vicerrectorado')" class="w-full py-3 rounded-xl bg-brand-600 text-white font-bold text-xs shadow-md hover:bg-brand-700 flex items-center justify-center gap-2 transition-all cursor-pointer">
-              <i data-lucide="send" class="w-4 h-4"></i>
-              Enviar Reporte Instantáneo a Vicerrectorado Sede
-            </button>
-          </div>
-        </div>
+          <div class="flex-1 overflow-y-auto p-5 space-y-5 custom-scrollbar text-xs">
+            <!-- Bloque: Qué debería estar ejecutando el docente según planificación -->
+            <div id="audit-drawer-planning-box" class="p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2.5">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#4f39f6]">Cruce de Planificación • Qué debería estar dictando</div>
+              <div class="text-slate-500 italic">Cargando planificación de sesión...</div>
+            </div>
 
+            <!-- Formulario de Verificación Presencial -->
+            <form id="form-audit-insitu" onsubmit="window.submitAuditInSituSea(event)" class="space-y-3.5">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Verificación Presencial en Aula</div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="audit-puntualidad-select" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Asistencia / Puntualidad</label>
+                  <select id="audit-puntualidad-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white">
+                    <option value="PUNTUAL">Docente en aula (Puntual)</option>
+                    <option value="ATRASO_LEVE">Atraso leve (&lt; 15 min)</option>
+                    <option value="ATRASO_GRAVE">Atraso grave (&gt; 15 min)</option>
+                    <option value="AUSENTE">Docente ausente en aula</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="audit-momento-select" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Momento Observado</label>
+                  <select id="audit-momento-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white">
+                    <option value="INICIO">Inicio / Encuadre</option>
+                    <option value="DESARROLLO" selected>Desarrollo de Contenidos</option>
+                    <option value="CIERRE">Cierre / Evaluación</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div class="text-[10px] font-extrabold uppercase text-slate-500">Cumplimiento de Apartados Planificados</div>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="audit-cb-saberes" checked class="w-4 h-4 rounded text-[#4f39f6]">
+                  <span class="font-semibold text-slate-800 dark:text-slate-200">Saberes / Tema coincide con planificación</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="audit-cb-secuencia" checked class="w-4 h-4 rounded text-[#4f39f6]">
+                  <span class="font-semibold text-slate-800 dark:text-slate-200">Aplica secuencia didáctica / metodología activa</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="audit-cb-instrumentos" checked class="w-4 h-4 rounded text-[#4f39f6]">
+                  <span class="font-semibold text-slate-800 dark:text-slate-200">Usa recursos / instrumentos o evidencia formativa</span>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="audit-est-presentes" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Estudiantes Presentes</label>
+                  <input type="number" id="audit-est-presentes" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                </div>
+                <div>
+                  <label for="audit-est-inscritos" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Total Inscritos</label>
+                  <input type="number" id="audit-est-inscritos" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                </div>
+              </div>
+
+              <div>
+                <label for="audit-resultado-select" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Dictamen de Inspección</label>
+                <select id="audit-resultado-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white">
+                  <option value="CONFORME">🟢 Conforme con la planificación</option>
+                  <option value="OBSERVADO">🟡 Observado (desfase o incumplimiento parcial)</option>
+                  <option value="CASO_GRAVE">🔴 Caso Grave (docente ausente / tema ajeno)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="audit-hallazgos-input" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Hallazgos y Evidencia de Aula</label>
+                <textarea id="audit-hallazgos-input" rows="3" placeholder="Describe lo verificado en aula, avance real respecto al PAC y recomendaciones..." class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              </div>
+
+              <button type="submit" id="btn-submit-audit-insitu" class="w-full py-2.5 rounded-xl bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <span>Registrar y Firmar Auditoría In Situ</span>
+              </button>
+            </form>
+          </div>
+        </aside>
       </div>
     </div>
 
