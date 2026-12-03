@@ -46,4 +46,20 @@ public interface PacRepository extends JpaRepository<Pac, Long>, JpaSpecificatio
             String materiaCodigo, String docenteCi, String pacType);
 
     List<Pac> findByDocenteCiIgnoreCaseOrderByActualizadoEnDesc(String docenteCi);
+
+    @Query("SELECT DISTINCT p FROM Pac p WHERE UPPER(p.carreraCodigo) IN :codigos ORDER BY p.actualizadoEn DESC")
+    List<Pac> findByCarreraCodigoInIgnoreCase(@Param("codigos") List<String> codigos);
+
+    @Query(value = """
+        SELECT UPPER(COALESCE(p.materia_codigo, a.codigo)) AS materia_codigo,
+               UPPER(COALESCE(p.pac_type, 'TEORICO')) AS pac_type,
+               COUNT(sm.id) AS sesiones_count
+        FROM pacs p
+        JOIN sesiones_matriz7 sm ON sm.pac_id = p.id
+        LEFT JOIN asignaciones_docentes ad ON p.asignacion_id = ad.id
+        LEFT JOIN asignaturas a ON ad.asignatura_id = a.id
+        WHERE UPPER(COALESCE(p.materia_codigo, a.codigo)) IN (:codigos)
+        GROUP BY UPPER(COALESCE(p.materia_codigo, a.codigo)), UPPER(COALESCE(p.pac_type, 'TEORICO'))
+        """, nativeQuery = true)
+    List<Object[]> countSesionesGroupedByMateriaAndType(@Param("codigos") List<String> codigos);
 }

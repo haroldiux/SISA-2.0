@@ -62,15 +62,10 @@ export class ScuLoginComponent implements OnInit, OnDestroy {
       });
   }
 
-  public onDirectDemoLogin(role: string): void {
-    this._authService.switchRolePersona(role as ScuRoleEnum);
-    this._redirectUser(role as ScuRoleEnum);
-  }
-
   private _initialize(): void {
     this.loginForm = this._fb.group({
-      username: ['docente.cbb', [Validators.required]],
-      password: ['Unitepc2026!', [Validators.required]]
+      username: ['', [Validators.required]],
+      password: ['', [Validators.required]]
     });
   }
 

@@ -85,6 +85,9 @@ public class Pac {
     @Column(name = "actualizado_en", nullable = false)
     private OffsetDateTime actualizadoEn = OffsetDateTime.now();
 
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
+
     public void addSesion(SesionMatriz7 sesion) {
         this.sesiones.add(sesion);
         sesion.setPac(this);

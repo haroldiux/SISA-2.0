@@ -27,21 +27,21 @@ public interface PlanDeClaseRepository
         FROM planes_clase pc
         JOIN sesiones_matriz7 sm ON pc.sesion_id = sm.id
         JOIN pacs p ON sm.pac_id = p.id
-        JOIN asignaciones_docentes ad ON p.asignacion_id = ad.id
-        JOIN asignaturas a ON ad.asignatura_id = a.id
-        WHERE a.codigo = :materiaCodigo
+        LEFT JOIN asignaciones_docentes ad ON p.asignacion_id = ad.id
+        LEFT JOIN asignaturas a ON ad.asignatura_id = a.id
+        WHERE UPPER(COALESCE(p.materia_codigo, a.codigo)) = UPPER(:materiaCodigo)
         """, nativeQuery = true)
     long countPlanesByMateriaCodigo(@Param("materiaCodigo") String materiaCodigo);
 
     @Query(value = """
-        SELECT UPPER(a.codigo) AS materia_codigo, COUNT(pc.id) AS total_planes
+        SELECT UPPER(COALESCE(p.materia_codigo, a.codigo)) AS materia_codigo, COUNT(pc.id) AS total_planes
         FROM planes_clase pc
         JOIN sesiones_matriz7 sm ON pc.sesion_id = sm.id
         JOIN pacs p ON sm.pac_id = p.id
-        JOIN asignaciones_docentes ad ON p.asignacion_id = ad.id
-        JOIN asignaturas a ON ad.asignatura_id = a.id
-        WHERE UPPER(a.codigo) IN (:codigos)
-        GROUP BY UPPER(a.codigo)
+        LEFT JOIN asignaciones_docentes ad ON p.asignacion_id = ad.id
+        LEFT JOIN asignaturas a ON ad.asignatura_id = a.id
+        WHERE UPPER(COALESCE(p.materia_codigo, a.codigo)) IN (:codigos)
+        GROUP BY UPPER(COALESCE(p.materia_codigo, a.codigo))
         """, nativeQuery = true)
     List<Object[]> countPlanesGroupedByCodigos(@Param("codigos") Collection<String> codigos);
 }

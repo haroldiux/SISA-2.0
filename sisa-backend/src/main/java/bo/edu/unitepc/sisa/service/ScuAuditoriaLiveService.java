@@ -670,7 +670,7 @@ public class ScuAuditoriaLiveService {
                 .map(g -> new GroupItemDto(
                         g.getId(), g.getCodigoGrupo(), g.getTipoClase(),
                         g.getDocenteNombre(), g.getDocenteCi(), g.getAula(),
-                        g.getHorario(), g.getCampus(), 35
+                        g.getHorario(), g.getCampus(), null
                 ))
                 .toList();
     }

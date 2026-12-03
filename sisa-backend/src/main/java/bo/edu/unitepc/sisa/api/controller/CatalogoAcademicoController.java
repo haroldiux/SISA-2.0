@@ -49,6 +49,9 @@ public class CatalogoAcademicoController {
     private final bo.edu.unitepc.sisa.service.SeaDocenteAutoProvisionService seaDocenteAutoProvisionService;
     private final SeaSyncAuditLogRepository seaSyncAuditLogRepository;
 
+    @Autowired(required = false)
+    private bo.edu.unitepc.sisa.domain.repository.GestionRepository gestionRepository;
+
     private static final long CACHE_PERSIST_COOLDOWN_MS = 10 * 60 * 1000L;
     private final AtomicLong lastSedesSyncMs = new AtomicLong(0L);
     private final Map<String, Long> lastCareersSyncByBranch = new ConcurrentHashMap<>();
@@ -386,7 +389,7 @@ public class CatalogoAcademicoController {
                         g.getAula(),
                         g.getHorario(),
                         g.getCampus(),
-                        35
+                        null
                 ))
                 .toList();
         return ResponseEntity.ok(fallback);
@@ -435,8 +438,8 @@ public class CatalogoAcademicoController {
                                 ci,
                                 nombre,
                                 email,
-                                "CBA",
-                                primerGrupo.careerCode() != null ? primerGrupo.careerCode() : "Facultad de TecnologÃ­a",
+                                null,
+                                primerGrupo.careerCode(),
                                 materiasNombres,
                                 gruposDocente
                         );
@@ -491,7 +494,7 @@ public class CatalogoAcademicoController {
                                     g.getAula(),
                                     g.getHorario(),
                                     g.getCampus(),
-                                    35
+                                    null
                             ))
                             .toList();
 
@@ -499,8 +502,8 @@ public class CatalogoAcademicoController {
                             ci,
                             nombre,
                             email,
-                            "CBBA",
-                            "Facultad de IngenierÃ­a y TecnologÃ­a",
+                            null,
+                            null,
                             materiasNombres,
                             groupDtos
                     );
@@ -646,13 +649,26 @@ public class CatalogoAcademicoController {
     public ResponseEntity<List<TimeFrameDto>> getTimeFrames() {
         try {
             List<TimeFrameDto> remote = this.gatewayClient.getTimeFrames();
-            return ResponseEntity.ok(remote != null ? remote : Collections.emptyList());
+            if (remote != null && !remote.isEmpty()) {
+                return ResponseEntity.ok(remote);
+            }
         } catch (Exception ex) {
-            log.warn("Gateway timeFrames unreachable ({}), returning default active timeframe", ex.getMessage());
-            return ResponseEntity.ok(List.of(
-                    new TimeFrameDto("tf-2026-2", "GestiÃ³n II-2026", "2026", "II", true)
-            ));
+            log.warn("Gateway timeFrames unreachable ({}), resolving from gestiones table", ex.getMessage());
         }
+        if (this.gestionRepository != null) {
+            List<TimeFrameDto> dbFrames = this.gestionRepository.findAll().stream()
+                    .map(g -> new TimeFrameDto(
+                            String.valueOf(g.getId()),
+                            g.getCodigo(),
+                            null,
+                            null,
+                            g.getEstado() == bo.edu.unitepc.sisa.domain.enums.EstadoGestion.EN_CURSO))
+                    .toList();
+            if (!dbFrames.isEmpty()) {
+                return ResponseEntity.ok(dbFrames);
+            }
+        }
+        return ResponseEntity.ok(Collections.emptyList());
     }
 
     /**
@@ -666,9 +682,15 @@ public class CatalogoAcademicoController {
                 return ResponseEntity.ok(remote);
             }
         } catch (Exception ex) {
-            log.warn("Gateway timeFrames/active unreachable ({}), returning fallback active timeframe", ex.getMessage());
+            log.warn("Gateway timeFrames/active unreachable ({}), resolving from gestiones table", ex.getMessage());
         }
-        return ResponseEntity.ok(new TimeFrameDto("tf-2026-2", "GestiÃ³n II-2026", "2026", "II", true));
+        if (this.gestionRepository != null) {
+            return this.gestionRepository.findByEstado(bo.edu.unitepc.sisa.domain.enums.EstadoGestion.EN_CURSO)
+                    .stream().findFirst()
+                    .map(g -> ResponseEntity.ok(new TimeFrameDto(String.valueOf(g.getId()), g.getCodigo(), null, null, true)))
+                    .orElse(ResponseEntity.noContent().build());
+        }
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -682,10 +704,8 @@ public class CatalogoAcademicoController {
             List<TimeFrameDto> remote = this.gatewayClient.getTimeFrameCareers(branchOfficeCode, careerCode);
             return ResponseEntity.ok(remote != null ? remote : Collections.emptyList());
         } catch (Exception ex) {
-            log.warn("Gateway timeFrameCareers unreachable ({}), returning default timeframe for career", ex.getMessage());
-            return ResponseEntity.ok(List.of(
-                    new TimeFrameDto("tf-2026-2", "GestiÃ³n II-2026", "2026", "II", true, branchOfficeCode, careerCode)
-            ));
+            log.warn("Gateway timeFrameCareers unreachable ({}), returning empty list", ex.getMessage());
+            return ResponseEntity.ok(Collections.emptyList());
         }
     }
 
@@ -702,9 +722,16 @@ public class CatalogoAcademicoController {
                 return ResponseEntity.ok(remote);
             }
         } catch (Exception ex) {
-            log.warn("Gateway timeFrameCareers/active unreachable ({}), returning fallback", ex.getMessage());
+            log.warn("Gateway timeFrameCareers/active unreachable ({}), checking gestiones", ex.getMessage());
         }
-        return ResponseEntity.ok(new TimeFrameDto("tf-2026-2", "GestiÃ³n II-2026", "2026", "II", true, branchOfficeCode, careerCode));
+        if (this.gestionRepository != null) {
+            return this.gestionRepository.findByEstado(bo.edu.unitepc.sisa.domain.enums.EstadoGestion.EN_CURSO)
+                    .stream().findFirst()
+                    .map(g -> ResponseEntity.ok(new TimeFrameDto(
+                            String.valueOf(g.getId()), g.getCodigo(), null, null, true, branchOfficeCode, careerCode)))
+                    .orElse(ResponseEntity.noContent().build());
+        }
+        return ResponseEntity.noContent().build();
     }
 
     /**

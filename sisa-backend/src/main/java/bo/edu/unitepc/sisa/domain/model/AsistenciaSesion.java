@@ -65,6 +65,9 @@ public class AsistenciaSesion {
     @Column(name = "sesion_matriz7_id")
     private Long sesionMatriz7Id;
 
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
+
     @Column(name = "creado_en", nullable = false)
     private OffsetDateTime creadoEn = OffsetDateTime.now();
 

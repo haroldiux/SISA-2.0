@@ -718,10 +718,10 @@
       <!-- Bottom User Profile Bar (Preserves legacy IDs for controller synchronization) -->
       <div class="p-3 border-t border-[var(--sp-border)] flex items-center justify-between flex-shrink-0 bg-[var(--sp-surface)]">
         <div class="flex items-center gap-2.5 overflow-hidden">
-          <div id="user-profile-avatar" class="sidebar-user-avatar w-8 h-8 rounded-full bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-bold flex items-center justify-center text-xs border border-[var(--sp-purple)]/20 flex-shrink-0 font-display">HM</div>
+          <div id="user-profile-avatar" class="sidebar-user-avatar w-8 h-8 rounded-full bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-bold flex items-center justify-center text-xs border border-[var(--sp-purple)]/20 flex-shrink-0 font-display">--</div>
           <div class="sidebar-label-wrap overflow-hidden">
-            <div id="user-profile-name" class="text-xs font-bold text-[var(--sp-ink)] truncate font-display">Harold Marco Antonio Rojas Torres</div>
-            <div id="user-profile-info" class="text-[10px] font-medium text-[var(--sp-ink-3)] truncate">Administrador • Sede Central</div>
+            <div id="user-profile-name" class="text-xs font-bold text-[var(--sp-ink)] truncate font-display">Usuario SISA</div>
+            <div id="user-profile-info" class="text-[10px] font-medium text-[var(--sp-ink-3)] truncate">--</div>
           </div>
         </div>
         <button onclick="window.logoutUser()" title="Cerrar sesión" class="p-1.5 rounded-lg text-[var(--sp-ink-3)] hover:text-red-600 hover:bg-red-500/10 transition-colors cursor-pointer flex-shrink-0">
@@ -759,11 +759,10 @@
             <span>Parametrizar vista</span>
           </button>
 
-          <!-- GESTIÓN II-2026 Pill Dropdown -->
-          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--sp-purple-soft)] border border-[var(--sp-purple)]/20 text-[var(--sp-purple-dark)] text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity">
+          <!-- GESTIÓN ACTIVA Pill -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--sp-purple-soft)] border border-[var(--sp-purple)]/20 text-[var(--sp-purple-dark)] text-xs font-bold">
             <i data-lucide="calendar" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
-            <span>GESTIÓN: II-2026 (Activa)</span>
-            <i data-lucide="chevron-down" class="w-3 h-3 opacity-60"></i>
+            <span id="topbar-gestion-label">GESTIÓN ACTIVA</span>
           </div>
 
 
@@ -787,16 +786,16 @@
           <!-- User Profile Header Dropdown -->
           <div class="relative" id="user-profile-header-dropdown">
             <button id="user-dropdown-btn" onclick="window.toggleUserDropdown(event)" class="flex items-center gap-2 p-1 rounded-xl hover:bg-[var(--sp-surface-hover)] transition-colors cursor-pointer">
-              <div id="header-user-avatar" class="w-8 h-8 rounded-full bg-[var(--sp-purple)] text-white font-bold text-xs flex items-center justify-center font-display">HM</div>
+              <div id="header-user-avatar" class="w-8 h-8 rounded-full bg-[var(--sp-purple)] text-white font-bold text-xs flex items-center justify-center font-display">--</div>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[var(--sp-ink-3)]"></i>
             </button>
             <div id="user-dropdown-menu" class="hidden absolute right-0 mt-2 w-64 bg-[var(--sp-surface)] rounded-2xl shadow-2xl border border-[var(--sp-border)] p-3 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-3 text-xs">
               <div class="border-b border-[var(--sp-border)] pb-2">
-                <div id="menu-user-fullname" class="font-bold text-[var(--sp-ink)] truncate font-display">Harold Marco Antonio Rojas Torres</div>
-                <div id="menu-user-email" class="text-[11px] text-[var(--sp-ink-3)] truncate">admin@unitepc.edu.bo</div>
+                <div id="menu-user-fullname" class="font-bold text-[var(--sp-ink)] truncate font-display">Usuario SISA</div>
+                <div id="menu-user-email" class="text-[11px] text-[var(--sp-ink-3)] truncate">--</div>
                 <div class="mt-1 flex items-center gap-1.5 flex-wrap">
-                  <span id="menu-user-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">ROLE_ADMIN</span>
-                  <span id="menu-user-ci" class="text-[10px] text-[var(--sp-ink-3)] font-mono">CI: 3065087</span>
+                  <span id="menu-user-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">--</span>
+                  <span id="menu-user-ci" class="text-[10px] text-[var(--sp-ink-3)] font-mono">CI: --</span>
                 </div>
               </div>
               <div id="menu-role-switcher-section" class="hidden border-b border-[var(--sp-border)] pb-2 space-y-1">
@@ -851,7 +850,7 @@
 
                   <div class="bg-black/30 backdrop-blur-md rounded-xl px-3 py-2 border border-white/10 text-xs">
                     <label class="text-[10px] text-purple-300 font-bold block uppercase tracking-wider">GESTIÓN</label>
-                    <span class="text-white text-xs font-semibold">II-2026 (Activa)</span>
+                    <span id="docente-dash-gestion-badge" class="text-white text-xs font-semibold">--</span>
                   </div>
 
                   <button onclick="window.switchView('view1')" class="px-4 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-purple-900/40 flex items-center gap-2 transition-all cursor-pointer">
@@ -890,10 +889,10 @@
                 <div class="space-y-1.5">
                   <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">ESTADO DE CARPETA DOCENTE</div>
                   <div class="flex items-center gap-2 pt-0.5">
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">En Elaboración</span>
-                    <span class="text-xs text-[var(--sp-ink-2)] font-medium">• Gestión II-2026</span>
+                    <span id="docente-dash-folder-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/20">Consultando...</span>
+                    <span id="docente-dash-folder-status-term" class="text-xs text-[var(--sp-ink-2)] font-medium">• --</span>
                   </div>
-                  <p class="text-xs text-[var(--sp-ink-3)] leading-relaxed pt-0.5">Los 4 documentos oficiales (Analítico, PAC, Cronograma y Planes de Clase) están habilitados para edición y exportación.</p>
+                  <p id="docente-dash-folder-status-text" class="text-xs text-[var(--sp-ink-3)] leading-relaxed pt-0.5">Resumen en tiempo real de PACs, planes de clase, seguimientos y asistencias registrados en base de datos.</p>
                 </div>
                 <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
                   <i data-lucide="clock" class="w-5 h-5"></i>
@@ -936,14 +935,14 @@
                 </div>
               </div>
 
-              <!-- KPI 4: Documentos de la Carpeta -->
+              <!-- KPI 4: PACs Aprobados / Registrados -->
               <div class="bg-[var(--sp-surface)] rounded-2xl p-5 border border-[var(--sp-border)] relative overflow-hidden">
                 <span class="absolute top-0 left-0 right-0 h-1 bg-emerald-500"></span>
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">Documentos Requeridos</div>
-                <div class="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2">4</div>
-                <div class="text-[11px] text-[var(--sp-ink-3)] mt-1 flex items-center gap-1">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">PACs Aprobados</div>
+                <div id="docente-dash-kpi-aprobados" class="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2">0 / 0</div>
+                <div id="docente-dash-kpi-seguimientos" class="text-[11px] text-[var(--sp-ink-3)] mt-1 flex items-center gap-1">
                   <i data-lucide="folder-check" class="w-3.5 h-3.5 text-emerald-500"></i>
-                  <span>Analítico, PAC, Cronograma y Planes</span>
+                  <span>0 seguimientos • 0 asistencias</span>
                 </div>
               </div>
             </section>
@@ -954,7 +953,7 @@
                 <div>
                   <h3 class="text-sm font-bold text-[var(--sp-ink)] font-display flex items-center gap-2">
                     <i data-lucide="book-marked" class="w-4 h-4 text-[var(--sp-purple)]"></i>
-                    <span>MIS ASIGNATURAS ASIGNADAS - GESTIÓN II-2026</span>
+                    <span id="docente-dash-header-term">MIS ASIGNATURAS ASIGNADAS</span>
                   </h3>
                   <p class="text-xs text-[var(--sp-ink-3)] mt-0.5">Selecciona cualquier materia para acceder de inmediato a su Carpeta Docente oficial.</p>
                 </div>
@@ -1066,17 +1065,14 @@
                 <div class="flex flex-wrap items-center gap-3">
                   <div class="bg-black/30 backdrop-blur-md rounded-xl px-3 py-2 border border-white/10 text-xs">
                     <label class="text-[10px] text-purple-300 font-bold block uppercase tracking-wider">SEDE</label>
-                    <select class="bg-transparent text-white text-xs font-semibold focus:outline-none cursor-pointer">
-                      <option value="CBB" class="bg-[#1E1139] text-white">Sede Central Cochabamba</option>
-                      <option value="LPZ" class="bg-[#1E1139] text-white">Sede La Paz</option>
-                      <option value="EAL" class="bg-[#1E1139] text-white">Sede El Alto</option>
-                      <option value="COB" class="bg-[#1E1139] text-white">Sede Cobija</option>
+                    <select id="dash-admin-sede-select" onchange="window.loadInstitutionalDashboard && window.loadInstitutionalDashboard(this.value)" class="bg-transparent text-white text-xs font-semibold focus:outline-none cursor-pointer">
+                      <option value="" class="bg-[#1E1139] text-white">Todas las sedes</option>
                     </select>
                   </div>
 
                   <div class="bg-black/30 backdrop-blur-md rounded-xl px-3 py-2 border border-white/10 text-xs">
                     <label class="text-[10px] text-purple-300 font-bold block uppercase tracking-wider">GESTIÓN</label>
-                    <span class="text-white text-xs font-semibold">II-2026 (Activa)</span>
+                    <span id="dash-admin-gestion-badge" class="text-white text-xs font-semibold">--</span>
                   </div>
 
                   <button onclick="window.switchView('view1')" class="px-4 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-purple-900/40 flex items-center gap-2 transition-all cursor-pointer">
@@ -1094,10 +1090,10 @@
                 <div class="space-y-1">
                   <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">VISTA PERSONALIZADA POR CARGO</div>
                   <div class="flex items-center gap-2 pt-1">
-                    <span id="dash-user-role-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] border border-[var(--sp-purple)]/20">ROL ADMINISTRADOR</span>
-                    <span id="dash-user-role-desc" class="text-xs text-[var(--sp-ink-2)] font-medium">• Acceso total y supervisión</span>
+                    <span id="dash-user-role-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] border border-[var(--sp-purple)]/20">--</span>
+                    <span id="dash-user-role-desc" class="text-xs text-[var(--sp-ink-2)] font-medium">• Cargando perfil</span>
                   </div>
-                  <p id="dash-user-role-subtext" class="text-xs text-[var(--sp-ink-3)] pt-1">Visualizando todas las sedes, carreras y docentes asignados en la gestión activa.</p>
+                  <p id="dash-user-role-subtext" class="text-xs text-[var(--sp-ink-3)] pt-1">Cargando resumen académico desde base de datos.</p>
                 </div>
                 <div class="w-10 h-10 rounded-xl bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex items-center justify-center flex-shrink-0">
                   <i data-lucide="shield" class="w-5 h-5"></i>
@@ -1108,11 +1104,11 @@
               <div class="bg-[var(--sp-surface)] rounded-2xl p-5 border border-[var(--sp-border)] flex items-start justify-between">
                 <div class="space-y-1">
                   <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">USUARIO AUTENTICADO</div>
-                  <div id="dash-user-fullname" class="text-sm font-bold text-[var(--sp-ink)] font-display pt-1">Harold Marco Antonio Rojas Torres</div>
+                  <div id="dash-user-fullname" class="text-sm font-bold text-[var(--sp-ink)] font-display pt-1">--</div>
                   <div class="flex items-center gap-2 text-xs text-[var(--sp-ink-3)]">
-                    <span id="dash-user-ci">CI: 3065087</span>
+                    <span id="dash-user-ci">CI: --</span>
                     <span>•</span>
-                    <span id="dash-user-email">admin@unitepc.edu.bo</span>
+                    <span id="dash-user-email">--</span>
                     <span>•</span>
                     <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Sesión activa</span>
                   </div>
@@ -1125,14 +1121,14 @@
 
             <!-- 3. KPI Grid (4 Stat Cards with accent top bars) -->
             <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <!-- Stat 1: Roles visibles -->
+              <!-- Stat 1: Usuarios / Roles activos -->
               <div class="bg-[var(--sp-surface)] rounded-2xl p-5 border border-[var(--sp-border)] relative overflow-hidden">
                 <span class="absolute top-0 left-0 right-0 h-1 bg-[var(--sp-purple)]"></span>
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">Roles Visibles</div>
-                <div class="text-3xl font-black text-[var(--sp-ink)] font-display mt-2">2,597</div>
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">Usuarios del Sistema</div>
+                <div id="dash-kpi-usuarios" class="text-3xl font-black text-[var(--sp-ink)] font-display mt-2">--</div>
                 <div class="text-[11px] text-[var(--sp-ink-3)] mt-1 flex items-center gap-1">
                   <i data-lucide="users" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
-                  <span>Total de asignaciones de rol</span>
+                  <span id="dash-kpi-usuarios-sub">Cuentas activas en BD</span>
                 </div>
               </div>
 
@@ -1140,10 +1136,10 @@
               <div class="bg-[var(--sp-surface)] rounded-2xl p-5 border border-[var(--sp-border)] relative overflow-hidden">
                 <span class="absolute top-0 left-0 right-0 h-1 bg-[var(--sp-teal)]"></span>
                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">En Planificación</div>
-                <div class="text-3xl font-black text-[var(--sp-teal-dark)] dark:text-[var(--sp-teal)] font-display mt-2">2,594</div>
+                <div id="dash-kpi-en-planificacion" class="text-3xl font-black text-[var(--sp-teal-dark)] dark:text-[var(--sp-teal)] font-display mt-2">--</div>
                 <div class="text-[11px] text-[var(--sp-ink-3)] mt-1 flex items-center gap-1">
                   <i data-lucide="clock" class="w-3.5 h-3.5 text-[var(--sp-teal)]"></i>
-                  <span>Carpetas en elaboración</span>
+                  <span>PACs y carpetas en elaboración</span>
                 </div>
               </div>
 
@@ -1151,10 +1147,10 @@
               <div class="bg-[var(--sp-surface)] rounded-2xl p-5 border border-[var(--sp-border)] relative overflow-hidden">
                 <span class="absolute top-0 left-0 right-0 h-1 bg-amber-500"></span>
                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">Carpetas Aprobadas</div>
-                <div class="text-3xl font-black text-amber-600 dark:text-amber-400 font-display mt-2">1,840</div>
+                <div id="dash-kpi-aprobadas" class="text-3xl font-black text-amber-600 dark:text-amber-400 font-display mt-2">--</div>
                 <div class="text-[11px] text-[var(--sp-ink-3)] mt-1 flex items-center gap-1">
                   <i data-lucide="check-check" class="w-3.5 h-3.5 text-amber-500"></i>
-                  <span>Revisadas por Dirección de Carrera</span>
+                  <span>Visadas por Dirección de Carrera</span>
                 </div>
               </div>
 
@@ -1162,43 +1158,28 @@
               <div class="bg-[var(--sp-surface)] rounded-2xl p-5 border border-[var(--sp-border)] relative overflow-hidden">
                 <span class="absolute top-0 left-0 right-0 h-1 bg-emerald-500"></span>
                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-[var(--sp-ink-3)]">Seguimiento Docente</div>
-                <div class="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2">98.4%</div>
+                <div id="dash-kpi-seguimiento" class="text-3xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2">--</div>
                 <div class="text-[11px] text-[var(--sp-ink-3)] mt-1 flex items-center gap-1">
                   <i data-lucide="clipboard-check" class="w-3.5 h-3.5 text-emerald-500"></i>
-                  <span>Cumplimiento pedagógico verificado</span>
+                  <span id="dash-kpi-seguimiento-sub">Sesiones registradas en gestión</span>
                 </div>
               </div>
             </section>
 
             <!-- 4. Middle Row: Information & Direct Action Shortcuts -->
             <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <!-- Col 1: Información a tu alcance -->
+              <!-- Col 1: Estado operativo en tiempo real -->
               <div class="bg-[var(--sp-surface)] rounded-2xl p-6 border border-[var(--sp-border)] space-y-4">
                 <div class="flex items-center justify-between border-b border-[var(--sp-border)] pb-3">
                   <h3 class="text-sm font-bold text-[var(--sp-ink)] font-display flex items-center gap-2">
                     <i data-lucide="bell" class="w-4 h-4 text-[var(--sp-purple)]"></i>
-                    <span>INFORMACIÓN A TU ALCANCE</span>
+                    <span>ESTADO OPERATIVO EN TIEMPO REAL</span>
                   </h3>
-                  <span class="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400 bg-[var(--sp-purple-soft)] px-2 py-0.5 rounded">Hitos II-2026</span>
+                  <span id="dash-admin-news-term" class="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400 bg-[var(--sp-purple-soft)] px-2 py-0.5 rounded">Base de datos</span>
                 </div>
-                <div class="space-y-3 text-xs">
-                  <div class="p-3 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] flex items-start gap-3">
-                    <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                      <i data-lucide="check" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                      <div class="font-bold text-[var(--sp-ink)]">Conexión con Gateway SEA Operativa</div>
-                      <div class="text-[11px] text-[var(--sp-ink-3)] mt-0.5">Sincronización activa con sedes Cochabamba, La Paz, El Alto y Cobija.</div>
-                    </div>
-                  </div>
-                  <div class="p-3 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] flex items-start gap-3">
-                    <div class="w-7 h-7 rounded-lg bg-purple-500/15 text-purple-600 flex items-center justify-center flex-shrink-0">
-                      <i data-lucide="calendar" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                      <div class="font-bold text-[var(--sp-ink)]">Cierre de Planificación Curricular</div>
-                      <div class="text-[11px] text-[var(--sp-ink-3)] mt-0.5">Presentación oficial de carpetas pedagógicas y programas analíticos habilitada.</div>
-                    </div>
+                <div id="dash-admin-news-list" class="space-y-3 text-xs">
+                  <div class="p-3 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-slate-400">
+                    Consultando estado operativo desde base de datos y Gateway SEA...
                   </div>
                 </div>
               </div>
@@ -1247,27 +1228,27 @@
               </div>
             </section>
 
-            <!-- 5. Bottom Operational Metrics (4 cards) -->
+            <!-- 5. Bottom Operational Metrics (4 live cards) -->
             <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="bg-[var(--sp-surface)] rounded-2xl p-4 border border-[var(--sp-border)]">
-                <div class="text-[10px] font-bold text-[var(--sp-ink-3)] uppercase">Total Asignaturas</div>
-                <div class="text-xl font-black text-[var(--sp-ink)] font-display mt-1">1,284</div>
-                <div class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">Cátedras activas en el periodo</div>
+                <div class="text-[10px] font-bold text-[var(--sp-ink-3)] uppercase">Total Asignaturas (SEA)</div>
+                <div id="dash-kpi-asignaturas" class="text-xl font-black text-[var(--sp-ink)] font-display mt-1">0</div>
+                <div id="dash-kpi-grupos-sub" class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">0 grupos en catálogo</div>
               </div>
               <div class="bg-[var(--sp-surface)] rounded-2xl p-4 border border-[var(--sp-border)]">
-                <div class="text-[10px] font-bold text-[var(--sp-ink-3)] uppercase">Docentes Registrados</div>
-                <div class="text-xl font-black text-[var(--sp-ink)] font-display mt-1">717</div>
-                <div class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">Sincronizados con SEA Gateway</div>
+                <div class="text-[10px] font-bold text-[var(--sp-ink-3)] uppercase">Docentes SEA en Alcance</div>
+                <div id="dash-kpi-docentes" class="text-xl font-black text-[var(--sp-ink)] font-display mt-1">0</div>
+                <div class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">Con carga académica asignada</div>
               </div>
               <div class="bg-[var(--sp-surface)] rounded-2xl p-4 border border-[var(--sp-border)]">
                 <div class="text-[10px] font-bold text-[var(--sp-ink-3)] uppercase">Cumplimiento PAC</div>
-                <div class="text-xl font-black text-purple-600 dark:text-purple-400 font-display mt-1">94.8%</div>
-                <div class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">Planificaciones aprobadas</div>
+                <div id="dash-kpi-pac-pct" class="text-xl font-black text-purple-600 dark:text-purple-400 font-display mt-1">0.0%</div>
+                <div id="dash-kpi-pac-sub" class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">0 de 0 PACs aprobados</div>
               </div>
               <div class="bg-[var(--sp-surface)] rounded-2xl p-4 border border-[var(--sp-border)]">
                 <div class="text-[10px] font-bold text-[var(--sp-ink-3)] uppercase">Auditorías de Aula</div>
-                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-1">100%</div>
-                <div class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">Monitoreo y seguimiento in situ</div>
+                <div id="dash-kpi-auditorias" class="text-xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-1">0.0%</div>
+                <div id="dash-kpi-auditorias-sub" class="text-[10px] text-[var(--sp-ink-4)] mt-0.5">0 verificaciones in situ</div>
               </div>
             </section>
 
@@ -1287,15 +1268,15 @@
           <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
             <span>Docencia</span>
             <i data-lucide="chevron-right" class="w-4 h-4"></i>
-            <span id="docente-carrera-crumb" class="font-medium text-slate-700 dark:text-slate-300">Ing. de Sistemas</span>
+            <span id="docente-carrera-crumb" class="font-medium text-slate-700 dark:text-slate-300">Carrera</span>
             <i data-lucide="chevron-right" class="w-4 h-4"></i>
-            <span id="docente-breadcrumb" class="font-semibold text-slate-900 dark:text-white">SIS-213 Programación III (G1)</span>
+            <span id="docente-breadcrumb" class="font-semibold text-slate-900 dark:text-white">Selecciona una asignatura</span>
           </div>
 
           <div class="flex items-center gap-4">
-            <div onclick="window.openModal('Gestión Académica', '<p>Estás operando en el semestre activo <strong>Gestión II-2026</strong>.</p>')" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-100 dark:bg-purple-950/70 border border-purple-200 dark:border-purple-800/60 text-purple-800 dark:text-purple-300 text-xs font-bold shadow-sm cursor-pointer hover:bg-purple-200 dark:hover:bg-purple-900/50 transition-colors">
+            <div onclick="window.openModal('Gestión Académica', '<p>Periodo lectivo activo resuelto desde SEA y base de datos SISA.</p>')" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-100 dark:bg-purple-950/70 border border-purple-200 dark:border-purple-800/60 text-purple-800 dark:text-purple-300 text-xs font-bold shadow-sm cursor-pointer hover:bg-purple-200 dark:hover:bg-purple-900/50 transition-colors">
               <i data-lucide="calendar-check" class="w-4 h-4 text-purple-700 dark:text-purple-400"></i>
-              <span>GESTIÓN: II-2026 (Activa)</span>
+              <span id="view1-gestion-badge">GESTIÓN ACTIVA</span>
             </div>
             <button onclick="window.openModal('Notificaciones Recientes', '<div class=\'p-3 bg-emerald-50 dark:bg-emerald-950/50 rounded-lg text-emerald-800 dark:text-emerald-200 text-xs font-medium\'>✓ Programa Analítico, PAC, Cronograma y Planes sincronizados.</div>')" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 relative transition-colors">
               <i data-lucide="bell" class="w-4 h-4"></i>
@@ -1309,11 +1290,11 @@
           <div class="flex items-center justify-between">
             <div>
               <h1 class="text-xl font-bold text-black uppercase">UNIVERSIDAD TÉCNICA PRIVADA COSMOS</h1>
-              <h2 id="print-doc-title" class="text-sm font-semibold text-slate-700">CARPETA DOCENTE INSTITUCIONAL • SIS-213 PROGRAMACIÓN III</h2>
+              <h2 id="print-doc-title" class="text-sm font-semibold text-slate-700">CARPETA DOCENTE INSTITUCIONAL</h2>
             </div>
             <div class="text-right text-xs text-black">
-              <div>Gestión: II-2026</div>
-              <div>Fecha de Emisión: 25/08/2026</div>
+              <div id="print-doc-gestion">Gestión activa</div>
+              <div id="print-doc-fecha">--</div>
             </div>
           </div>
         </div>
@@ -1439,15 +1420,15 @@
                         Dictamen Pedagógico: OBSERVADO
                       </span>
                       <span id="teacher-obs-reviewer" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Lic. Mariana Rios Vargas - Director de Carrera
+                        Dirección de Carrera
                       </span>
                       <span class="text-slate-400">•</span>
                       <span id="teacher-obs-date" class="text-[11px] text-slate-500 dark:text-slate-400">
-                        14/10/2026, 10:30
+                        --
                       </span>
                     </div>
                     <p id="teacher-obs-text" class="text-xs font-medium text-amber-950 dark:text-amber-200 leading-relaxed">
-                      Las matrices de evaluación del hito 2 deben ajustarse a la normativa de 20 semanas y se debe actualizar la bibliografía básica en formato APA 7.
+                      Sin observaciones registradas.
                     </p>
                     <p class="text-[11px] text-amber-800 dark:text-amber-400 font-semibold pt-0.5 flex items-center gap-1">
                       <i data-lucide="info" class="w-3.5 h-3.5"></i>
@@ -1475,11 +1456,11 @@
                         Planificación Aprobada & Visada
                       </span>
                       <span id="teacher-visa-reviewer" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Lic. Mariana Rios Vargas - Director de Carrera
+                        Dirección de Carrera
                       </span>
                       <span class="text-slate-400">•</span>
                       <span id="teacher-visa-date" class="text-[11px] text-slate-500 dark:text-slate-400">
-                        Certificación Oficial • Gestión II-2026
+                        Certificación Oficial
                       </span>
                     </div>
                     <p class="text-xs text-emerald-800 dark:text-emerald-200 mt-0.5">
@@ -1665,67 +1646,9 @@
                   <div class="form-section-title text-blue-700 dark:text-blue-400"><i data-lucide="layers" class="w-4 h-4"></i><span>Desglose de Unidades y Temas Analíticos (Unidades 1 a 4)</span></div>
                   
                   <div id="unidades-analiticas-container" class="space-y-4 text-xs">
-                    <!-- UNIDAD 1 -->
-
-                    <div class="p-4 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/20 dark:bg-blue-950/20 space-y-3">
-                      <div class="flex items-center justify-between">
-                        <strong class="text-blue-800 dark:text-blue-300 text-sm">UNIDAD 1: Arquitectura de Entidades y Modelado de Sistemas</strong>
-                        <span class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 font-semibold text-[10px]">Temas 1 y 2</span>
-                      </div>
-                      <div class="space-y-2">
-                        <div class="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                          <strong class="text-slate-900 dark:text-white block mb-1">Tema 1: Anatomía de la Entidad y el Objeto</strong>
-                          <textarea rows="2" placeholder="Descripción del tema analítico (se extraerá del archivo .docx o escribe aquí)..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                        </div>
-                        <div class="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                          <strong class="text-slate-900 dark:text-white block mb-1">Tema 2: Jerarquías de Especialización y Contratos</strong>
-                          <textarea rows="2" placeholder="Descripción del tema analítico (se extraerá del archivo .docx o escribe aquí)..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                        </div>
-                      </div>
+                    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400">
+                      Selecciona una asignatura e importa o registra su Programa Analítico para visualizar las unidades y temas oficiales.
                     </div>
-
-                    <!-- UNIDAD 2 -->
-                    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-3">
-                      <div class="flex items-center justify-between">
-                        <strong class="text-slate-900 dark:text-white text-sm">UNIDAD 2: Robustez y Blindaje de la Lógica de Negocio</strong>
-                        <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[10px]">Tema 3</span>
-                      </div>
-                      <div class="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                        <strong class="text-slate-900 dark:text-white block mb-1">Tema 3: Encapsulamiento y Gestión de Estados Críticos</strong>
-                        <textarea rows="2" placeholder="Descripción del tema analítico (se extraerá del archivo .docx o escribe aquí)..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                      </div>
-                    </div>
-
-                    <!-- UNIDAD 3 -->
-                    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-3">
-                      <div class="flex items-center justify-between">
-                        <strong class="text-slate-900 dark:text-white text-sm">UNIDAD 3: Sistemas de Interacción y Despacho de Eventos</strong>
-                        <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[10px]">Temas 4 y 5</span>
-                      </div>
-                      <div class="space-y-2">
-                        <div class="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                          <strong class="text-slate-900 dark:text-white block mb-1">Tema 4: Representación Visual de Objetos y Entornos</strong>
-                          <textarea rows="2" placeholder="Descripción del tema analítico (se extraerá del archivo .docx o escribe aquí)..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                        </div>
-                        <div class="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                          <strong class="text-slate-900 dark:text-white block mb-1">Tema 5: Dinámicas de Interacción y Flujo de Señales</strong>
-                          <textarea rows="2" placeholder="Descripción del tema analítico (se extraerá del archivo .docx o escribe aquí)..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- UNIDAD 4 -->
-                    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-3">
-                      <div class="flex items-center justify-between">
-                        <strong class="text-slate-900 dark:text-white text-sm">UNIDAD 4: Gestión y Despliegue de Soluciones Integrales</strong>
-                        <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[10px]">Tema 6</span>
-                      </div>
-                      <div class="p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                        <strong class="text-slate-900 dark:text-white block mb-1">Tema 6: Ingeniería de Software y Construcción del Mundo</strong>
-                        <textarea rows="2" placeholder="Descripción del tema analítico (se extraerá del archivo .docx o escribe aquí)..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                      </div>
-                    </div>
-
                   </div>
                 </div>
 
@@ -1738,20 +1661,17 @@
 
                   <div id="biblio-container" class="grid grid-cols-2 gap-6 text-xs">
                     <div class="p-4 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/20 dark:bg-blue-950/20 space-y-2">
-
                       <div class="flex items-center justify-between">
                         <strong class="text-blue-800 dark:text-blue-300 text-xs font-bold uppercase tracking-wider">BIBLIOGRAFÍA BÁSICA / OFICIAL:</strong>
-                        <span class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 font-bold text-[10px]">3 Textos Guía</span>
                       </div>
-                      <textarea rows="5" placeholder="Bibliografía (se extraerá del archivo .docx o escribe aquí en formato APA)..." class="w-full p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-[11px] leading-relaxed"></textarea>
+                      <textarea rows="5" placeholder="Bibliografía básica en formato APA..." class="w-full p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-[11px] leading-relaxed"></textarea>
                     </div>
 
                     <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-2">
                       <div class="flex items-center justify-between">
                         <strong class="text-slate-900 dark:text-white text-xs font-bold uppercase tracking-wider">BIBLIOGRAFÍA COMPLEMENTARIA:</strong>
-                        <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-[10px]">3 Textos de Consulta</span>
                       </div>
-                      <textarea rows="5" placeholder="Bibliografía (se extraerá del archivo .docx o escribe aquí en formato APA)..." class="w-full p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-[11px] leading-relaxed"></textarea>
+                      <textarea rows="5" placeholder="Bibliografía complementaria en formato APA..." class="w-full p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-[11px] leading-relaxed"></textarea>
                     </div>
                   </div>
                 </div>
@@ -4351,149 +4271,111 @@
     <!-- VIEW 4: [VICERRECTORADO SEDE] PANEL REGIONAL & REINCIDENCIAS              -->
     <!-- ========================================================================= -->
     <div id="view4" class="frame-view w-full min-h-[920px] bg-slate-50 dark:bg-[#0B0F19] rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden relative hidden transition-colors duration-200">
-      
+
       <!-- Main Area -->
       <div class="flex-1 flex flex-col h-full overflow-hidden">
-        <header class="h-[68px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-8 flex items-center justify-between flex-shrink-0 transition-colors">
+        <header class="min-h-[68px] py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-8 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 transition-colors">
           <div>
-            <h2 class="text-base font-bold font-display text-slate-900 dark:text-white">Panel de Control Regional • Sede Cochabamba</h2>
-            <div class="text-xs text-slate-500 dark:text-slate-400">Monitoreo de Cumplimiento Curricular y Régimen Disciplinario</div>
+            <h2 id="regional-panel-title" class="text-base font-bold font-display text-slate-900 dark:text-white">Panel de Control Regional</h2>
+            <div id="regional-panel-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Monitoreo real de cumplimiento curricular y régimen disciplinario</div>
           </div>
-          <div class="flex items-center gap-3">
-            <button onclick="window.showToast('Generando dictamen disciplinario institucional')" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white font-bold text-xs shadow-sm hover:bg-red-700 flex items-center gap-1.5 transition-colors cursor-pointer">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="regional-sede-select" onchange="window.loadRegionalDashboard(this.value)" class="hidden text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-slate-900 dark:text-white cursor-pointer"></select>
+            <button type="button" onclick="window.loadRegionalDashboard()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Actualizar
+            </button>
+            <button type="button" onclick="window.switchView('view3')" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white font-bold text-xs shadow-sm hover:bg-red-700 flex items-center gap-1.5 transition-colors cursor-pointer">
               <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-              Generar Dictamen / Sanción
+              Ver Reincidencias / In Situ
             </button>
           </div>
         </header>
 
         <div class="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
-          
-          <!-- Top KPI Cards Row -->
-          <div class="grid grid-cols-4 gap-5">
-            
+
+          <!-- Top KPI Cards Row (Real DB Bindings) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
               <div class="flex justify-between items-start">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cumplimiento Sede</span>
-                <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200 dark:border-emerald-800/60">
-                  <i data-lucide="trending-up" class="w-3 h-3"></i> +4.2%
-                </span>
+                <span id="reg-kpi-pac-badge" class="text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">PAC: 0.0%</span>
               </div>
-              <div class="text-2xl font-extrabold font-display text-slate-900 dark:text-white mt-2">92.4%</div>
+              <div id="reg-kpi-cumplimiento" class="text-2xl font-extrabold font-display text-slate-900 dark:text-white mt-2">0.0%</div>
               <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-                <div class="bg-emerald-500 h-full rounded-full" style="width: 92.4%"></div>
+                <div id="reg-kpi-cumplimiento-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
               </div>
             </div>
 
             <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Docentes Habilitados</div>
-              <div class="text-2xl font-extrabold font-display text-slate-900 dark:text-white mt-2">348</div>
-              <div class="text-xs text-slate-500 dark:text-slate-400 mt-2">12 Carreras en 2 Campus</div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Docentes SEA en Sede</div>
+              <div id="reg-kpi-docentes" class="text-2xl font-extrabold font-display text-slate-900 dark:text-white mt-2">0</div>
+              <div id="reg-kpi-docentes-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0 Carreras • 0 Campus</div>
             </div>
 
             <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-amber-200 dark:border-amber-800/60 shadow-sm bg-amber-50/20 dark:bg-amber-950/20 transition-colors">
               <div class="flex justify-between items-start">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">Con Atraso / Incumplimiento</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">Observaciones / Desfases</span>
                 <i data-lucide="clock" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
               </div>
-              <div class="text-2xl font-extrabold font-display text-amber-700 dark:text-amber-400 mt-2">14</div>
-              <div class="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2">4.02% del total de docentes</div>
+              <div id="reg-kpi-atrasos" class="text-2xl font-extrabold font-display text-amber-700 dark:text-amber-400 mt-2">0</div>
+              <div id="reg-kpi-atrasos-sub" class="text-xs text-amber-800 dark:text-amber-300 font-medium mt-2">0 seguimientos registrados</div>
             </div>
 
             <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-red-200 dark:border-red-800/60 shadow-sm bg-red-50/20 dark:bg-red-950/20 transition-colors">
               <div class="flex justify-between items-start">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-red-800 dark:text-red-300">Casos Reincidentes</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white animate-pulse">ALERTA</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-red-800 dark:text-red-300">Casos Reincidentes Escalados</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">CONTROL</span>
               </div>
-              <div class="text-2xl font-extrabold font-display text-red-600 dark:text-red-400 mt-2">3</div>
-              <div class="text-xs text-red-700 dark:text-red-300 font-medium mt-2">Sujetos a No Recontratación</div>
+              <div id="reg-kpi-reincidencias" class="text-2xl font-extrabold font-display text-red-600 dark:text-red-400 mt-2">0</div>
+              <div id="reg-kpi-auditorias-sub" class="text-xs text-red-700 dark:text-red-300 font-medium mt-2">0 auditorías in situ registradas</div>
             </div>
-
           </div>
 
-          <!-- Career Compliance Comparison Table -->
+          <!-- Career Compliance Comparison Table (Dynamic) -->
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
-            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-white">Cumplimiento Comparativo por Carrera</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Supervisión de entregas de PAC y auditorías presenciales</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Supervisión de PACs, seguimientos docentes y auditorías presenciales en base de datos</p>
               </div>
-              <button onclick="window.showToast('📥 Descargando informe regional de sede Cochabamba')" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors cursor-pointer">
+              <button type="button" onclick="window.downloadExecutiveReportXlsx('REGIONAL')" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors cursor-pointer">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                Descargar Informe Regional
+                Descargar Informe Regional (.XLSX)
               </button>
             </div>
 
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700 uppercase text-[10px]">
-                <tr>
-                  <th class="py-3 px-4">Carrera</th>
-                  <th class="py-3 px-4">Campus</th>
-                  <th class="py-3 px-4">Docentes</th>
-                  <th class="py-3 px-4">% Entrega a Tiempo</th>
-                  <th class="py-3 px-4">Incumplimientos</th>
-                  <th class="py-3 px-4">Reincidencias</th>
-                  <th class="py-3 px-4 text-right">Decisiones & Acciones</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">Ingeniería de Sistemas</td>
-                  <td class="py-3 px-4 text-slate-600 dark:text-slate-400">Juan Pablo II</td>
-                  <td class="py-3 px-4">32</td>
-                  <td class="py-3 px-4">
-                    <span class="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">100%</span>
-                  </td>
-                  <td class="py-3 px-4 font-semibold text-slate-500">0</td>
-                  <td class="py-3 px-4"><span class="text-slate-400">-</span></td>
-                  <td class="py-3 px-4 text-right">
-                    <span class="text-xs text-emerald-700 dark:text-emerald-400 font-bold">Felicitación Institucional</span>
-                  </td>
-                </tr>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700 uppercase text-[10px]">
+                  <tr>
+                    <th class="py-3 px-4">Carrera</th>
+                    <th class="py-3 px-4">Campus SEA</th>
+                    <th class="py-3 px-4 text-center">Docentes</th>
+                    <th class="py-3 px-4 text-center">% PAC Aprob.</th>
+                    <th class="py-3 px-4 text-center">% Seguim.</th>
+                    <th class="py-3 px-4 text-center">Incumplimientos</th>
+                    <th class="py-3 px-4 text-center">Reincidencias</th>
+                    <th class="py-3 px-4 text-right">Supervisión</th>
+                  </tr>
+                </thead>
+                <tbody id="regional-carreras-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                  <tr>
+                    <td colspan="8" class="py-8 text-center text-slate-400">Cargando comparativa de carreras desde base de datos...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">Medicina</td>
-                  <td class="py-3 px-4 text-slate-600 dark:text-slate-400">Tupuraya</td>
-                  <td class="py-3 px-4">84</td>
-                  <td class="py-3 px-4">
-                    <span class="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">94%</span>
-                  </td>
-                  <td class="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400">5</td>
-                  <td class="py-3 px-4"><span class="text-slate-400">1</span></td>
-                  <td class="py-3 px-4 text-right">
-                    <button onclick="window.showToast('Revisando casos de Medicina')" class="text-xs text-brand-600 dark:text-brand-400 hover:underline font-semibold cursor-pointer">Revisar Casos</button>
-                  </td>
-                </tr>
-
-                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">Derecho</td>
-                  <td class="py-3 px-4 text-slate-600 dark:text-slate-400">Juan Pablo II</td>
-                  <td class="py-3 px-4">42</td>
-                  <td class="py-3 px-4">
-                    <span class="font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/70 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/60">88%</span>
-                  </td>
-                  <td class="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400">5</td>
-                  <td class="py-3 px-4"><span class="font-bold text-amber-600 dark:text-amber-400">1</span></td>
-                  <td class="py-3 px-4 text-right">
-                    <button onclick="window.showToast('Llamada de atención generada para Derecho')" class="text-xs text-amber-700 dark:text-amber-400 hover:underline font-semibold cursor-pointer">Llamada de Atención</button>
-                  </td>
-                </tr>
-
-                <tr class="hover:bg-red-50/30 dark:hover:bg-red-950/20 bg-red-50/10 dark:bg-red-950/10">
-                  <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">Odontología</td>
-                  <td class="py-3 px-4 text-slate-600 dark:text-slate-400">Tupuraya</td>
-                  <td class="py-3 px-4">28</td>
-                  <td class="py-3 px-4">
-                    <span class="font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/70 px-2 py-0.5 rounded border border-red-200 dark:border-red-800/60">79%</span>
-                  </td>
-                  <td class="py-3 px-4 font-semibold text-red-600 dark:text-red-400">6</td>
-                  <td class="py-3 px-4"><span class="font-bold text-red-600 dark:text-red-400 bg-red-100 dark:bg-red-950/80 px-2 py-0.5 rounded border border-red-200 dark:border-red-800/60">2 Críticos</span></td>
-                  <td class="py-3 px-4 text-right">
-                    <button onclick="window.showToast('Generando dictamen para Odontología')" class="px-2.5 py-1 rounded bg-red-600 text-white font-bold hover:bg-red-700 cursor-pointer">Emitir Dictamen</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- Scaled Reincidencias Queue Summary -->
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-3 transition-colors">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Casos Escalados Recientes de Dirección de Carrera</h3>
+              <span class="text-[11px] text-slate-400">Fuente: Seguimiento de Acciones Escaladas</span>
+            </div>
+            <div id="regional-reincidencias-box" class="space-y-2 text-xs text-slate-500">
+              Cargando casos escalados...
+            </div>
           </div>
 
         </div>
@@ -4504,20 +4386,20 @@
     <!-- VIEW 5: [VICERRECTORADO NACIONAL] TABLERO EJECUTIVO & ANÁLISIS MULTISEDE -->
     <!-- ========================================================================= -->
     <div id="view5" class="frame-view w-full min-h-[920px] bg-slate-50 dark:bg-[#0B0F19] rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden relative hidden transition-colors duration-200">
-      
+
       <!-- Main Area -->
       <div class="flex-1 flex flex-col h-full overflow-hidden">
-        <header class="h-[68px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-8 flex items-center justify-between flex-shrink-0 transition-colors">
+        <header class="min-h-[68px] py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-8 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 transition-colors">
           <div>
             <h2 class="text-base font-bold font-display text-slate-900 dark:text-white">Tablero Nacional de Gestión y Planificación Universitaria</h2>
-            <div class="text-xs text-slate-500 dark:text-slate-400">Consolidado Multisede: Cochabamba, La Paz, El Alto, Cobija</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Consolidado Multisede en Tiempo Real (Base de Datos SISA + Catálogo SEA)</div>
           </div>
-          <div class="flex items-center gap-3">
-            <button onclick="window.showToast('📥 Generando Informe Ejecutivo Nacional en PDF')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors cursor-pointer">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="window.printExecutiveNationalReport()" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors cursor-pointer">
               <i data-lucide="file-text" class="w-4 h-4 text-red-600"></i>
-              Exportar Informe Ejecutivo (.PDF)
+              Imprimir Informe Ejecutivo (.PDF)
             </button>
-            <button onclick="window.showToast('📥 Descargando Matriz Consolidada Multisede (.XLSX)')" class="px-3.5 py-2 rounded-lg bg-brand-600 text-white font-bold text-xs shadow-sm hover:bg-brand-700 flex items-center gap-1.5 transition-colors cursor-pointer">
+            <button type="button" onclick="window.downloadExecutiveReportXlsx('NACIONAL')" class="px-3.5 py-2 rounded-lg bg-brand-600 text-white font-bold text-xs shadow-sm hover:bg-brand-700 flex items-center gap-1.5 transition-colors cursor-pointer">
               <i data-lucide="table" class="w-4 h-4"></i>
               Descargar Matriz Consolidada (.XLSX)
             </button>
@@ -4525,126 +4407,50 @@
         </header>
 
         <div class="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
-          
-          <!-- Global Multiselect Filter Toolbar -->
-          <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
-            <div class="flex items-center gap-3">
+
+          <!-- Global Filter Toolbar -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 transition-colors">
+            <div class="flex flex-wrap items-center gap-3">
               <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Filtros Globales:</span>
-              <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 flex items-center gap-1">
-                Todas las Sedes (4)
+              <select id="nacional-sede-select" onchange="window.loadNationalDashboard(this.value)" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 cursor-pointer outline-none">
+                <option value="">Todas las Sedes</option>
+              </select>
+              <span id="nacional-gestion-badge" class="px-3 py-1 rounded-full bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 text-xs font-bold border border-purple-200 dark:border-purple-800/60">
+                Gestión: --
               </span>
-              <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 flex items-center gap-1">
-                Todas las Facultades
-              </span>
-              <span class="px-3 py-1 rounded-full bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 text-xs font-bold border border-purple-200 dark:border-purple-800/60">
-                Gestión: II-2026
-              </span>
+              <button type="button" onclick="window.loadNationalDashboard()" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i> Actualizar
+              </button>
             </div>
             <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Última sincronización nacional: <strong class="text-slate-800 dark:text-slate-200">Hoy 11:00 AM</strong>
+              Última sincronización SEA: <strong id="nacional-last-sync" class="text-slate-800 dark:text-slate-200">Sin sincronizaciones registradas</strong>
             </div>
           </div>
 
-          <!-- Executive Ranking Cards Grid (4 Sedes) -->
-          <div class="grid grid-cols-4 gap-5">
-            
-            <!-- 1° Cochabamba -->
-            <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border-2 border-emerald-500 shadow-sm relative overflow-hidden transition-colors">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">1º LUGAR</span>
-                <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">96.2%</span>
-              </div>
-              <h3 class="text-base font-bold font-display text-slate-900 dark:text-white mt-2">Sede Cochabamba</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">348 Docentes • 12 Carreras</p>
-              <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-                <div class="bg-emerald-500 h-full rounded-full" style="width: 96.2%"></div>
-              </div>
+          <!-- Executive Ranking Cards Grid (Dynamic Sedes from DB) -->
+          <div id="nacional-sedes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div class="col-span-full p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+              Cargando ranking multisede desde base de datos...
             </div>
-
-            <!-- 2° La Paz -->
-            <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">2º LUGAR</span>
-                <span class="text-xs font-bold text-slate-700 dark:text-slate-300">91.4%</span>
-              </div>
-              <h3 class="text-base font-bold font-display text-slate-900 dark:text-white mt-2">Sede La Paz</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">410 Docentes • 15 Carreras</p>
-              <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-                <div class="bg-blue-500 h-full rounded-full" style="width: 91.4%"></div>
-              </div>
-            </div>
-
-            <!-- 3° El Alto -->
-            <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">3º LUGAR</span>
-                <span class="text-xs font-bold text-slate-700 dark:text-slate-300">88.0%</span>
-              </div>
-              <h3 class="text-base font-bold font-display text-slate-900 dark:text-white mt-2">Sede El Alto</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">215 Docentes • 9 Carreras</p>
-              <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-                <div class="bg-amber-500 h-full rounded-full" style="width: 88.0%"></div>
-              </div>
-            </div>
-
-            <!-- 4° Cobija -->
-            <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-red-200 dark:border-red-800/60 shadow-sm bg-red-50/10 dark:bg-red-950/10 transition-colors">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/70 px-2 py-0.5 rounded border border-red-200 dark:border-red-800/60">4º LUGAR</span>
-                <span class="text-xs font-bold text-red-600 dark:text-red-400">82.1%</span>
-              </div>
-              <h3 class="text-base font-bold font-display text-slate-900 dark:text-white mt-2">Sede Cobija</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">98 Docentes • 5 Carreras</p>
-              <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
-                <div class="bg-red-500 h-full rounded-full" style="width: 82.1%"></div>
-              </div>
-            </div>
-
           </div>
 
-          <!-- National Live Audit Log Stream -->
+          <!-- National Live Audit Log Stream (Real AuditoriaInSituSea rows) -->
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4 transition-colors">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Registro Nacional de Auditorías en Vivo</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Feed continuo de verificaciones presenciales realizadas en las 4 sedes</p>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Registro Nacional de Auditorías In Situ</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Bitácora real de verificaciones presenciales persistidas en todas las sedes</p>
               </div>
               <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 flex items-center gap-1.5">
-                <i data-lucide="radio" class="w-3.5 h-3.5 text-blue-600 animate-pulse"></i>
-                Feed en Tiempo Real
+                <i data-lucide="database" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span id="nacional-audits-count">0 registros</span>
               </span>
             </div>
 
-            <div class="space-y-3">
-              
-              <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                <div class="flex items-center gap-3">
-                  <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
-                  <div>
-                    <span class="text-xs font-bold text-slate-900 dark:text-white">Sede Cochabamba • Campus Juan Pablo II (Aula 302)</span>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Ing. Marcos Rojas (SIS-213 Programación III) • Tema coincidente al 100%</div>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">Verificado OK</span>
-                  <div class="text-[10px] text-slate-400 mt-0.5">Hace 4 minutos</div>
-                </div>
+            <div id="nacional-auditorias-feed" class="space-y-3">
+              <div class="p-6 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">
+                Consultando auditorías in situ registradas...
               </div>
-
-              <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                <div class="flex items-center gap-3">
-                  <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
-                  <div>
-                    <span class="text-xs font-bold text-slate-900 dark:text-white">Sede La Paz • Campus Miraflores (Aula 201)</span>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Dr. Fernando Aguilar (MED-301 Anatomía Humana II) • Práctica en anfiteatro</div>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">Verificado OK</span>
-                  <div class="text-[10px] text-slate-400 mt-0.5">Hace 12 minutos</div>
-                </div>
-              </div>
-
             </div>
           </div>
 
@@ -4757,7 +4563,7 @@
         <button id="tab-btn-admin-roles" onclick="window.switchAdminTab('roles')" class="px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent">
           <i data-lucide="shield" class="w-4 h-4"></i>
           <span>Roles y permisos</span>
-          <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">8</span>
+          <span id="admin-tab-roles-count" class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">8</span>
         </button>
       </div>
 
@@ -5018,7 +4824,7 @@
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Supervisión curricular y académica nacional</p>
                 <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                  <span class="text-slate-400">Alcance:</span> 9 Sedes Universitarias y 24 Carreras
+                  <span class="text-slate-400">Alcance:</span> Cobertura nacional multi-sede (todas las sedes y carreras)
                 </div>
                 <div class="space-y-1.5 pt-1">
                   <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Permisos principales:</div>
@@ -5309,6 +5115,22 @@
 
         </div>
 
+        <!-- Admin DB Test Seeder Control Panel -->
+        <div id="admin-seeder-panel" data-roles="ROLE_ADMIN,ROLE_VICERRECTOR_NACIONAL" class="px-8 py-3 bg-indigo-50/70 dark:bg-indigo-950/30 border-b border-indigo-200 dark:border-indigo-900/60 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+          <div class="flex items-center gap-2.5 text-xs">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[10px] uppercase">Seeder BD QA</span>
+            <span id="admin-seeder-status-text" class="font-semibold text-slate-700 dark:text-slate-200">Consultando registros de prueba en base de datos...</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="window.ejecutarDbTestSeeder()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer">
+              <i data-lucide="database-zap" class="w-3.5 h-3.5"></i> Sembrar Datos de Prueba (BD)
+            </button>
+            <button type="button" onclick="window.limpiarDbTestSeeder()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Limpiar Datos de Prueba
+            </button>
+          </div>
+        </div>
+
         <!-- Main Form & Visual Preview Workspace -->
         <div class="p-8 overflow-y-auto custom-scrollbar flex-1 space-y-6">
           
@@ -5500,19 +5322,19 @@
     <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span id="modal-pac-review-code" class="px-2 py-0.5 rounded-md bg-[#4f39f6]/10 text-[#4f39f6] font-mono font-bold text-xs">SIS-213</span>
-          <span id="modal-pac-review-name" class="font-bold text-xs text-slate-900 dark:text-white">Programación III</span>
+          <span id="modal-pac-review-code" class="px-2 py-0.5 rounded-md bg-[#4f39f6]/10 text-[#4f39f6] font-mono font-bold text-xs">--</span>
+          <span id="modal-pac-review-name" class="font-bold text-xs text-slate-900 dark:text-white">--</span>
         </div>
-        <span id="modal-pac-review-semester" class="text-[11px] font-semibold text-[#4f39f6]">3º Semestre</span>
+        <span id="modal-pac-review-semester" class="text-[11px] font-semibold text-[#4f39f6]">--</span>
       </div>
       <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
-        <div>Docente: <strong id="modal-pac-review-teacher" class="text-slate-900 dark:text-white">Lic. Carlos Mendoza</strong> <span id="modal-pac-review-ci" class="text-[10px] text-slate-400 font-mono">(CI: 4859201)</span></div>
-        <div id="modal-pac-review-schedule" class="text-[11px] text-slate-500 dark:text-slate-400">Mañana • Aula 302</div>
+        <div>Docente: <strong id="modal-pac-review-teacher" class="text-slate-900 dark:text-white">--</strong> <span id="modal-pac-review-ci" class="text-[10px] text-slate-400 font-mono"></span></div>
+        <div id="modal-pac-review-schedule" class="text-[11px] text-slate-500 dark:text-slate-400">--</div>
       </div>
       <div class="pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
         <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Componente Curricular:</span>
         <span id="modal-pac-review-practical-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300">
-          🔬 Asignatura Teórico-Práctica (Requiere PAC Práctico y Guías)
+          --
         </span>
       </div>
     </div>
@@ -5521,7 +5343,7 @@
     <div class="border-b border-slate-200 dark:border-slate-800 pb-2">
       <div class="flex items-center justify-between">
         <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Inspección de Documentos del Expediente:</span>
-        <span class="text-[10px] font-bold text-slate-500">4 Documentos Oficiales UNITEPC</span>
+        <span class="text-[10px] font-bold text-slate-500">Expediente Curricular UNITEPC</span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 mt-2" role="tablist">
         <button type="button" id="btn-modal-tab-analitico" onclick="window.switchModalReviewTab('analitico')" class="font-bold text-xs px-3 py-1.5 rounded-lg bg-[#4f39f6] text-white shadow-xs transition-colors cursor-pointer flex items-center gap-1.5">
@@ -5538,7 +5360,7 @@
         </button>
         <button type="button" id="btn-modal-tab-planes" onclick="window.switchModalReviewTab('planes')" class="font-bold text-xs px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer flex items-center gap-1.5">
           <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
-          <span id="modal-tab-planes-label">4. Planes de Clase (40)</span>
+          <span id="modal-tab-planes-label">4. Planes de Clase</span>
         </button>
       </div>
     </div>
@@ -5550,8 +5372,8 @@
           <div class="h-6 w-6 rounded-md bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">📑</div>
           <span class="font-bold text-xs text-slate-900 dark:text-white">Programa Analítico Oficial de la Asignatura</span>
         </div>
-        <span id="modal-status-analitico" class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-          APROBADO
+        <span id="modal-status-analitico" class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          SIN ESTADO
         </span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -5559,13 +5381,13 @@
           <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
           <div>
             <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Macrocompetencia Institucional</strong>
-            <span class="text-slate-500 text-[10px]">Formulada bajo el modelo por competencias UNITEPC</span>
+            <span class="text-slate-500 text-[10px]">Verificada según modelo por competencias UNITEPC</span>
           </div>
         </div>
         <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
           <div>
-            <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">4 Unidades de Aprendizaje</strong>
+            <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Unidades de Aprendizaje</strong>
             <span class="text-slate-500 text-[10px]">Saberes conceptuales, procedimentales y actitudinales</span>
           </div>
         </div>
@@ -5579,8 +5401,8 @@
         <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
           <div>
-            <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Bibliografía APA 7ma Edición</strong>
-            <span class="text-slate-500 text-[10px]">Textos básicos y complementarios normalizados</span>
+            <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Bibliografía APA</strong>
+            <span class="text-slate-500 text-[10px]">Textos básicos y complementarios declarados</span>
           </div>
         </div>
       </div>
@@ -5599,16 +5421,16 @@
           <div class="h-6 w-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">📘</div>
           <span class="font-bold text-xs text-slate-900 dark:text-white">PAC Teórico • Matriz Pedagógica de 7 Columnas</span>
         </div>
-        <span id="modal-status-pacteorico" class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-          APROBADO
+        <span id="modal-status-pacteorico" class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          SIN ESTADO
         </span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
         <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
           <div>
-            <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">20 Semanas Planificadas</strong>
-            <span class="text-slate-500 text-[10px]">Calendario semestral académico oficial completo</span>
+            <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Cronograma de Sesiones</strong>
+            <span class="text-slate-500 text-[10px]">Planificación semestral según calendario académico</span>
           </div>
         </div>
         <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -5629,7 +5451,7 @@
           <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
           <div>
             <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Articulación con Hitos Evaluativos</strong>
-            <span class="text-slate-500 text-[10px]">1er Parcial (Sem 7), 2do Parcial (Sem 14), Final (Sem 20)</span>
+            <span class="text-slate-500 text-[10px]">Evaluaciones parciales y examen final</span>
           </div>
         </div>
       </div>
@@ -5649,26 +5471,12 @@
           <span class="font-bold text-xs text-slate-900 dark:text-white">PAC Práctico • Guías de Laboratorio y Talleres</span>
         </div>
         <span id="modal-status-pacpractico" class="px-2 py-0.5 rounded text-[10px] font-black bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
-          12 GUÍAS REGISTRADAS
+          SIN REGISTRO
         </span>
       </div>
       <div id="modal-pacpractico-content">
-        <!-- Rendered dynamically depending on practical or theoretical -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5"></i>
-            <div>
-              <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">12 Protocolos y Guías de Laboratorio</strong>
-              <span class="text-slate-500 text-[10px]">Guías estructuradas con objetivos y actividades prácticas</span>
-            </div>
-          </div>
-          <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5"></i>
-            <div>
-              <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">Recursos y Requerimientos Técnicos</strong>
-              <span class="text-slate-500 text-[10px]">Equipos, software especializado y normas de seguridad</span>
-            </div>
-          </div>
+        <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+          Detalle de componente práctico cargado dinámicamente según asignatura.
         </div>
       </div>
       <div class="pt-2 flex justify-end">
@@ -5777,7 +5585,7 @@
     <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
         <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-        <span>Firmado por: <strong class="text-slate-700 dark:text-slate-300">Lic. Mariana Rios Vargas</strong> (Dir. de Carrera)</span>
+        <span>Firmado por: <strong class="sisa-current-signer-name text-slate-700 dark:text-slate-300">Dirección de Carrera</strong></span>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="window.closePacReviewModal()" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
@@ -5843,7 +5651,7 @@
     <!-- Footer -->
     <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
       <div class="text-[11px] text-slate-500 dark:text-slate-400">
-        Registrado por: <strong class="text-slate-700 dark:text-slate-300">Lic. Mariana Rios Vargas</strong> (Dir. de Carrera)
+        Registrado por: <strong class="sisa-current-signer-name text-slate-700 dark:text-slate-300">Dirección de Carrera</strong>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="window.closeCollaborativeNoteModal()" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
@@ -5926,7 +5734,7 @@
     <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
         <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
-        <span>Firmado por: <strong class="text-slate-700 dark:text-slate-300">Lic. Mariana Rios Vargas</strong></span>
+        <span>Firmado por: <strong class="sisa-current-signer-name text-slate-700 dark:text-slate-300">Dirección de Carrera</strong></span>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="window.closeBatchEndorsementModal()" type="button" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">

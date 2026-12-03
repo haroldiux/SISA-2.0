@@ -63,9 +63,9 @@ export class ScuCohortProgressTableComponent implements OnInit, OnDestroy {
     for (let sem = 1; sem <= 10; sem++) {
       const mats = map.get(sem) || [];
       const total = mats.length;
-      const aprob = Math.floor(total * 0.75); // Mocked progress distribution
-      const pend = total - aprob;
-      const pct = total > 0 ? Math.round((aprob / total) * 100) : 100;
+      const aprob = 0;
+      const pend = total;
+      const pct = 0;
 
       this.cohortData.push({
         semestre: sem,

@@ -2293,9 +2293,65 @@
 
       const badgesHtml = (compInfo.types || ['TA']).map(t => window.renderComponentBadge(t, false, true)).join(' ');
 
-      // Teacher list: active teacher + co-teachers from groups
-      const currentDocenteName = (document.getElementById('user-profile-name') ? document.getElementById('user-profile-name').innerText : 'Docente Titular').trim();
-      const currentDocenteCi = (document.getElementById('docente-selector-input') ? document.getElementById('docente-selector-input').value : '4534123').trim();
+      // Teacher & PAC status metadata from real API/catalog
+      const currentDocenteName = ((document.getElementById('user-profile-name') && document.getElementById('user-profile-name').innerText) || data.docenteNombre || 'Sin docente asignado').trim();
+      const selEl = document.getElementById('docente-api-selector') || document.getElementById('docente-selector-input');
+      const currentDocenteCi = (selEl && selEl.value ? selEl.value : (data.docenteCi || '')).trim();
+      const cachedPac = (window.__PAC_CACHE__ && data.codigo) ? window.__PAC_CACHE__[data.codigo] : null;
+      const pacStatus = (cachedPac && cachedPac.estado) ? cachedPac.estado : 'PENDIENTE';
+      const grupos = Array.isArray(data.groups) ? data.groups : [];
+
+      const groupCardsHtml = grupos.length === 0
+        ? `<div class="col-span-full p-6 text-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500">Sin comisiones SEA registradas para esta asignatura.</div>`
+        : grupos.map(g => {
+            const gType = String(g.type || g.tipo || 'TA').toUpperCase();
+            const isPrac = gType !== 'TA';
+            const gCode = g.groupCode || g.code || g.comision || (isPrac ? 'PL-01' : 'TA-01');
+            const gDoc = g.docenteNombre || g.coTeacher || currentDocenteName;
+            const gCi = g.docenteCi || currentDocenteCi;
+            const gRoom = g.classroom || g.aula || 'Por asignar en SEA';
+            const gSched = g.schedule || g.horario || 'Horario según SEA';
+            const borderTone = isPrac ? 'border-teal-200 dark:border-teal-800/80' : 'border-purple-200 dark:border-purple-800/80';
+            const badgeLabel = isPrac ? '🔬 Componente Práctico' : '📖 Componente Teórico';
+            const exportKey = isPrac ? 'planes_prac_xlsx' : 'planes_teorico_xlsx';
+            return `
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${borderTone} shadow-xs space-y-3">
+                <div class="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h4 class="font-extrabold text-slate-900 dark:text-white text-xs">${gDoc}</h4>
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${isPrac ? 'Práctica' : 'Teoría'}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${gCi ? 'CI: ' + gCi + ' • ' : ''}Comisión: <strong>${gCode}</strong></p>
+                  </div>
+                  <div>${window.renderComponentBadge(gType, false, true)}</div>
+                </div>
+                <div class="space-y-1.5 text-[11px]">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 font-medium">Tipo de Plan:</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200">${badgeLabel}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 font-medium">Aula / Ambiente:</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200">${gRoom}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 font-medium">Horario SEA:</span>
+                    <span class="font-bold text-slate-700 dark:text-slate-300">${gSched}</span>
+                  </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <span class="text-slate-600 dark:text-slate-300 font-bold text-[11px]">PAC: ${pacStatus}</span>
+                  ${canDownload ? `
+                  <button type="button" onclick="window.exportExactFile('${exportKey}')" class="px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar (.xlsx)
+                  </button>
+                  ` : `
+                  <span class="text-[10px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">🔒 Exclusivo Dirección</span>
+                  `}
+                </div>
+              </div>`;
+          }).join('');
 
       container.innerHTML = `
         <!-- Subject Overview Card -->
@@ -2304,12 +2360,12 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap mb-1">
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-100 text-brand-800 dark:bg-brand-950/80 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-                  ${data.codigo || 'UNITEPC'}
+                  ${data.codigo || '--'}
                 </span>
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                   ${data.carrera || 'Carrera Oficial'}
                 </span>
-                <span class="text-xs text-slate-400 font-semibold">• Semestre: ${data.semestre || '1º'}</span>
+                <span class="text-xs text-slate-400 font-semibold">• Semestre: ${data.semestre || '--'}</span>
               </div>
               <h2 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">${data.nombre || 'Asignatura'}</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${data.meta || ''}</p>
@@ -2329,51 +2385,45 @@
               </span>
               <div>
                 <h3 class="text-sm font-bold text-blue-950 dark:text-blue-100 uppercase tracking-wider">🤝 Secciones Compartidas (Consenso de Cátedra)</h3>
-                <p class="text-xs text-blue-800 dark:text-blue-300">Macroestructura unificada para todos los docentes y comisiones de esta asignatura.</p>
+                <p class="text-xs text-blue-800 dark:text-blue-300">Macroestructura unificada para los docentes y comisiones de esta asignatura.</p>
               </div>
             </div>
-            <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-200 border border-blue-300">Unificado Cátedra</span>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-200 border border-blue-300">Estado: ${pacStatus}</span>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs pt-2">
-            <!-- Programa Analítico Compartido -->
             <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 shadow-xs space-y-2">
               <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
                 <i data-lucide="book-marked" class="w-4 h-4 text-blue-600"></i> Programa Analítico Oficial
               </div>
               <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-3">
-                ${data.caracterizacion || 'Macrocompetencias y caracterización institucional definida por la Dirección de Carrera. 4 Unidades Temáticas y Bibliografías Básica y Complementaria vinculadas.'}
+                ${data.caracterizacion || 'Macroestructura, unidades temáticas y bibliografía definidas en la pestaña Programa Analítico.'}
               </p>
-              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px]">
-                <span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ 4 Unidades Aprobadas</span>
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end text-[10px]">
                 <button type="button" onclick="window.switchDocMainTab('tab-analitico'); window.toggleDirectorConsolidatedView(false);" class="text-blue-600 dark:text-blue-400 font-bold hover:underline">Ver Programa ➔</button>
               </div>
             </div>
 
-            <!-- PAC Compartido -->
             <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 shadow-xs space-y-2">
               <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
-                <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i> PAC de Cátedra (Nivel Global)
+                <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i> PAC de Cátedra (Matriz 7)
               </div>
               <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-3">
-                Identificación, justificación curricular, competencia global y sistema de ponderación institucional (30pts P1 + 30pts P2 + 40pts Final).
+                Estado actual en BD: ${pacStatus}. Inspecciona el desarrollo teórico y práctico completo.
               </p>
-              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px]">
-                <span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ Ponderaciones Validadas</span>
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end text-[10px]">
                 <button type="button" onclick="window.switchDocMainTab('tab-pac-matrix'); window.toggleDirectorConsolidatedView(false);" class="text-emerald-600 dark:text-emerald-400 font-bold hover:underline">Ver PAC ➔</button>
               </div>
             </div>
 
-            <!-- Plan de Clases Compartido -->
             <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 shadow-xs space-y-2">
               <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
-                <i data-lucide="layers" class="w-4 h-4 text-purple-600"></i> Plan de Clases: Planificación
+                <i data-lucide="layers" class="w-4 h-4 text-purple-600"></i> Plan de Clases: Microplanificación
               </div>
               <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-3">
-                Unidades temáticas consensuadas, elementos de competencia, resultados de aprendizaje esperados e indicadores de logro institucionales.
+                Secuencias didácticas y microplanificación vinculadas al calendario académico activo.
               </p>
-              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px]">
-                <span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ Saberes Conceptuales Comunes</span>
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end text-[10px]">
                 <button type="button" onclick="window.switchDocMainTab('tab-cronograma-planes'); window.toggleDirectorConsolidatedView(false);" class="text-purple-600 dark:text-purple-400 font-bold hover:underline">Ver Planificación ➔</button>
               </div>
             </div>
@@ -2388,105 +2438,15 @@
                 <i data-lucide="user-check" class="w-5 h-5"></i>
               </span>
               <div>
-                <h3 class="text-sm font-bold text-purple-950 dark:text-purple-100 uppercase tracking-wider">👤 Microplanificaciones Docentes por Comisión (Vistas Individuales)</h3>
-                <p class="text-xs text-purple-800 dark:text-purple-300">Supervisión comparativa: Estrategias didácticas, ambientes de laboratorio y secuencias por docente asignado.</p>
+                <h3 class="text-sm font-bold text-purple-950 dark:text-purple-100 uppercase tracking-wider">👤 Comisiones y Docentes Asignados (SEA)</h3>
+                <p class="text-xs text-purple-800 dark:text-purple-300">${grupos.length} comisión(es) registrada(s) en el catálogo académico.</p>
               </div>
             </div>
-            <span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-900 text-purple-900 dark:text-purple-200 border border-purple-300">Comparativa Docente</span>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-900 text-purple-900 dark:text-purple-200 border border-purple-300">Detalle SEA</span>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2">
-            <!-- Docente Titular / Teoría -->
-            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/80 shadow-xs space-y-3">
-              <div class="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h4 class="font-extrabold text-slate-900 dark:text-white text-xs">${currentDocenteName}</h4>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border border-purple-200">Docente Titular</span>
-                  </div>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">CI: ${currentDocenteCi} • Comisión: <strong>${data.teoCodes || 'TA-01'}</strong> (${data.shiftLabel || 'Turno Regular'})</p>
-                </div>
-                <div>${window.renderComponentBadge('TA', false, true)}</div>
-              </div>
-
-              <div class="space-y-2 text-[11px]">
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Modalidad Plan de Clases:</span>
-                  <span class="font-bold text-purple-700 dark:text-purple-300">📖 Plan Teórico (5 Momentos Didácticos)</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Saber Procedimental:</span>
-                  <span class="font-bold text-amber-600 dark:text-amber-400">Omitido (Normativa Teórica)</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Estrategias Didácticas:</span>
-                  <span class="font-bold text-slate-800 dark:text-slate-200">Aprendizaje Basado en Problemas (ABP)</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Evaluación Formativa:</span>
-                  <span class="font-bold text-slate-800 dark:text-slate-200">Rúbrica de Análisis Crítico y Cuestionario</span>
-                </div>
-              </div>
-
-              <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span class="text-emerald-600 dark:text-emerald-400 font-bold text-[11px] flex items-center gap-1">
-                  <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Plan Teórico Validado
-                </span>
-                ${canDownload ? `
-                <button type="button" onclick="window.exportExactFile('planes_teorico_xlsx')" class="px-3 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100 border border-purple-200 dark:border-purple-800 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
-                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar Plan (.xlsx)
-                </button>
-                ` : `
-                <span class="text-[10px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">🔒 Exclusivo Dirección</span>
-                `}
-              </div>
-            </div>
-
-            <!-- Docente Práctica / Laboratorio -->
-            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800/80 shadow-xs space-y-3">
-              <div class="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h4 class="font-extrabold text-slate-900 dark:text-white text-xs">Docente de Laboratorio / Comisión</h4>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200">Docente de Práctica</span>
-                  </div>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Comisión: <strong>${data.pracCodes || 'PL-01'}</strong> • ${data.pracRoomsStr || 'Laboratorio Central'}</p>
-                </div>
-                <div>${window.renderComponentBadge(compInfo.hasPL ? 'PL' : (compInfo.hasPS ? 'PS' : 'PA'), false, true)}</div>
-              </div>
-
-              <div class="space-y-2 text-[11px]">
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Modalidad Plan de Clases:</span>
-                  <span class="font-bold text-teal-700 dark:text-teal-300">🔬 Plan Práctico (4 Fases Metodológicas)</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Saber Procedimental:</span>
-                  <span class="font-bold text-teal-600 dark:text-teal-400">Requerido / Central (100% activo)</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Ambiente y Bioseguridad:</span>
-                  <span class="font-bold text-slate-800 dark:text-slate-200">${data.pracRoomsStr || 'Laboratorio Central'} • EPP Completo</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-slate-500 font-medium">Cronograma de Prácticas:</span>
-                  <span class="font-bold text-teal-700 dark:text-teal-300">${(window.pacPracticasList || []).length} Prácticas Registradas</span>
-                </div>
-              </div>
-
-              <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span class="text-emerald-600 dark:text-emerald-400 font-bold text-[11px] flex items-center gap-1">
-                  <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Plan Práctico Validado
-                </span>
-                ${canDownload ? `
-                <button type="button" onclick="window.exportExactFile('planes_prac_xlsx')" class="px-3 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
-                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar Plan (.xlsx)
-                </button>
-                ` : `
-                <span class="text-[10px] text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">🔒 Exclusivo Dirección</span>
-                `}
-              </div>
-            </div>
+            ${groupCardsHtml}
           </div>
         </div>
       `;
@@ -4550,7 +4510,7 @@
                 <span>Docente Titular de Asignatura</span>
               </div>
               <div style="text-align: center; width: 40%; border-top: 1px solid #000; padding-top: 4px; font-size: 8.5pt;">
-                <strong>Lic. Mariana Rios Vargas</strong><br>
+                <strong>${(document.getElementById('user-profile-name') && document.getElementById('user-profile-name').innerText.trim()) || 'Dirección de Carrera'}</strong><br>
                 <span>Director / Jefe de Carrera</span>
               </div>
             </div>
@@ -6856,16 +6816,16 @@ window.populatePacDom = function(data) {
   const activeDefData = (typeof activeMateriaKey !== 'undefined' && typeof materiasData !== 'undefined' && materiasData && materiasData[activeMateriaKey]) ? materiasData[activeMateriaKey] : null;
   const isDirectorScoped = activeDefData && (Boolean(activeDefData.isScopedDirector) || (typeof window.isCareerDirectorSession === 'function' && window.isCareerDirectorSession()));
 
-  setVal('pac-carrera-input', (isDirectorScoped && activeDefData.carrera) ? activeDefData.carrera : (data.carrera || 'FACEFA (ADMINISTRACIÓN / AUDITORÍA)'));
-  setVal('pac-asig-input', (isDirectorScoped && activeDefData.nombre) ? activeDefData.nombre : (data.nombreAsignatura || 'TALLER DE IDIOMAS'));
-  setVal('pac-codigo-input', (isDirectorScoped && activeDefData.codigo) ? activeDefData.codigo : (data.codigoAsignatura || 'ICEC23'));
-  setVal('pac-tipo-curso', data.tipoCurso || 'Obligatorio');
+  setVal('pac-carrera-input', (activeDefData && activeDefData.carrera) ? activeDefData.carrera : (data.carrera || ''));
+  setVal('pac-asig-input', (activeDefData && activeDefData.nombre) ? activeDefData.nombre : (data.nombreAsignatura || ''));
+  setVal('pac-codigo-input', (activeDefData && activeDefData.codigo) ? activeDefData.codigo : (data.codigoAsignatura || ''));
+  setVal('pac-tipo-curso', data.tipoCurso || '');
   setVal('pac-modalidad', data.modalidad || 'Presencial');
-  setVal('pac-semestre-input', data.semestre || '4°');
-  setVal('pac-prerequisito', data.preRequisito || 'Ninguno');
-  setVal('pac-creditos', data.creditos || '8.0');
-  setVal('pac-sesiones-sem', data.sesionesSemanales ? data.sesionesSemanales + ' Sesiones (4 Horas)' : '2 Sesiones (4 Horas)');
-  setVal('pac-horas-tp', data.horasTeoricasPracticas || '2T / 4P');
+  setVal('pac-semestre-input', data.semestre || '');
+  setVal('pac-prerequisito', data.preRequisito || '');
+  setVal('pac-creditos', data.creditos || '');
+  setVal('pac-sesiones-sem', data.sesionesSemanales ? `${data.sesionesSemanales} Sesiones` : '');
+  setVal('pac-horas-tp', data.horasTeoricasPracticas || '');
 
   // 2.- Docente Responsable
   // Auto-rellena estrictamente sólo la información disponible desde el SEA o sesión activa (nombre y email).
@@ -7570,27 +7530,40 @@ document.addEventListener('change', (e) => {
       if (selector) {
         selector.innerHTML = '';
 
-        // Exclusively 4 real Cochabamba teachers from official SEA Gateway requested by user
-        const targetDocentes = [
-          { ci: '3065087', tag: '💻 [INGENIERÍA]', label: 'ROSMERY LUIZAGA SALINAS' },
-          { ci: '9465510', tag: '💻 [SISTEMAS]', label: 'HAROLD MARCO ANTONIO ROJAS TORRES' },
-          { ci: '6420833', tag: '🗣️ [IDIOMAS / FACEFA]', label: 'MANUEL CAMACHO ARCE' },
-          { ci: '6535314', tag: '📐 [CIENCIAS EXACTAS]', label: 'EDSON LUIS BASCOPE GALARZA' }
-        ];
+        const sortedDocentes = [...window.__API_DOCENTES__]
+          .filter(d => d && (d.ci || d.nombreCompleto))
+          .sort((a, b) => String(a.nombreCompleto || '').localeCompare(String(b.nombreCompleto || ''), 'es'));
 
-        const featuredGroup = document.createElement('optgroup');
-        featuredGroup.label = '🏛️ DOCENTES OFICIALES SEA - SEDE COCHABAMBA';
+        const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+        let defaultCi = (currentUser && currentUser.role === 'ROLE_DOCENTE' && (currentUser.ci || currentUser.username))
+          ? (currentUser.ci || currentUser.username)
+          : localStorage.getItem('sisa_active_docente_ci');
 
-        targetDocentes.forEach(target => {
-          const d = window.__API_DOCENTES__.find(doc => doc.ci === target.ci);
+        if (currentUser && currentUser.role === 'ROLE_DOCENTE' && defaultCi && !sortedDocentes.some(d => String(d.ci) === String(defaultCi))) {
+          sortedDocentes.unshift({
+            ci: defaultCi,
+            nombreCompleto: currentUser.nombreCompleto || currentUser.username
+          });
+        }
+
+        if (sortedDocentes.length === 0) {
           const opt = document.createElement('option');
-          opt.value = target.ci;
-          const name = d ? d.nombreCompleto : target.label;
-          opt.textContent = `${target.tag} ${name} (${target.ci})`;
-          featuredGroup.appendChild(opt);
-        });
+          opt.value = '';
+          opt.textContent = 'Sin docentes sincronizados desde SEA';
+          selector.appendChild(opt);
+        } else {
+          const group = document.createElement('optgroup');
+          group.label = `🏛️ DOCENTES OFICIALES SEA (${sortedDocentes.length})`;
 
-        selector.appendChild(featuredGroup);
+          sortedDocentes.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d.ci || '';
+            opt.textContent = `${d.nombreCompleto || 'Docente'} (${d.ci || 'S/CI'})`;
+            group.appendChild(opt);
+          });
+
+          selector.appendChild(group);
+        }
 
         // Clean any existing onchange property to avoid Zone.js collision
         selector.onchange = null;
@@ -7606,23 +7579,20 @@ document.addEventListener('change', (e) => {
           } catch (e) {}
           const returnBar = document.getElementById('director-supervision-return-bar');
           if (returnBar) returnBar.classList.add('hidden');
-          if (typeof window.selectDocenteFromApi === 'function') {
+          if (typeof window.selectDocenteFromApi === 'function' && ci) {
             window.selectDocenteFromApi(ci, false);
           }
         });
 
-        const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
-        let defaultCi = (currentUser && currentUser.role === 'ROLE_DOCENTE' && (currentUser.ci || currentUser.username)) 
-          ? (currentUser.ci || currentUser.username) 
-          : localStorage.getItem('sisa_active_docente_ci');
-        if (!defaultCi || !targetDocentes.some(t => String(t.ci) === String(defaultCi))) {
-          defaultCi = (currentUser && currentUser.role === 'ROLE_DOCENTE' && (currentUser.ci || currentUser.username)) 
-            ? (currentUser.ci || currentUser.username) 
-            : '3065087';
+        const hasMatch = defaultCi && sortedDocentes.some(d => String(d.ci) === String(defaultCi));
+        if (!hasMatch) {
+          defaultCi = sortedDocentes.length > 0 ? sortedDocentes[0].ci : '';
         }
-        selector.value = defaultCi;
-        const savedAuditCourse = localStorage.getItem('sisa_supervision_audit_course');
-        window.selectDocenteFromApi(defaultCi, true, savedAuditCourse);
+        if (defaultCi) {
+          selector.value = defaultCi;
+          const savedAuditCourse = localStorage.getItem('sisa_supervision_audit_course');
+          window.selectDocenteFromApi(defaultCi, true, savedAuditCourse);
+        }
       }
     } catch (err) {
       console.warn('Could not load docentes from API:', err);
@@ -9053,17 +9023,11 @@ document.addEventListener('change', (e) => {
                   <p class="text-[10px] text-[var(--sp-ink-3)] mt-0.5">${carTags} • ${shift}</p>
                 </div>
                 <div class="pt-2 flex flex-wrap gap-1.5 text-[10px]">
-                  <span class="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 font-semibold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Analítico
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 font-semibold flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> ${item.totalGroupsInCluster || 1} grupo(s) SEA
                   </span>
-                  <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-semibold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> PAC 20 Sem
-                  </span>
-                  <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 font-semibold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Cronograma
-                  </span>
-                  <span class="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 font-semibold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span> 4 Planes
+                  <span class="px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-300 font-semibold flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span> ${item.componenteGeneral || 'Asignatura'}
                   </span>
                 </div>
               </div>
@@ -11117,7 +11081,7 @@ document.addEventListener('change', (e) => {
             <div style="height: 48px; border-bottom: 1px solid #475569; margin-bottom: 6px; display: flex; align-items: flex-end; justify-content: center;">
               <span style="font-size: 10px; color: #4338ca; font-style: italic; font-weight: bold;">[Firmado Digitalmente SISA]</span>
             </div>
-            <strong>Lic. Mariana Rios Vargas</strong><br>
+            <strong>${(document.getElementById('user-profile-name') && document.getElementById('user-profile-name').innerText.trim()) || 'Dirección de Carrera'}</strong><br>
             <span style="color: #64748b; font-size: 10px;">Directora de Carrera • ${career.name}</span><br>
             <span style="color: #94a3b8; font-size: 9px;">UNITEPC - Sede Cochabamba</span>
           </div>
@@ -12215,14 +12179,14 @@ document.addEventListener('change', (e) => {
     // 1. Resolve current course PAC review status & observations
     let status = localStorage.getItem('sisa_supervision_status_' + targetCode);
     let obs = localStorage.getItem('sisa_supervision_obs_' + targetCode);
-    let reviewer = 'Lic. Mariana Rios Vargas - Director de Carrera';
-    let reviewDate = '14/10/2026, 10:30';
+    let reviewer = 'Dirección de Carrera';
+    let reviewDate = 'Pendiente de revisión';
 
     if (window.__PAC_CACHE__ && window.__PAC_CACHE__[targetCode]) {
       const pac = window.__PAC_CACHE__[targetCode];
       if (pac.estado) status = pac.estado;
       if (pac.observacionesRevision) obs = pac.observacionesRevision;
-      if (pac.revisadoPorNombre) reviewer = `${pac.revisadoPorNombre} - Director de Carrera`;
+      if (pac.revisadoPorNombre) reviewer = `${pac.revisadoPorNombre} - Dirección de Carrera`;
       if (pac.revisadoEn) {
         try {
           reviewDate = new Date(pac.revisadoEn).toLocaleString('es-BO', {
@@ -12241,11 +12205,8 @@ document.addEventListener('change', (e) => {
       }
     }
 
-    // Default status for pilot demo if unreviewed
     if (!status) {
-      if (targetCode === 'SIS-214') status = 'OBSERVADO';
-      else if (targetCode === 'SIS-213') status = 'EN_REVISION';
-      else status = 'PENDIENTE';
+      status = 'PENDIENTE';
     }
 
     const alertCard = document.getElementById('teacher-obs-alert-card');
@@ -12466,22 +12427,22 @@ document.addEventListener('change', (e) => {
         courseName: courseCode,
         semester: semNum || 1,
         teachers: [],
-        shifts: new Set(['Mañana']),
-        classrooms: new Set(['Aula 302']),
-        tienePractica: true,
+        shifts: new Set(),
+        classrooms: new Set(),
+        tienePractica: false,
         docs: {
-          analitico: { estado: 'APROBADO' },
-          pacTeorico: { estado: 'APROBADO' },
-          pacPractico: { tienePractica: true, estado: 'APROBADO', guias: 12, label: '12 Guías Prácticas' },
-          planesClase: { total: 40, completados: 40, estado: 'COMPLETO', pct: 100 }
+          analitico: { estado: 'PENDIENTE' },
+          pacTeorico: { estado: 'PENDIENTE' },
+          pacPractico: { tienePractica: false, estado: 'PENDIENTE', guias: 0, label: 'Sin guías registradas' },
+          planesClase: { total: 20, completados: 0, estado: 'SIN_REGISTRO', pct: 0 }
         }
       };
     }
 
     // 2. Resolve teacher & schedule
-    const teacher = (targetCourse.teachers && targetCourse.teachers[0]) || { name: 'Docente Titular', ci: '' };
-    const shiftsStr = targetCourse.shifts && targetCourse.shifts.size > 0 ? Array.from(targetCourse.shifts).join(', ') : 'Mañana';
-    const classroomsStr = targetCourse.classrooms && targetCourse.classrooms.size > 0 ? Array.from(targetCourse.classrooms).join(', ') : 'Aula 302';
+    const teacher = (targetCourse.teachers && targetCourse.teachers[0]) || { name: 'Sin docente asignado', ci: '' };
+    const shiftsStr = targetCourse.shifts && targetCourse.shifts.size > 0 ? Array.from(targetCourse.shifts).join(', ') : 'Horario según SEA';
+    const classroomsStr = targetCourse.classrooms && targetCourse.classrooms.size > 0 ? Array.from(targetCourse.classrooms).join(', ') : 'Aula según SEA';
 
     // 3. Populate metadata card
     const titleEl = document.getElementById('modal-pac-review-title');
@@ -12497,7 +12458,7 @@ document.addEventListener('change', (e) => {
     if (codeEl) codeEl.textContent = targetCourse.code;
     if (nameEl) nameEl.textContent = targetCourse.courseName;
     if (semEl) semEl.textContent = `${targetCourse.semester || targetSem || 1}º Semestre`;
-    if (teacherEl) teacherEl.textContent = teacher.name || 'Docente Titular';
+    if (teacherEl) teacherEl.textContent = teacher.name || 'Sin docente asignado';
     if (ciEl) ciEl.textContent = teacher.ci ? `(CI: ${teacher.ci})` : '';
     if (schedEl) schedEl.textContent = `${shiftsStr} • ${classroomsStr}`;
 
@@ -12516,12 +12477,12 @@ document.addEventListener('change', (e) => {
 
     // 4. Populate Document Inspection Panels
     const d = targetCourse.docs || {
-      analitico: { estado: 'APROBADO' },
-      pacTeorico: { estado: 'APROBADO' },
-      pacPractico: { tienePractica: targetCourse.tienePractica, estado: targetCourse.tienePractica ? 'APROBADO' : 'N/A', guias: 12, label: '12 Guías Prácticas' },
-      planesTeorico: { total: 20, completados: 20, estado: 'COMPLETO', pct: 100 },
-      planesPractico: { total: 20, completados: 20, estado: 'COMPLETO', pct: 100 },
-      planesClase: { total: 40, completados: 40, estado: 'COMPLETO', pct: 100 }
+      analitico: { estado: 'PENDIENTE' },
+      pacTeorico: { estado: 'PENDIENTE' },
+      pacPractico: { tienePractica: targetCourse.tienePractica, estado: targetCourse.tienePractica ? 'PENDIENTE' : 'N/A', guias: 0, label: 'Sin guías registradas' },
+      planesTeorico: { total: 20, completados: 0, estado: 'SIN_REGISTRO', pct: 0 },
+      planesPractico: { total: 20, completados: 0, estado: 'SIN_REGISTRO', pct: 0 },
+      planesClase: { total: (targetCourse.tieneTeoria && targetCourse.tienePractica) ? 40 : 20, completados: 0, estado: 'SIN_REGISTRO', pct: 0 }
     };
 
     // Configure modal tabs according to subject modality
@@ -12539,11 +12500,11 @@ document.addEventListener('change', (e) => {
     }
     if (tabPlanesLabel) {
       if (targetCourse.tieneTeoria && targetCourse.tienePractica) {
-        tabPlanesLabel.textContent = '4. Planes de Clase (20 Teo + 20 Prac)';
+        tabPlanesLabel.textContent = '4. Planes de Clase';
       } else if (targetCourse.tienePractica) {
-        tabPlanesLabel.textContent = '3. Plan Clase Práctico (20)';
+        tabPlanesLabel.textContent = '3. Plan Clase Práctico';
       } else {
-        tabPlanesLabel.textContent = '3. Plan Clase Teórico (20)';
+        tabPlanesLabel.textContent = '3. Plan Clase Teórico';
       }
     }
 
@@ -12559,7 +12520,7 @@ document.addEventListener('change', (e) => {
       statusPacTEoEl.textContent = targetCourse.modality === 'PRACTICA_PURA' ? 'NO APLICA (EXENTO)' : d.pacTeorico.estado;
     }
     if (statusPacPracEl) {
-      statusPacPracEl.textContent = targetCourse.modality === 'TEORICA_PURA' ? 'NO APLICA (EXENTO)' : `${d.pacPractico.guias || 12} GUÍAS (${d.pacPractico.estado})`;
+      statusPacPracEl.textContent = targetCourse.modality === 'TEORICA_PURA' ? 'NO APLICA (EXENTO)' : `${d.pacPractico.guias || 0} GUÍAS (${d.pacPractico.estado})`;
     }
     const totalTargetPlanes = d.planesClase?.total || (targetCourse.tieneTeoria && targetCourse.tienePractica ? 40 : 20);
     if (statusPlanesEl) {
@@ -12579,20 +12540,20 @@ document.addEventListener('change', (e) => {
     if (pracBadgeEl) pracBadgeEl.textContent = `${dPlanesPrac.completados}/${dPlanesPrac.total}`;
 
     if (targetCourse.tieneTeoria && targetCourse.tienePractica) {
-      if (planesTitleEl) planesTitleEl.textContent = 'Planes de Clase • Microplanificación Didáctica (40 Sesiones)';
+      if (planesTitleEl) planesTitleEl.textContent = `Planes de Clase • Microplanificación Didáctica (${totalTargetPlanes} Sesiones)`;
       if (teoCardEl) teoCardEl.classList.remove('hidden');
       if (pracCardEl) pracCardEl.classList.remove('hidden');
-      if (planesCountEl) planesCountEl.textContent = `Avance: ${dPlanesTeo.completados}/20 Teóricos • ${dPlanesPrac.completados}/20 Prácticos (Total ${d.planesClase.completados} de 40 Sesiones)`;
+      if (planesCountEl) planesCountEl.textContent = `Avance: ${dPlanesTeo.completados}/${dPlanesTeo.total} Teóricos • ${dPlanesPrac.completados}/${dPlanesPrac.total} Prácticos (Total ${d.planesClase.completados} de ${totalTargetPlanes} Sesiones)`;
     } else if (targetCourse.tienePractica) {
-      if (planesTitleEl) planesTitleEl.textContent = 'Plan de Clases Práctico • Guías y Laboratorio (20 Sesiones)';
+      if (planesTitleEl) planesTitleEl.textContent = `Plan de Clases Práctico • Guías y Laboratorio (${dPlanesPrac.total} Sesiones)`;
       if (teoCardEl) teoCardEl.classList.add('hidden');
       if (pracCardEl) pracCardEl.classList.remove('hidden');
-      if (planesCountEl) planesCountEl.textContent = `Avance: ${dPlanesPrac.completados} de 20 Sesiones Prácticas`;
+      if (planesCountEl) planesCountEl.textContent = `Avance: ${dPlanesPrac.completados} de ${dPlanesPrac.total} Sesiones Prácticas`;
     } else {
-      if (planesTitleEl) planesTitleEl.textContent = 'Plan de Clases Teórico • Microdidáctica de Aula (20 Sesiones)';
+      if (planesTitleEl) planesTitleEl.textContent = `Plan de Clases Teórico • Microdidáctica de Aula (${dPlanesTeo.total} Sesiones)`;
       if (teoCardEl) teoCardEl.classList.remove('hidden');
       if (pracCardEl) pracCardEl.classList.add('hidden');
-      if (planesCountEl) planesCountEl.textContent = `Avance: ${dPlanesTeo.completados} de 20 Sesiones Teóricas`;
+      if (planesCountEl) planesCountEl.textContent = `Avance: ${dPlanesTeo.completados} de ${dPlanesTeo.total} Sesiones Teóricas`;
     }
 
     if (pracContentEl) {
@@ -12602,8 +12563,8 @@ document.addEventListener('change', (e) => {
             <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <i data-lucide="check-circle" class="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5"></i>
               <div>
-                <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">${d.pacPractico.guias || 12} Protocolos y Guías de Laboratorio</strong>
-                <span class="text-slate-500 text-[10px]">Guías estructuradas con objetivos y actividades prácticas</span>
+                <strong class="text-slate-800 dark:text-slate-200 text-[11px] block">${d.pacPractico.guias || 0} Protocolos y Guías de Laboratorio</strong>
+                <span class="text-slate-500 text-[10px]">Guías registradas en PAC Práctico</span>
               </div>
             </div>
             <div class="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -12632,7 +12593,7 @@ document.addEventListener('change', (e) => {
 
     // 5. Restore checkboxes for observed documents
     const savedObsDocs = localStorage.getItem('sisa_supervision_obs_docs_' + courseCode);
-    let obsDocsList = ['analitico', 'pacteorico'];
+    let obsDocsList = [];
     if (savedObsDocs) {
       try { obsDocsList = JSON.parse(savedObsDocs); } catch (e) {}
     }
@@ -12859,20 +12820,22 @@ document.addEventListener('change', (e) => {
     let networkSuccess = false;
 
     try {
-      // If we don't have pacId yet, try to auto-provision by calling by-carrera endpoint
+      // If we don't have pacId yet, check existing PACs from API (read-only)
       if (!pacId) {
-        const cCode = (window.__SUPERVISION_DATA__ && window.__SUPERVISION_DATA__.careerInfo && window.__SUPERVISION_DATA__.careerInfo.code) || 'CARSIS';
-        const gId = (window.__SUPERVISION_ACTIVE_GESTION__ === 'I-2026') ? 1 : 2;
-        const syncRes = await fetch(`/api/v1/planificaciones/pac/by-carrera/${cCode}?gestionId=${gId}`, { headers });
-        if (syncRes.ok) {
-          const syncJson = await syncRes.json();
-          const pList = (syncJson && syncJson.data) ? syncJson.data : (Array.isArray(syncJson) ? syncJson : []);
-          const match = pList.find(p => p.codigoAsignatura === courseCode);
-          if (match) {
-            pacId = match.id;
-            if (!window.__PAC_CACHE__) window.__PAC_CACHE__ = {};
-            window.__PAC_CACHE__[courseCode] = match;
-            localStorage.setItem('sisa_pac_id_' + courseCode, pacId);
+        const cCode = (window.__SUPERVISION_DATA__ && window.__SUPERVISION_DATA__.careerInfo && window.__SUPERVISION_DATA__.careerInfo.code) || '';
+        const gId = window.__ACTIVE_GESTION_ID__ || 2;
+        if (cCode) {
+          const syncRes = await fetch(`/api/v1/planificaciones/pac/by-carrera/${cCode}?gestionId=${gId}`, { headers });
+          if (syncRes.ok) {
+            const syncJson = await syncRes.json();
+            const pList = (syncJson && syncJson.data) ? syncJson.data : (Array.isArray(syncJson) ? syncJson : []);
+            const match = pList.find(p => p.codigoAsignatura === courseCode);
+            if (match) {
+              pacId = match.id;
+              if (!window.__PAC_CACHE__) window.__PAC_CACHE__ = {};
+              window.__PAC_CACHE__[courseCode] = match;
+              localStorage.setItem('sisa_pac_id_' + courseCode, pacId);
+            }
           }
         }
       }
@@ -12900,58 +12863,32 @@ document.addEventListener('change', (e) => {
         }
       }
     } catch (err) {
-      console.warn('Supervisión Review: Network error, falling back to resilient local buffer:', err);
+      console.warn('Supervisión Review: Network error:', err);
     }
 
-    // Always perform resilient optimistic update
-    localStorage.setItem('sisa_supervision_status_' + courseCode, decision);
-    localStorage.setItem('sisa_supervision_obs_' + courseCode, obs);
+    if (networkSuccess) {
+      localStorage.setItem('sisa_supervision_status_' + courseCode, decision);
+      localStorage.setItem('sisa_supervision_obs_' + courseCode, obs);
 
-    if (course) {
-      course.status = decision;
-      course.observacionesRevision = obs;
-
-      const tienePrac = course.tienePractica !== false;
-      let anaSt = decision;
-      let pacTSt = decision;
-      let pacPSt = tienePrac ? decision : 'N/A';
-      let plCount = (decision === 'APROBADO') ? 40 : ((decision === 'OBSERVADO') ? 14 : 24);
-      let plSt = (plCount === 40) ? 'COMPLETO' : 'EN_AVANCE';
-
-      if (decision === 'OBSERVADO') {
-        anaSt = obsDocs.includes('analitico') ? 'OBSERVADO' : 'APROBADO';
-        pacTSt = obsDocs.includes('pacteorico') ? 'OBSERVADO' : 'APROBADO';
-        if (tienePrac) pacPSt = obsDocs.includes('pacpractico') ? 'OBSERVADO' : 'APROBADO';
-        if (obsDocs.includes('planes')) plSt = 'OBSERVADO';
+      if (course) {
+        course.status = decision;
+        course.observacionesRevision = obs;
       }
-
-      course.docs = {
-        analitico: { estado: anaSt, unidades: 4, competencias: true, bibliografiaApa: true },
-        pacTeorico: { estado: pacTSt, semanas: 20, columnas: 7 },
-        pacPractico: { tienePractica: tienePrac, estado: pacPSt, guias: tienePrac ? 12 : 0, label: tienePrac ? '12 Guías Prácticas' : 'N/A (Teórica Pura)' },
-        planesClase: { total: 40, completados: plCount, estado: plSt, pct: Math.round((plCount / 40) * 100) }
-      };
-    }
-
-    window.closePacReviewModal();
-
-    if (typeof window.updateTeacherObservationBanner === 'function') {
-      window.updateTeacherObservationBanner(courseCode);
-    }
-
-    if (typeof window.renderSupervisionCurricular === 'function') {
-      window.renderSupervisionCurricular();
-    }
-
-    if (typeof window.showToast === 'function') {
-      if (networkSuccess) {
+      window.closePacReviewModal();
+      if (typeof window.updateTeacherObservationBanner === 'function') {
+        window.updateTeacherObservationBanner(courseCode);
+      }
+      if (typeof window.renderSupervisionCurricular === 'function') {
+        window.renderSupervisionCurricular();
+      }
+      if (typeof window.showToast === 'function') {
         window.showToast(decision === 'APROBADO'
-          ? `✅ Dictamen oficial emitido: Expediente de ${courseCode} APROBADO y visado.`
-          : `⚠️ Dictamen oficial emitido: Expediente de ${courseCode} marcado como OBSERVADO.`);
-      } else {
-        window.showToast(decision === 'APROBADO'
-          ? `✅ Dictamen guardado: Expediente de ${courseCode} APROBADO (sincronizado)`
-          : `⚠️ Dictamen guardado: Expediente de ${courseCode} OBSERVADO (sincronizado)`);
+          ? `✅ Dictamen oficial emitido: Expediente de ${courseCode} APROBADO y visado en BD.`
+          : `⚠️ Dictamen oficial emitido: Expediente de ${courseCode} marcado como OBSERVADO en BD.`);
+      }
+    } else {
+      if (typeof window.showToast === 'function') {
+        window.showToast(`❌ No se pudo registrar el dictamen para ${courseCode}. Verifica que el PAC exista en BD o tengas permisos.`);
       }
     }
 
@@ -13099,12 +13036,8 @@ document.addEventListener('change', (e) => {
       observaciones: `Certificación curricular en bloque - ${semName} Gestión ${window.__SUPERVISION_ACTIVE_GESTION__ || 'II-2026'}`
     };
 
-    const headers = { 'Content-Type': 'application/json' };
-    try {
-      const token = localStorage.getItem('token') || localStorage.getItem('sisa_token') || localStorage.getItem('jwt_token');
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-    } catch (e) {}
-
+    const headers = _dashAuthHeaders();
+    let batchOk = false;
     try {
       const res = await fetch('/api/v1/planificaciones/pac/batch-review', {
         method: 'POST',
@@ -13112,7 +13045,7 @@ document.addEventListener('change', (e) => {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
-        console.log('Batch review REST persisted successfully');
+        batchOk = true;
       } else {
         console.warn('Batch review REST response status:', res.status);
       }
@@ -13120,24 +13053,25 @@ document.addEventListener('change', (e) => {
       console.warn('Network error during batch review REST:', err);
     }
 
-    // Optimistic state update: mark all courses in that semester as APROBADO
-    if (sem && sem.courses) {
-      sem.courses.forEach(c => {
-        c.status = 'APROBADO';
-        localStorage.setItem('sisa_supervision_status_' + c.code, 'APROBADO');
-      });
-    }
-
-    // Recalculate KPIs and re-render supervision accordions
-    if (typeof window.renderSupervisionCurricular === 'function') {
-      window.renderSupervisionCurricular();
-    }
-
-    // Close modal and show celebratory toast
-    window.closeBatchEndorsementModal();
-
-    if (typeof window.showToast === 'function') {
-      window.showToast(`🎉 ¡Planificación del ${semName} aprobada y visada en su totalidad!`);
+    if (batchOk) {
+      if (sem && sem.courses) {
+        sem.courses.forEach(c => {
+          c.status = 'APROBADO';
+          localStorage.setItem('sisa_supervision_status_' + c.code, 'APROBADO');
+        });
+      }
+      if (typeof window.renderSupervisionCurricular === 'function') {
+        window.renderSupervisionCurricular();
+      }
+      window.closeBatchEndorsementModal();
+      if (typeof window.showToast === 'function') {
+        window.showToast(`🎉 Planificación del ${semName} aprobada y visada en BD.`);
+      }
+    } else {
+      window.closeBatchEndorsementModal();
+      if (typeof window.showToast === 'function') {
+        window.showToast(`❌ No se pudo certificar en bloque el ${semName}. Verifica sesión, permisos o PACs en BD.`);
+      }
     }
   };
 
@@ -13253,6 +13187,11 @@ document.addEventListener('change', (e) => {
       else dashRoleSubtext.innerText = 'Visualizando todas las sedes, carreras y docentes asignados en la gestión activa.';
     }
 
+    // Sync signer display names in review modals
+    document.querySelectorAll('.sisa-current-signer-name').forEach(el => {
+      el.textContent = user.nombreCompleto || user.username || 'Dirección de Carrera';
+    });
+
     // 5. Dynamic Sidebar, Multi-Role Switcher and Workspace Role Filtering
     if (typeof window.updateActiveRoleSwitcherUi === 'function') {
       window.updateActiveRoleSwitcherUi(user);
@@ -13266,9 +13205,510 @@ document.addEventListener('change', (e) => {
     if (user.role === 'ROLE_DOCENTE' && typeof window.renderDocenteDashboard === 'function') {
       window.renderDocenteDashboard(user);
     }
+    if (typeof window.loadInstitutionalDashboard === 'function') {
+      window.loadInstitutionalDashboard();
+    }
 
     if (window.lucide) window.lucide.createIcons();
   };
+
+  function _escDash(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function _dashAuthHeaders() {
+    const token = typeof window.getAuthToken === 'function' ? window.getAuthToken() : localStorage.getItem('scu_access_token');
+    const h = { 'Content-Type': 'application/json' };
+    if (token && token !== 'demo_token') {
+      h['Authorization'] = 'Bearer ' + token;
+    }
+    return h;
+  }
+
+  function _formatSyncDate(iso) {
+    if (!iso) return 'Sin sincronizaciones registradas';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return String(iso);
+    }
+  }
+
+  window.loadInstitutionalDashboard = async function(requestedSedeId) {
+    const headers = _dashAuthHeaders();
+    if (!headers['Authorization']) return;
+    let url = '/api/v1/dashboard/resumen';
+    if (requestedSedeId !== undefined && requestedSedeId !== null && String(requestedSedeId).trim() !== '') {
+      url += '?sedeId=' + encodeURIComponent(requestedSedeId);
+    }
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) return;
+      const json = await res.json();
+      const d = (json && json.data) ? json.data : json;
+      if (!d) return;
+      window.__INSTITUTIONAL_DASHBOARD_DATA__ = d;
+
+      const gestionTxt = d.gestionActiva || '--';
+      const topGestion = document.getElementById('topbar-gestion-label');
+      if (topGestion) topGestion.textContent = gestionTxt + ' (Activa)';
+
+      if (d.modo === 'DOCENTE') {
+        const gBadge = document.getElementById('docente-dash-gestion-badge');
+        const hTerm = document.getElementById('docente-dash-header-term');
+        const fBadge = document.getElementById('docente-dash-folder-status-badge');
+        const fText = document.getElementById('docente-dash-folder-status-text');
+        const kAprob = document.getElementById('docente-dash-kpi-aprobados');
+        const kSeg = document.getElementById('docente-dash-kpi-seguimientos');
+        if (gBadge) gBadge.textContent = gestionTxt;
+        if (hTerm) hTerm.textContent = gestionTxt;
+        const stMap = {
+          'APROBADO': 'Al día (Aprobada)',
+          'EN_ELABORACION': 'En elaboración',
+          'SIN_PLANIFICACION': 'Sin planificación'
+        };
+        if (fBadge) fBadge.textContent = stMap[d.estadoCarpeta] || d.estadoCarpeta || '--';
+        if (fText) fText.textContent = `${d.totalAsignaturas || 0} asignaturas • ${d.totalGrupos || 0} grupos SEA`;
+        if (kAprob) kAprob.textContent = `${d.pacsAprobados || 0} / ${d.pacsTotales || 0}`;
+        if (kSeg) kSeg.textContent = String(d.seguimientosRegistrados || 0);
+        return;
+      }
+
+      const adminGestion = document.getElementById('dash-admin-gestion-badge');
+      if (adminGestion) adminGestion.textContent = gestionTxt + ' (Activa)';
+
+      const sedeSel = document.getElementById('dash-admin-sede-select');
+      if (sedeSel && Array.isArray(d.sedesDisponibles)) {
+        const curr = d.sedeId !== null && d.sedeId !== undefined ? String(d.sedeId) : '';
+        sedeSel.innerHTML = `<option value="" class="bg-[#1E1139] text-white">Todas las Sedes (Nacional)</option>` +
+          d.sedesDisponibles.map(s => `<option value="${s.id}" class="bg-[#1E1139] text-white">${_escDash(s.nombre)} (${_escDash(s.codigo)})</option>`).join('');
+        sedeSel.value = curr;
+        sedeSel.disabled = !!d.sedeLocked;
+      }
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('dash-kpi-usuarios', String(d.usuariosActivos ?? 0));
+      setTxt('dash-kpi-usuarios-sub', `${d.rolesSistemaCount || 8} perfiles institucionales`);
+      setTxt('dash-kpi-en-planificacion', String(d.pacsEnPlanificacion ?? 0));
+      setTxt('dash-kpi-aprobadas', String(d.pacsAprobados ?? 0));
+      setTxt('dash-kpi-seguimiento', Number(d.seguimientoPromedioPct || 0).toFixed(1) + '%');
+      setTxt('dash-kpi-seguimiento-sub', `${d.seguimientosRegistrados || 0} seguimientos • ${d.asistenciaSesionesCount || 0} listas`);
+      setTxt('dash-kpi-asignaturas', String(d.totalAsignaturas ?? 0));
+      setTxt('dash-kpi-grupos-sub', `${d.totalGrupos || 0} grupos activos SEA`);
+      setTxt('dash-kpi-docentes', String(d.docentesRegistrados ?? 0));
+      setTxt('dash-kpi-pac-pct', Number(d.porcentajeCumplimientoPac || 0).toFixed(1) + '%');
+      setTxt('dash-kpi-pac-sub', `${d.pacsAprobados || 0} / ${d.pacsTotales || 0} PACs aprobados`);
+      setTxt('dash-kpi-auditorias', String(d.auditoriasRealizadas ?? 0));
+      setTxt('dash-kpi-auditorias-sub', `${Number(d.tasaConformidadAuditoria || 0).toFixed(1)}% conformidad`);
+      setTxt('dash-admin-news-term', `Gestión ${gestionTxt}`);
+
+      const newsList = document.getElementById('dash-admin-news-list');
+      if (newsList) {
+        const items = [];
+        items.push(`
+          <div class="p-3 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] flex items-start gap-3">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.gatewayOnline ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}">${d.gatewayOnline ? 'SEA ONLINE' : 'MODO LOCAL'}</span>
+            <div>
+              <div class="font-bold text-[var(--sp-ink)]">${d.gatewayOnline ? 'Gateway SEA UNITEPC conectado' : 'Gateway SEA sin respuesta temporal'}</div>
+              <div class="text-[var(--sp-ink-3)] mt-0.5">Última sincronización exitosa: ${_escDash(_formatSyncDate(d.ultimaSincronizacion))}.</div>
+            </div>
+          </div>`);
+        items.push(`
+          <div class="p-3 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] flex items-start gap-3">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.pacsEnPlanificacion > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">PLANIFICACIÓN</span>
+            <div>
+              <div class="font-bold text-[var(--sp-ink)]">${d.pacsTotales || 0} PACs en alcance (${d.pacsAprobados || 0} aprobados, ${d.pacsEnPlanificacion || 0} pendientes)</div>
+              <div class="text-[var(--sp-ink-3)] mt-0.5">Planes de clase microplanificados en sistema: ${d.planesClaseRegistrados || 0}.</div>
+            </div>
+          </div>`);
+        items.push(`
+          <div class="p-3 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] flex items-start gap-3">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.reincidenciasEscaladas > 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">SUPERVISIÓN</span>
+            <div>
+              <div class="font-bold text-[var(--sp-ink)]">${d.reincidenciasEscaladas || 0} casos escalados a Dirección Académica</div>
+              <div class="text-[var(--sp-ink-3)] mt-0.5">${d.auditoriasRealizadas || 0} auditorías in situ y ${d.asistenciaSesionesCount || 0} sesiones de asistencia registradas.</div>
+            </div>
+          </div>`);
+        newsList.innerHTML = items.join('');
+      }
+      if (window.lucide) window.lucide.createIcons();
+    } catch (e) {
+      console.warn('No se pudo cargar resumen ejecutivo:', e);
+    }
+  };
+
+  window.loadRegionalDashboard = async function(requestedSedeId) {
+    const headers = _dashAuthHeaders();
+    if (!headers['Authorization']) return;
+    const sedeEl = document.getElementById('regional-sede-select');
+    const chosen = requestedSedeId !== undefined ? requestedSedeId : (sedeEl && sedeEl.value ? sedeEl.value : '');
+    let url = '/api/v1/dashboard/regional';
+    if (chosen) url += '?sedeId=' + encodeURIComponent(chosen);
+
+    const tbody = document.getElementById('regional-carreras-tbody');
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-rose-500 font-semibold">No autorizado o error al cargar Panel Regional (${res.status})</td></tr>`;
+        return;
+      }
+      const json = await res.json();
+      const d = (json && json.data) ? json.data : json;
+      window.__REGIONAL_PANEL_DATA__ = d;
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('regional-panel-title', `Panel de Control Regional — ${d.sedeNombre || 'Sede'}`);
+      setTxt('regional-panel-subtitle', `Gestión ${d.gestionActiva || '--'} • Datos reales en tiempo real (SISA + SEA)`);
+
+      if (sedeEl && Array.isArray(d.sedesDisponibles)) {
+        if (d.sedeLocked) {
+          sedeEl.classList.add('hidden');
+        } else {
+          sedeEl.classList.remove('hidden');
+          sedeEl.innerHTML = d.sedesDisponibles.map(s => `<option value="${s.id}">${_escDash(s.nombre)} (${_escDash(s.codigo)})</option>`).join('');
+          if (d.sedeId) sedeEl.value = String(d.sedeId);
+        }
+      }
+
+      const k = d.kpis || {};
+      const compPct = Number(d.cumplimientoSedePct || 0);
+      setTxt('reg-kpi-pac-badge', `PAC: ${Number(k.porcentajeCumplimientoPac || 0).toFixed(1)}%`);
+      setTxt('reg-kpi-cumplimiento', `${compPct.toFixed(1)}%`);
+      const bar = document.getElementById('reg-kpi-cumplimiento-bar');
+      if (bar) bar.style.width = `${Math.min(100, Math.max(0, compPct))}%`;
+      setTxt('reg-kpi-docentes', String(d.docentesHabilitados ?? 0));
+      setTxt('reg-kpi-docentes-sub', `${d.carrerasCount || 0} Carreras • ${d.campusCount || 0} Campus`);
+      setTxt('reg-kpi-atrasos', String(d.conAtrasoOIncumplimiento ?? 0));
+      setTxt('reg-kpi-atrasos-sub', `${d.seguimientosCount || 0} seguimientos • Prom. ${Number(d.seguimientoPromedioPct || 0).toFixed(1)}%`);
+      setTxt('reg-kpi-reincidencias', String(d.casosReincidentes ?? 0));
+      setTxt('reg-kpi-auditorias-sub', `${k.totalAuditoriasRealizadas || 0} auditorías (${k.auditoriasConformes || 0} conformes)`);
+
+      const rows = Array.isArray(d.carreras) ? d.carreras : [];
+      if (tbody) {
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No existen carreras registradas para esta sede. Sincroniza el catálogo SEA o ejecuta el Seeder QA.</td></tr>`;
+        } else {
+          tbody.innerHTML = rows.map(r => {
+            const pacPct = Number(r.porcentajeEntregaPac || 0).toFixed(1);
+            const segPct = Number(r.seguimientoPromedioPct || 0).toFixed(1);
+            const badge = r.estado === 'CRITICO'
+              ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-bold text-[10px]">Crítico</span>'
+              : (r.estado === 'ATENCION'
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-bold text-[10px]">En observación</span>'
+                : (r.estado === 'AL_DIA'
+                  ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold text-[10px]">Al día</span>'
+                  : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 font-bold text-[10px]">Sin registro</span>'));
+            return `
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-3 px-4">
+                  <div class="font-bold text-slate-900 dark:text-white">${_escDash(r.carreraNombre)}</div>
+                  <div class="text-[10px] font-mono text-slate-400">${_escDash(r.carreraCodigo)} • ${r.materiasCount || 0} mat / ${r.gruposCount || 0} grp</div>
+                </td>
+                <td class="py-3 px-4 text-xs text-slate-500 dark:text-slate-400">${_escDash(r.campus)}</td>
+                <td class="py-3 px-4 text-center font-bold">${r.docentesCount || 0}</td>
+                <td class="py-3 px-4 text-center font-bold text-indigo-600 dark:text-indigo-400">${pacPct}% <span class="text-[10px] font-normal text-slate-400">(${r.pacsAprobados || 0}/${r.pacsTotales || 0})</span></td>
+                <td class="py-3 px-4 text-center font-bold">${segPct}%</td>
+                <td class="py-3 px-4 text-center font-bold ${r.incumplimientos > 0 ? 'text-amber-600' : 'text-slate-400'}">${r.incumplimientos || 0}</td>
+                <td class="py-3 px-4 text-center font-bold ${r.reincidencias > 0 ? 'text-rose-600' : 'text-slate-400'}">${r.reincidencias || 0} ${badge}</td>
+                <td class="py-3 px-4 text-right">
+                  <button type="button" onclick="window.selectCareerAndGoSupervision('${_escDash(r.carreraCodigo)}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:bg-indigo-100 cursor-pointer">
+                    Supervisar
+                  </button>
+                </td>
+              </tr>`;
+          }).join('');
+        }
+      }
+
+      const rBox = document.getElementById('regional-reincidencias-box');
+      if (rBox) {
+        const list = Array.isArray(d.reincidenciasDetalle) ? d.reincidenciasDetalle : [];
+        if (list.length === 0) {
+          rBox.innerHTML = `<div class="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-slate-500">Sin casos escalados a Dirección Académica en esta sede y gestión.</div>`;
+        } else {
+          rBox.innerHTML = list.map(a => `
+            <div class="p-3 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold">${_escDash(a.carreraCodigo)}</span>
+                <strong class="text-slate-900 dark:text-white ml-1">${_escDash(a.materiaCodigo)} ${_escDash(a.materiaNombre || '')}</strong>
+                <span class="text-slate-500 ml-2">Docente: ${_escDash(a.docenteNombre || '--')}</span>
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">${_escDash(a.motivoResumen || '')}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-slate-900 border border-rose-300 text-rose-700">${_escDash(a.estado)}</span>
+            </div>`).join('');
+        }
+      }
+      if (window.lucide) window.lucide.createIcons();
+    } catch (e) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-rose-500">Error de red al cargar Panel Regional.</td></tr>`;
+    }
+  };
+
+  window.loadNationalDashboard = async function(requestedSedeId) {
+    const headers = _dashAuthHeaders();
+    if (!headers['Authorization']) return;
+    const sedeEl = document.getElementById('nacional-sede-select');
+    const chosen = requestedSedeId !== undefined ? requestedSedeId : (sedeEl && sedeEl.value ? sedeEl.value : '');
+    let url = '/api/v1/dashboard/nacional';
+    if (chosen) url += '?sedeId=' + encodeURIComponent(chosen);
+
+    const grid = document.getElementById('nacional-sedes-grid');
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        if (grid) grid.innerHTML = `<div class="col-span-full p-6 text-center text-rose-500 font-semibold bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">Acceso restringido o error cargando Tablero Nacional (${res.status})</div>`;
+        return;
+      }
+      const json = await res.json();
+      const d = (json && json.data) ? json.data : json;
+      window.__NATIONAL_BOARD_DATA__ = d;
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('nacional-gestion-badge', `Gestión: ${d.gestionActiva || '--'}`);
+      setTxt('nacional-last-sync', _formatSyncDate(d.ultimaSincronizacion));
+
+      if (sedeEl && Array.isArray(d.sedesDisponibles)) {
+        const cur = chosen || '';
+        sedeEl.innerHTML = `<option value="">Todas las Sedes (${d.sedesTotal || d.sedesDisponibles.length})</option>` +
+          d.sedesDisponibles.map(s => `<option value="${s.id}">${_escDash(s.nombre)} (${_escDash(s.codigo)})</option>`).join('');
+        sedeEl.value = cur;
+      }
+
+      const cards = Array.isArray(d.rankingSedes) ? d.rankingSedes : [];
+      if (grid) {
+        if (cards.length === 0) {
+          grid.innerHTML = `<div class="col-span-full p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">No hay sedes registradas para mostrar.</div>`;
+        } else {
+          grid.innerHTML = cards.map(c => {
+            const pct = Number(c.cumplimientoPct || 0);
+            const tone = pct >= 85 ? 'emerald' : (pct >= 60 ? 'blue' : (pct > 0 ? 'amber' : 'slate'));
+            return `
+              <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-${tone}-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-${tone}-100 dark:bg-slate-800 text-${tone}-700 dark:text-slate-200">${c.rank}° Lugar</span>
+                  <span class="text-sm font-black font-display text-${tone}-600 dark:text-${tone}-400">${pct.toFixed(1)}%</span>
+                </div>
+                <div>
+                  <h4 class="font-bold text-sm text-slate-900 dark:text-white">${_escDash(c.sedeNombre)}</h4>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">${c.docentesCount || 0} Docentes • ${c.carrerasCount || 0} Carreras • ${c.gruposCount || 0} Grupos</p>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                  <div class="bg-${tone}-500 h-full rounded-full" style="width: ${Math.min(100, Math.max(0, pct))}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <span>PACs: ${c.pacsAprobados || 0}/${c.pacsTotales || 0}</span>
+                  <span>Audit: ${c.auditoriasCount || 0}</span>
+                  <span class="${c.reincidenciasEscaladas > 0 ? 'text-rose-600 font-bold' : ''}">Esc: ${c.reincidenciasEscaladas || 0}</span>
+                </div>
+              </div>`;
+          }).join('');
+        }
+      }
+
+      const feed = Array.isArray(d.auditoriasEnVivo) ? d.auditoriasEnVivo : [];
+      setTxt('nacional-audits-count', `${feed.length} registros`);
+      const feedEl = document.getElementById('nacional-auditorias-feed');
+      if (feedEl) {
+        if (feed.length === 0) {
+          feedEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">No existen auditorías in situ registradas todavía en la base de datos.</div>`;
+        } else {
+          feedEl.innerHTML = feed.map(a => {
+            const ok = String(a.resultado || '').toUpperCase() === 'CONFORME';
+            return `
+              <div class="flex items-start gap-4 p-3.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                <div class="w-2.5 h-2.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-rose-500'} mt-1.5 shrink-0"></div>
+                <div class="flex-1 text-xs">
+                  <div class="flex flex-wrap justify-between gap-2">
+                    <strong class="text-slate-900 dark:text-white">${_escDash(a.sedeCodigo || '--')} • ${_escDash(a.campus || 'Campus')} ${a.aula ? '(' + _escDash(a.aula) + ')' : ''}</strong>
+                    <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${ok ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}">${_escDash(a.resultado || 'REGISTRADO')}</span>
+                  </div>
+                  <p class="text-slate-600 dark:text-slate-400 mt-0.5">
+                    ${_escDash(a.docenteNombre || 'Docente')} • ${_escDash(a.materiaCodigo || '')} ${_escDash(a.materiaNombre || '')} (Grupo ${_escDash(a.codigoGrupo || 'A')})
+                    ${a.hallazgos ? ' — ' + _escDash(a.hallazgos) : ''}
+                  </p>
+                  <div class="text-[10px] text-slate-400 mt-0.5">Auditor: ${_escDash(a.auditorNombre || '--')} • ${_escDash(_formatSyncDate(a.fechaHoraAuditoria))}</div>
+                </div>
+              </div>`;
+          }).join('');
+        }
+      }
+      if (window.lucide) window.lucide.createIcons();
+    } catch (e) {
+      if (grid) grid.innerHTML = `<div class="col-span-full p-6 text-center text-rose-500 text-xs">Error de red consultando Tablero Nacional.</div>`;
+    }
+  };
+
+  window.downloadExecutiveReportXlsx = async function(scope) {
+    const headers = _dashAuthHeaders();
+    const isNat = String(scope || '').toUpperCase() === 'NACIONAL';
+    const sedeEl = document.getElementById(isNat ? 'nacional-sede-select' : 'regional-sede-select');
+    const sedeVal = sedeEl && sedeEl.value ? `&sedeId=${encodeURIComponent(sedeEl.value)}` : '';
+    const url = `/api/v1/dashboard/export/xlsx?scope=${encodeURIComponent(isNat ? 'NACIONAL' : 'REGIONAL')}${sedeVal}`;
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        if (window.showToast) window.showToast(`⚠️ No se pudo descargar el Excel (${res.status}).`);
+        return;
+      }
+      const blob = await res.blob();
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = isNat ? 'SISA_Matriz_Consolidada_Nacional.xlsx' : 'SISA_Informe_Regional_Sede.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(dlUrl);
+    } catch (e) {
+      if (window.showToast) window.showToast('❌ Error de red al exportar informe XLSX.');
+    }
+  };
+
+  window.printExecutiveNationalReport = function() {
+    const d = window.__NATIONAL_BOARD_DATA__;
+    if (!d) {
+      if (window.showToast) window.showToast('⚠️ Primero carga el Tablero Nacional para imprimir el informe.');
+      return;
+    }
+    const rows = (d.rankingSedes || []).map(c =>
+      `<tr><td>${c.rank}°</td><td>${_escDash(c.sedeNombre)} (${_escDash(c.sedeCodigo)})</td><td>${Number(c.cumplimientoPct || 0).toFixed(1)}%</td><td>${c.docentesCount || 0}</td><td>${c.carrerasCount || 0}</td><td>${c.pacsAprobados || 0}/${c.pacsTotales || 0}</td><td>${c.auditoriasCount || 0}</td><td>${c.reincidenciasEscaladas || 0}</td></tr>`
+    ).join('');
+    const w = window.open('', '_blank', 'width=960,height=720');
+    if (!w) return;
+    w.document.write(`<!doctype html><html><head><title>Informe Ejecutivo Nacional SISA</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;font-size:12px;text-align:left}th{background:#f1f5f9}</style></head><body><h2>UNITEPC — Informe Ejecutivo Multisede SISA</h2><p>Gestión: ${_escDash(d.gestionActiva || '--')} • Generado desde datos reales en BD</p><table><thead><tr><th>Rank</th><th>Sede</th><th>Cumplimiento</th><th>Docentes</th><th>Carreras</th><th>PACs Aprobados</th><th>Auditorías</th><th>Escalados</th></tr></thead><tbody>${rows}</tbody></table></body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
+  };
+
+  window.selectCareerAndGoSupervision = function(carCode) {
+    if (carCode) {
+      try { localStorage.setItem('sisa_supervision_selected_career', carCode); } catch (e) {}
+    }
+    if (typeof window.switchView === 'function') window.switchView('view2');
+    setTimeout(() => {
+      if (carCode && typeof window.handleSupervisionCareerChange === 'function') {
+        const carSel = document.getElementById('supervision-career-select');
+        if (carSel) carSel.value = carCode;
+        window.handleSupervisionCareerChange(carCode);
+      }
+    }, 150);
+  };
+
+  window.loadSeederStatus = async function() {
+    const statusEl = document.getElementById('admin-seeder-status-text');
+    if (!statusEl) return;
+    const headers = _dashAuthHeaders();
+    if (!headers['Authorization']) return;
+    try {
+      const res = await fetch('/api/v1/admin/seeder/estado', { headers });
+      if (!res.ok) {
+        statusEl.textContent = res.status === 403 ? 'Disponible solo para Administración y Vicerrectorado Nacional.' : `Error consultando seeder (${res.status})`;
+        return;
+      }
+      const json = await res.json();
+      const s = (json && json.data) ? json.data : json;
+      if (s && s.activo) {
+        statusEl.textContent = `ACTIVO (${s.totalRegistrosPrueba} registros QA): ${s.pacs} PACs, ${s.seguimientos} seguimientos, ${s.sesionesAsistencia} listas, ${s.accionesCarrera} acciones carrera, ${s.accionesEstudiantiles} acciones est., ${s.auditoriasInSitu} auditorías.`;
+      } else {
+        statusEl.textContent = 'INACTIVO — La base de datos contiene únicamente datos reales y catálogo SEA.';
+      }
+    } catch (e) {
+      statusEl.textContent = 'Sin conexión con /api/v1/admin/seeder/estado.';
+    }
+  };
+
+  window.ejecutarDbTestSeeder = async function() {
+    if (!confirm('¿Generar en PostgreSQL datos de prueba aislados (SISA_TEST_SEED) sobre asignaturas reales del SEA? Podrás eliminarlos limpiamente luego.')) return;
+    const statusEl = document.getElementById('admin-seeder-status-text');
+    if (statusEl) statusEl.textContent = 'Sembrando datos de prueba en PostgreSQL...';
+    try {
+      const res = await fetch('/api/v1/admin/seeder/ejecutar', { method: 'POST', headers: _dashAuthHeaders() });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (window.showToast) window.showToast(`❌ Error ejecutando Seeder BD (${res.status}): ${json.message || ''}`);
+        return;
+      }
+      if (window.showToast) window.showToast('✅ Datos de prueba sembrados en PostgreSQL (etiqueta SISA_TEST_SEED).');
+      await window.loadSeederStatus();
+      if (typeof window.loadInstitutionalDashboard === 'function') window.loadInstitutionalDashboard();
+    } catch (e) {
+      if (window.showToast) window.showToast('❌ Error de red ejecutando Seeder BD.');
+    }
+  };
+
+  window.limpiarDbTestSeeder = async function() {
+    if (!confirm('¿Eliminar únicamente los registros de prueba (SISA_TEST_SEED) conservando todo el catálogo SEA y registros reales?')) return;
+    const statusEl = document.getElementById('admin-seeder-status-text');
+    if (statusEl) statusEl.textContent = 'Limpiando datos de prueba...';
+    try {
+      const res = await fetch('/api/v1/admin/seeder/limpiar', { method: 'DELETE', headers: _dashAuthHeaders() });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (window.showToast) window.showToast(`❌ Error limpiando Seeder BD (${res.status}): ${json.message || ''}`);
+        return;
+      }
+      if (window.showToast) window.showToast('🧹 Datos de prueba SISA_TEST_SEED eliminados limpiamente.');
+      await window.loadSeederStatus();
+      if (typeof window.loadInstitutionalDashboard === 'function') window.loadInstitutionalDashboard();
+    } catch (e) {
+      if (window.showToast) window.showToast('❌ Error de red al limpiar Seeder BD.');
+    }
+  };
+
+  // Wire view & role transitions cleanly to real DB loaders
+  if (typeof window.updateSidebarNavForRole === 'function') {
+    const _baseUpdateSidebarNav = window.updateSidebarNavForRole;
+    window.updateSidebarNavForRole = function(role) {
+      const res = _baseUpdateSidebarNav.apply(this, arguments);
+      if (role === 'ROLE_DOCENTE' && typeof window.renderDocenteDashboard === 'function') {
+        window.renderDocenteDashboard();
+      }
+      if (typeof window.loadInstitutionalDashboard === 'function') {
+        window.loadInstitutionalDashboard();
+      }
+      return res;
+    };
+  }
+
+  if (typeof window.switchView === 'function') {
+    const _baseSwitchView = window.switchView;
+    window.switchView = function(viewId) {
+      const res = _baseSwitchView.apply(this, arguments);
+      if (viewId === 'view-dashboard' && typeof window.loadInstitutionalDashboard === 'function') {
+        window.loadInstitutionalDashboard();
+      } else if (viewId === 'view4' && typeof window.loadRegionalDashboard === 'function') {
+        window.loadRegionalDashboard();
+      } else if (viewId === 'view5' && typeof window.loadNationalDashboard === 'function') {
+        window.loadNationalDashboard();
+      } else if ((viewId === 'view6' || viewId === 'view7') && typeof window.loadSeederStatus === 'function') {
+        window.loadSeederStatus();
+      }
+      return res;
+    };
+  }
+
+  window.syncActiveGestionLabelFromSea = async function() {
+    try {
+      const res = await fetch('/api/v1/catalogo-academico/timeFrames/active', { headers: _dashAuthHeaders() });
+      if (!res.ok) return;
+      const json = await res.json();
+      const tf = (json && json.data) ? json.data : json;
+      const code = (tf && (tf.name || tf.code || tf.codigo)) ? String(tf.name || tf.code || tf.codigo) : null;
+      if (code) {
+        window.__ACTIVE_GESTION_CODE__ = code;
+        const topEl = document.getElementById('topbar-gestion-label');
+        if (topEl) topEl.textContent = `${code} (Activa)`;
+      }
+    } catch (e) {}
+  };
+  setTimeout(() => { if (typeof window.syncActiveGestionLabelFromSea === 'function') window.syncActiveGestionLabelFromSea(); }, 400);
 
   // ── ROOT VIEW SWITCHING ENGINE (UNITEPC-PRO ARCHITECTURE) ────────────────
   window._isAuthScreenActive = false;
@@ -13718,7 +14158,7 @@ document.addEventListener('change', (e) => {
     const total = list.length;
     const active = list.filter(u => u.activo === true || u.isActive === true).length;
     const mustChange = list.filter(u => u.mustChangePassword === true).length;
-    const roles = 8;
+    const roles = 6;
 
     const elTotal = document.getElementById('admin-kpi-total-users');
     const elActive = document.getElementById('admin-kpi-active-users');
@@ -13808,65 +14248,13 @@ document.addEventListener('change', (e) => {
   };
 
   window.renderFallbackAdminUsers = function() {
-    window.adminUsersList = [
-      {
-        id: 1,
-        username: '3065087',
-        ci: '3065087',
-        nombreCompleto: 'ROSMERY LUIZAGA SALINAS',
-        email: 'docente.cbb@unitepc.edu.bo',
-        rol: 'ROLE_DOCENTE',
-        activo: true,
-        mustChangePassword: false,
-        asignaciones: [{ sedeNombre: 'CBA - COCHABAMBA', carreraNombre: 'CARSIS - INGENIERIA DE SISTEMAS' }]
-      },
-      {
-        id: 2,
-        username: '6600808',
-        ci: '6600808',
-        nombreCompleto: 'WALTER JOSE CAZAS CASTRO',
-        email: 'dir.sistemas@unitepc.edu.bo',
-        rol: 'ROLE_DIR_CARRERA',
-        activo: true,
-        mustChangePassword: false,
-        asignaciones: [{ sedeNombre: 'CBA - COCHABAMBA', carreraNombre: 'CARSIS - INGENIERIA DE SISTEMAS' }]
-      },
-      {
-        id: 3,
-        username: '4421998',
-        ci: '4421998',
-        nombreCompleto: 'MARTIN XAVIER SANCHEZ FLORES',
-        email: 'dir.academica.cbb@unitepc.edu.bo',
-        rol: 'ROLE_DIR_ACADEMICA',
-        activo: true,
-        mustChangePassword: false,
-        asignaciones: [{ sedeNombre: 'CBA - COCHABAMBA', carreraNombre: 'MED - MEDICINA' }]
-      },
-      {
-        id: 4,
-        username: '5234190',
-        ci: '5234190',
-        nombreCompleto: 'CARLOS HUGO MENDOZA VARGAS',
-        email: 'carlos.mendoza@unitepc.edu.bo',
-        rol: 'ROLE_DOCENTE',
-        activo: true,
-        mustChangePassword: true,
-        asignaciones: [{ sedeNombre: 'CBA - COCHABAMBA', carreraNombre: 'CARSIS - INGENIERIA DE SISTEMAS' }]
-      },
-      {
-        id: 236,
-        username: 'admin',
-        ci: '1000001',
-        nombreCompleto: 'ADMINISTRADOR GENERAL SISA',
-        email: 'admin@unitepc.edu.bo',
-        rol: 'ROLE_ADMIN',
-        activo: true,
-        mustChangePassword: false,
-        asignaciones: []
-      }
-    ];
+    window.adminUsersList = [];
     window.updateAdminKpis(window.adminUsersList);
     window.renderAdminUsersFiltered();
+    const tbody = document.getElementById('admin-users-table-body');
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-rose-500 text-xs font-semibold">No se pudo cargar la lista real de usuarios desde el servidor.</td></tr>`;
+    }
   };
 
   let _adminUsersCurrentPage = 1;
@@ -14153,20 +14541,17 @@ document.addEventListener('change', (e) => {
 
     try {
       let careers = [];
-      const resp = await fetch(`/api/v1/catalogo-academico/careers?branchOfficeCode=${sedeCode || ''}`);
+      const resp = await fetch(`/api/v1/catalogo-academico/careers?branchOfficeCode=${encodeURIComponent(sedeCode || '')}`, {
+        headers: typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {}
+      });
       if (resp.ok) {
-        careers = await resp.json();
+        const json = await resp.json();
+        careers = Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : []);
       }
 
       if (!careers || careers.length === 0) {
-        // Fallback default careers
-        careers = [
-          { id: 2, code: 'SIS', name: 'Ingeniería de Sistemas' },
-          { id: 1, code: 'MED', name: 'Medicina Humana' },
-          { id: 3, code: 'DER', name: 'Derecho y Ciencias Jurídicas' },
-          { id: 4, code: 'ODO', name: 'Odontología' },
-          { id: 5, code: 'FAR', name: 'Bioquímica y Farmacia' }
-        ];
+        carSel.innerHTML = '<option value="">Sin carreras disponibles en SEA</option>';
+        return;
       }
 
       let carOptions = '<option value="">Seleccionar carrera...</option>';
@@ -14175,11 +14560,7 @@ document.addEventListener('change', (e) => {
       });
       carSel.innerHTML = carOptions;
     } catch (e) {
-      carSel.innerHTML = `
-        <option value="">Seleccionar carrera...</option>
-        <option value="2" data-code="SIS" data-name="Ingeniería de Sistemas">Ingeniería de Sistemas</option>
-        <option value="1" data-code="MED" data-name="Medicina Humana">Medicina Humana</option>
-      `;
+      carSel.innerHTML = '<option value="">Error cargando carreras desde catálogo SEA</option>';
     }
   };
 
@@ -14191,7 +14572,7 @@ document.addEventListener('change', (e) => {
     if (!asigSel || !carSel) return;
     const selectedSedeOpt = sedeSel ? sedeSel.options[sedeSel.selectedIndex] : null;
     const selectedCarOpt = carSel.options[carSel.selectedIndex];
-    const sedeCode = selectedSedeOpt ? selectedSedeOpt.getAttribute('data-code') : 'CBA';
+    const sedeCode = selectedSedeOpt ? selectedSedeOpt.getAttribute('data-code') : '';
     const carCode = selectedCarOpt ? selectedCarOpt.getAttribute('data-code') : '';
 
     if (!carSel.value) {
@@ -14205,17 +14586,17 @@ document.addEventListener('change', (e) => {
 
     try {
       let courses = [];
-      const resp = await fetch(`/api/v1/catalogo-academico/courses?branchOfficeCode=${sedeCode}&careerCode=${carCode}`);
+      const resp = await fetch(`/api/v1/catalogo-academico/courses?branchOfficeCode=${encodeURIComponent(sedeCode || '')}&careerCode=${encodeURIComponent(carCode || '')}`, {
+        headers: typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {}
+      });
       if (resp.ok) {
-        courses = await resp.json();
+        const json = await resp.json();
+        courses = Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : []);
       }
 
       if (!courses || courses.length === 0) {
-        courses = [
-          { id: 1, code: 'SIS-301', name: 'Programación III' },
-          { id: 2, code: 'SIS-105', name: 'Taller de Idiomas Técnico' },
-          { id: 3, code: 'MED-101', name: 'Anatomía Humana I' }
-        ];
+        asigSel.innerHTML = '<option value="">Opcional / Sin asignaturas en SEA</option>';
+        return;
       }
 
       let asigOptions = '<option value="">Opcional / Todas las materias...</option>';
@@ -14556,30 +14937,13 @@ document.addEventListener('change', (e) => {
         headers: window.getAuthHeaders()
       });
 
-      let data = null;
-      if (resp.ok) {
-        const json = await resp.json();
-        data = json.data || json;
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status} al consultar catálogo SEA`);
       }
-
+      const json = await resp.json();
+      const data = (json && json.data) ? json.data : json;
       if (!data) {
-        // Fallback realistic demo data if offline or gateway unreachable
-        data = {
-          term: term,
-          totalSeaDocentes: 1442,
-          conAcceso: 1200,
-          nuevos: 180,
-          sinAcceso: 62,
-          yaNoEstan: 15,
-          docentes: [
-            { ci: '3065087', nombre: 'ROSMERY LUIZAGA SALINAS', gruposCount: 4, status: 'CON_ACCESO', activo: true },
-            { ci: '4421998', nombre: 'MARTIN XAVIER SANCHEZ FLORES', gruposCount: 2, status: 'CON_ACCESO', activo: true },
-            { ci: '5234190', nombre: 'CARLOS HUGO MENDOZA VARGAS', gruposCount: 3, status: 'NUEVO', activo: false },
-            { ci: '7829104', nombre: 'PATRICIA ELENA CLAROS ROCHA', gruposCount: 2, status: 'NUEVO', activo: false },
-            { ci: '3819203', nombre: 'FERNANDO JORGE TORRICO RIVERA', gruposCount: 1, status: 'SIN_ACCESO', activo: false },
-            { ci: '6600808', nombre: 'WALTER JOSE CAZAS CASTRO', gruposCount: 0, status: 'YA_NO_ESTA', activo: true }
-          ]
-        };
+        throw new Error('Respuesta vacía del servidor al analizar docentes SEA');
       }
 
       // Update 5 SEA KPI Cards
@@ -14828,8 +15192,7 @@ document.addEventListener('change', (e) => {
 
   window.downloadUserExcelTemplate = function() {
     const csvContent = 'data:text/csv;charset=utf-8,CI,NOMBRES,APELLIDOS,EMAIL,ROL,SEDE,CARRERA\n' +
-      '3065087,ROSMERY,LUIZAGA SALINAS,docente.cbb@unitepc.edu.bo,ROLE_DOCENTE,CBB,SIS\n' +
-      '6600808,WALTER JOSE,CAZAS CASTRO,dir.sistemas@unitepc.edu.bo,ROLE_DIR_CARRERA,CBB,SIS\n';
+      '1234567,NOMBRES_DOCENTE,APELLIDOS_DOCENTE,docente@unitepc.edu.bo,ROLE_DOCENTE,CBB,CARSIS\n';
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
@@ -14837,23 +15200,13 @@ document.addEventListener('change', (e) => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    window.showToast('📥 Descargando plantilla Excel/CSV para importación de usuarios');
+    window.showToast('📥 Descargando plantilla CSV para usuarios');
   };
 
   window.openBatchImportModal = function() {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.csv,.xlsx,.xls';
-    input.onchange = (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        window.showToast(`📄 Archivo "${file.name}" seleccionado. Procesando lote institucional...`);
-        setTimeout(() => {
-          window.showToast('✅ Lote validado exitosamente. Sincronice con SEA para confirmación.');
-        }, 1200);
-      }
-    };
-    input.click();
+    if (typeof window.showToast === 'function') {
+      window.showToast('ℹ️ Usa la pestaña "Docentes SEA" para analizar e importar nóminas reales desde Gateway SEA.');
+    }
   };
 
   window.syncSingleUserFromSea = async function(ci) {
@@ -15194,24 +15547,8 @@ document.addEventListener('change', (e) => {
         logs = json.data || json || [];
       }
 
-      if (!Array.isArray(logs) || logs.length === 0) {
-        // Fallback demo sample logs if empty or offline
-        logs = [
-          {
-            id: 1,
-            tipoSync: 'GLOBAL',
-            ejecutadoPor: 'admin',
-            ciObjetivo: 'TODOS',
-            sedesCount: 8,
-            carrerasCount: 14,
-            materiasCount: 120,
-            gruposCount: 38,
-            docentesCount: 22,
-            estado: 'EXITOSO',
-            detalle: 'Sincronización completa con SEA realizada con éxito.',
-            creadoEn: new Date().toISOString()
-          }
-        ];
+      if (!Array.isArray(logs)) {
+        logs = [];
       }
 
       window.renderAdminSyncLogs(logs);
@@ -15377,79 +15714,6 @@ document.addEventListener('change', (e) => {
   let activeAttendanceRiskFilter = 'ALL'; // 'ALL' | 'CRITICO' | 'ATENCION'
   let activeAttendanceSearchTerm = '';
   let activeApoyoStudentContext = null;
-
-  const BOLIVIAN_PATERNAL_SURNAMES = [
-    'Mamani', 'Condori', 'Quispe', 'Flores', 'Rodriguez',
-    'Choque', 'Vargas', 'Mendoza', 'Torrico', 'Fernandez',
-    'Lopez', 'Gutierrez', 'Morales', 'Rojas', 'Colque',
-    'Huanca', 'Alarcon', 'Villarroel', 'Claros', 'Camacho'
-  ];
-
-  const BOLIVIAN_MATERNAL_SURNAMES = [
-    'Perez', 'Cruz', 'Sanchez', 'Gomez', 'Chavez',
-    'Rios', 'Mercado', 'Soliz', 'Claure', 'Pinto',
-    'Beltran', 'Miranda', 'Guzman', 'Aguilar', 'Ortiz',
-    'Suarez', 'Arteaga', 'Arnez', 'Ledezma', 'Zurita'
-  ];
-
-  const BOLIVIAN_FIRST_NAMES = [
-    'Kevin', 'Marisol', 'Alejandro', 'Daniela', 'Rodrigo',
-    'Valeria', 'Brandon', 'Camila', 'Alvaro', 'Gabriela',
-    'Jhonatan', 'Andrea', 'Cristian', 'Paola', 'Sebastian',
-    'Natalia', 'Mauricio', 'Luciana', 'Diego', 'Sofia',
-    'Carlos', 'Romina', 'Fernando', 'Noelia', 'Marcelo'
-  ];
-
-  window.generateBolivianMockRoster = function(mKey, data) {
-    const careers = (data && data.carrerasResolved && data.carrerasResolved.length > 0)
-      ? data.carrerasResolved
-      : [
-          { code: 'CARSIS', name: 'Ingeniería de Sistemas', tag: 'ING. SISTEMAS' },
-          { code: 'CARELE', name: 'Ingeniería de Telecomunicaciones', tag: 'ING. TELECOM' }
-        ];
-
-    let hash = 0;
-    const cleanKey = String(mKey || 'SIS-213');
-    for (let i = 0; i < cleanKey.length; i++) {
-      hash = ((hash << 5) - hash) + cleanKey.charCodeAt(i);
-      hash |= 0;
-    }
-    const count = 28;
-    const students = [];
-
-    for (let i = 0; i < count; i++) {
-      const pIdx = Math.abs((hash * 17 + i * 13)) % BOLIVIAN_PATERNAL_SURNAMES.length;
-      const mIdx = Math.abs((hash * 23 + i * 7)) % BOLIVIAN_MATERNAL_SURNAMES.length;
-      const nIdx = Math.abs((hash * 31 + i * 19)) % BOLIVIAN_FIRST_NAMES.length;
-
-      const pName = BOLIVIAN_PATERNAL_SURNAMES[pIdx];
-      const mName = BOLIVIAN_MATERNAL_SURNAMES[mIdx];
-      const fName = BOLIVIAN_FIRST_NAMES[nIdx];
-      const fullName = `${pName} ${mName} ${fName}`;
-
-      const career = careers[i % careers.length];
-      const carPrefix = (career.code || 'CARSIS').replace('CAR', '').substring(0, 3).toUpperCase() || 'SIS';
-      const year = (i % 3 === 0) ? '2023' : (i % 2 === 0 ? '2024' : '2025');
-      const seq = String(i + 1).padStart(3, '0');
-      const studentCode = `${carPrefix}-${year}-${seq}`;
-
-      students.push({
-        id: `seed-${studentCode}`,
-        code: studentCode,
-        studentCode: studentCode,
-        firstName: fName,
-        firstLastName: pName,
-        secondLastName: mName,
-        fullName: fullName,
-        carreraCodigo: career.code || 'CARSIS',
-        carreraNombre: career.name || 'Ingeniería de Sistemas',
-        carreraTag: career.tag || career.name || 'ING. SISTEMAS'
-      });
-    }
-
-    students.sort((a, b) => a.fullName.localeCompare(b.fullName));
-    return students;
-  };
 
   window.retrySeaGatewayConnection = function() {
     window.triggerSeaSync();
@@ -17749,12 +18013,12 @@ document.addEventListener('change', (e) => {
               <div>
                 <h3 class="text-sm font-black text-slate-900 dark:text-white">${semNum}º Semestre • Semáforo Curricular</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  ${lista.length} asignaturas evaluadas con corte a Semana 13 (65.0% Planeado)
+                  ${lista.length} asignaturas evaluadas con corte a Semana ${data.semanaCorte || 13} (${Number(data.avancePlaneadoPorcentaje || 0).toFixed(1)}% Planeado)
                 </p>
               </div>
             </div>
             <span class="text-xs font-bold text-[#4f39f6] bg-[#4f39f6]/10 px-2.5 py-1 rounded-full">
-              Semana 13 / 20
+              Semana ${data.semanaCorte || 13} / ${data.totalSemanasPlan || 20}
             </span>
           </div>
 
@@ -17916,11 +18180,14 @@ document.addEventListener('change', (e) => {
 
     const renderDetalle = (data) => {
       if (elTitle) elTitle.textContent = `${data.materiaNombre || materiaCodigo}`;
-      if (elSub) elSub.textContent = `Docente: ${data.docenteNombre || 'Docente Asignado'} • Carrera: CARSIS`;
+      if (elSub) elSub.textContent = `Docente: ${data.docenteNombre || 'Docente Asignado'} • Carrera: ${data.carreraCodigo || window.__SUPERVISION_ACTIVE_CAREER__ || '--'}`;
 
       if (elBadge) {
-        const color = data.colorSemaforo || 'VERDE';
-        if (color === 'VERDE') {
+        const color = data.colorSemaforo || 'CARGANDO';
+        if (color === 'CARGANDO') {
+          elBadge.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300';
+          elBadge.textContent = 'CARGANDO...';
+        } else if (color === 'VERDE') {
           elBadge.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300';
           elBadge.textContent = '🟢 AL DÍA';
         } else if (color === 'AMARILLO') {
@@ -18069,43 +18336,49 @@ document.addEventListener('change', (e) => {
 
     const initialPlaceholder = {
       materiaNombre: materiaCodigo,
+      carreraCodigo: window.__SUPERVISION_ACTIVE_CAREER__ || '--',
       docenteNombre: 'Cargando información docente...',
-      colorSemaforo: 'VERDE',
-      momentos: { intro: 0, res: 0, cont: 0, cuer: 0, cier: 0, saberes: 100, instrumentos: 100 },
+      colorSemaforo: 'CARGANDO',
+      momentos: { intro: 0, res: 0, cont: 0, cuer: 0, cier: 0, saberes: 0, instrumentos: 0 },
       recursos: [],
       sesiones: []
     };
     window.__ACTIVE_DETALLE_MATERIA__ = { materiaCodigo, materiaNombre: materiaCodigo, docenteNombre: '', docenteCi: '' };
     renderDetalle(initialPlaceholder);
 
-    const token = localStorage.getItem('scu_access_token');
+    const token = typeof window.getAuthToken === 'function' ? window.getAuthToken() : localStorage.getItem('scu_access_token');
     const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
     fetch(`/api/v1/seguimiento/materia/${materiaCodigo}`, { headers })
-      .then(res => res.ok ? res.json() : null)
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then(json => {
         if (json) {
           const res = json.data || json;
           const mom = res.momentos || res.momentosStats || {};
+          const carCod = res.carreraCodigo || window.__SUPERVISION_ACTIVE_CAREER__ || '--';
           window.__ACTIVE_DETALLE_MATERIA__ = {
             materiaCodigo: res.materiaCodigo || materiaCodigo,
             materiaNombre: res.materiaNombre || materiaCodigo,
-            docenteNombre: res.docenteNombre || 'Docente Titular',
+            docenteNombre: res.docenteNombre || 'Sin docente asignado',
             docenteCi: res.docenteCi || '',
-            carreraCodigo: res.carreraCodigo || (window.__SUPERVISION_ACTIVE_CAREER__ || 'CARSIS')
+            carreraCodigo: carCod
           };
           const mapped = {
             materiaNombre: res.materiaNombre || materiaCodigo,
-            docenteNombre: res.docenteNombre || 'Docente Titular',
-            colorSemaforo: res.colorSemaforo || 'VERDE',
+            carreraCodigo: carCod,
+            docenteNombre: res.docenteNombre || 'Sin docente asignado',
+            colorSemaforo: res.colorSemaforo || 'ROJO',
             momentos: {
               intro: mom.introduccionPorcentaje ?? mom.inicioPorcentaje ?? 0,
               res: mom.resultadosPorcentaje ?? mom.inicioPorcentaje ?? 0,
               cont: mom.contenidosPorcentaje ?? mom.desarrolloPorcentaje ?? 0,
               cuer: mom.cuerpoPorcentaje ?? mom.desarrolloPorcentaje ?? 0,
               cier: mom.cierreSecuenciaPorcentaje ?? mom.cierrePorcentaje ?? 0,
-              saberes: mom.saberesPorcentaje ?? mom.desarrolloPorcentaje ?? 100,
-              instrumentos: mom.instrumentosPorcentaje ?? mom.cierrePorcentaje ?? 100
+              saberes: mom.saberesPorcentaje ?? mom.desarrolloPorcentaje ?? 0,
+              instrumentos: mom.instrumentosPorcentaje ?? mom.cierrePorcentaje ?? 0
             },
             recursos: res.recursosHistograma || [],
             sesiones: (res.sesiones || []).map(s => ({
@@ -18129,7 +18402,12 @@ document.addEventListener('change', (e) => {
           renderDetalle(mapped);
         }
       })
-      .catch(() => {});
+      .catch(err => {
+        if (elSub) elSub.textContent = 'Error cargando detalle de seguimiento desde servidor.';
+        if (tableBody) {
+          tableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500 text-xs font-semibold">No se pudo cargar el detalle de ${escHtmlSafe(materiaCodigo)}: ${escHtmlSafe(err?.message || 'Error de conexión')}</td></tr>`;
+        }
+      });
   };
 
   window.openModalAccionCarreraFromDetalle = function() {

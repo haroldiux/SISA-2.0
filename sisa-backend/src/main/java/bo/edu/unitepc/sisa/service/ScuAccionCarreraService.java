@@ -172,10 +172,10 @@ public class ScuAccionCarreraService {
             rol = auth.getAuthorities().iterator().next().getAuthority();
         }
         if (!hasText(username)) {
-            username = "director.carrera";
+            username = "SYSTEM";
         }
         if (!hasText(rol)) {
-            rol = "ROLE_DIR_CARRERA";
+            rol = "SYSTEM";
         }
 
         String nombreCompleto = username;

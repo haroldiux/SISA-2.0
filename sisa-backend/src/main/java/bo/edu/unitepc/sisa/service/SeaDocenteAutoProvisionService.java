@@ -342,25 +342,38 @@ public class SeaDocenteAutoProvisionService {
 
         for (SeaGrupo g : groups) {
             String courseName = null;
+            String resolvedCareerCode = null;
+            String resolvedSedeCode = null;
             String syllabusCourseId = g.getMateriaId();
             if (this.seaMateriaRepository != null && StringUtils.hasText(syllabusCourseId)) {
                 var mOpt = this.seaMateriaRepository.findById(syllabusCourseId);
                 if (mOpt.isPresent()) {
                     courseName = mOpt.get().getNombre();
+                    String seaCarId = mOpt.get().getCarreraId();
+                    if (this.seaCarreraRepository != null && StringUtils.hasText(seaCarId)) {
+                        var scOpt = this.seaCarreraRepository.findById(seaCarId);
+                        if (scOpt.isPresent()) {
+                            resolvedCareerCode = scOpt.get().getCodigo();
+                            resolvedSedeCode = scOpt.get().getSedeCodigo();
+                        }
+                    }
                 }
             }
             if (!StringUtils.hasText(courseName)) {
                 courseName = "Materia " + (StringUtils.hasText(syllabusCourseId) ? syllabusCourseId : g.getCodigoGrupo());
             }
 
-            Sede sede = resolveOrCreateSede(g.getCampus());
+            Sede sede = resolveOrCreateSede(StringUtils.hasText(resolvedSedeCode) ? resolvedSedeCode : g.getCampus());
             if (userPrimarySede == null && sede != null) {
                 userPrimarySede = sede;
                 user.setSede(sede);
                 this.usuarioRepository.save(user);
             }
 
-            Carrera carrera = resolveOrCreateCarrera("CARMED", courseName);
+            if (!StringUtils.hasText(resolvedCareerCode)) {
+                continue;
+            }
+            Carrera carrera = resolveOrCreateCarrera(resolvedCareerCode, courseName);
             Asignatura asignatura = resolveOrCreateAsignatura(carrera, courseName, syllabusCourseId);
 
             if (!assignedSubjectIds.contains(asignatura.getId())) {
@@ -381,38 +394,51 @@ public class SeaDocenteAutoProvisionService {
     }
 
     /**
-     * Resolves an existing Sede by campus code or creates it if not found.
+     * Resolves an existing official Sede from a branch-office code or known physical campus name.
+     * Never invents bogus Sede records out of campus/building names.
      */
-    public Sede resolveOrCreateSede(String campus) {
-        if (!StringUtils.hasText(campus)) {
-            return this.sedeRepository.findByCodigo("CBB")
-                    .or(() -> this.sedeRepository.findByCodigo("CBA"))
-                    .orElseGet(() -> this.sedeRepository.findAll().stream().findFirst().orElse(null));
+    public Sede resolveOrCreateSede(String campusOrBranch) {
+        if (!StringUtils.hasText(campusOrBranch)) {
+            return findOfficialSede("CBB");
         }
 
-        String clean = campus.trim().toUpperCase();
+        String clean = campusOrBranch.trim().toUpperCase();
         String targetCode;
-        if (clean.contains("CBA") || clean.contains("CBBA") || clean.contains("COCHABAMBA") || clean.contains("CENTRAL") || clean.contains("COLONIAL")) {
-            targetCode = "CBB";
-        } else if (clean.contains("LPZ") || clean.contains("PAZ")) {
+        if (clean.contains("LPZ") || clean.contains("LA PAZ") || clean.contains("MIRAFLORES")) {
             targetCode = "LPZ";
-        } else if (clean.contains("EAL") || clean.contains("ALTO")) {
+        } else if (clean.contains("EAL") || clean.contains("EL ALTO") || clean.contains("VILLA ADELA")
+                || clean.contains("CANDELARIA") || clean.contains("PARAISO") || clean.contains("PARAÍSO")
+                || clean.contains("CLINICA ODONTOLOGICA")) {
             targetCode = "EAL";
-        } else if (clean.contains("CBJ") || clean.contains("CIJ") || clean.contains("COBIJA") || clean.contains("PTO")) {
+        } else if (clean.contains("CBJ") || clean.contains("COBIJA") || clean.contains("AMISTAD")) {
             targetCode = "CBJ";
+        } else if (clean.contains("STC") || clean.contains("SANTA CRUZ") || clean.contains("SCZ") || clean.contains("PROGRESO")) {
+            targetCode = "STC";
+        } else if (clean.contains("IVI") || clean.contains("IVIRGARZAMA") || clean.contains("SEÑOR DE MAYO") || clean.contains("SENOR DE MAYO")) {
+            targetCode = "IVI";
+        } else if (clean.contains("GUA") || clean.contains("GUAYARAMERIN") || clean.contains("MAMORE") || clean.contains("CACHUELA")) {
+            targetCode = "GUA";
+        } else if (clean.contains("PTO") || clean.contains("PUERTO QUIJARRO") || clean.contains("PANTANAL") || clean.contains("TUYUYU")) {
+            targetCode = "PTO";
+        } else if (clean.contains("CVI") || clean.contains("CARANAVI")) {
+            targetCode = "CVI";
         } else {
-            targetCode = clean.length() > 10 ? clean.substring(0, 10) : clean;
+            targetCode = "CBB";
         }
 
+        return findOfficialSede(targetCode);
+    }
+
+    private Sede findOfficialSede(String targetCode) {
         Optional<Sede> opt = this.sedeRepository.findByCodigo(targetCode);
         if (opt.isPresent()) return opt.get();
         if ("CBB".equals(targetCode)) {
             opt = this.sedeRepository.findByCodigo("CBA");
             if (opt.isPresent()) return opt.get();
         }
-
-        Sede s = new Sede(targetCode, "Sede " + campus, "Bolivia");
-        return this.sedeRepository.save(s);
+        return this.sedeRepository.findByCodigo("CBB")
+                .or(() -> this.sedeRepository.findByCodigo("CBA"))
+                .orElseGet(() -> this.sedeRepository.findAll().stream().findFirst().orElse(null));
     }
 
     /**

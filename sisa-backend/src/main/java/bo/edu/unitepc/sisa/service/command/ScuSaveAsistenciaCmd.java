@@ -197,7 +197,7 @@ public class ScuSaveAsistenciaCmd {
         if (auth != null && auth.getName() != null && !auth.getName().isBlank()) {
             return auth.getName();
         }
-        return "docente.1001";
+        return "SYSTEM";
     }
 
     public static AsistenciaSesionDto mapToDto(AsistenciaSesion sesion) {

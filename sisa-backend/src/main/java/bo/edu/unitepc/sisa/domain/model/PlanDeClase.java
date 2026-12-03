@@ -57,6 +57,9 @@ public class PlanDeClase {
     @Column(name = "actualizado_en", nullable = false)
     private OffsetDateTime actualizadoEn = OffsetDateTime.now();
 
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
+
     public void addMomento(MomentoPedagogico momento) {
         this.momentos.add(momento);
         momento.setPlanClase(this);

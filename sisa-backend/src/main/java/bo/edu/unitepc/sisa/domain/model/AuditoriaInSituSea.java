@@ -117,4 +117,7 @@ public class AuditoriaInSituSea {
 
     @Column(name = "hash_firma_digital", nullable = false, length = 64)
     private String hashFirmaDigital;
+
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
 }

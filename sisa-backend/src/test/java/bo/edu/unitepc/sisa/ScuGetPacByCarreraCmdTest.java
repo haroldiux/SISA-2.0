@@ -151,123 +151,74 @@ public class ScuGetPacByCarreraCmdTest {
     void shouldResolveStringCareerAndDefaultGestion() {
         Carrera carrera = new Carrera("SIS", "Ingeniería de Sistemas", "Facultad de Ingeniería");
         carrera.setId(2L);
-        when(this.carreraRepository.findByCodigo("SIS")).thenReturn(Optional.of(carrera));
+        when(this.carreraRepository.findByCodigo(anyString()))
+                .thenAnswer(inv -> "SIS".equals(inv.getArgument(0)) ? Optional.of(carrera) : Optional.empty());
 
         Gestion gestionActiva = new Gestion();
         gestionActiva.setId(1L);
         gestionActiva.setCodigo("2-2026");
-        gestionActiva.setEstado(EstadoGestion.PLANIFICACION);
-        when(this.gestionRepository.findByEstado(EstadoGestion.PLANIFICACION))
+        gestionActiva.setEstado(EstadoGestion.EN_CURSO);
+        when(this.gestionRepository.findByEstado(EstadoGestion.EN_CURSO))
                 .thenReturn(List.of(gestionActiva));
 
         when(this.pacRepository.findByCarreraAndGestion(2L, 1L))
+                .thenReturn(Collections.emptyList());
+        when(this.pacRepository.findByCarreraCodigoInIgnoreCase(anyList()))
                 .thenReturn(Collections.emptyList());
 
         List<ScuPacResponse> responses = this.getPacByCarreraCmd.execute("CARSIS", null);
 
         assertNotNull(responses);
+        assertTrue(responses.isEmpty());
         verify(this.pacRepository).findByCarreraAndGestion(2L, 1L);
+        verify(this.pacRepository, never()).save(any(Pac.class));
     }
 
     @Test
-    @DisplayName("Should auto-provision provisional PAC in ENVIADO_REVISION when assignment lacks PAC")
-    void shouldAutoProvisionProvisionalPacWhenAssignmentLacksPac() {
-        Carrera carrera = new Carrera("SIS", "Ingeniería de Sistemas", "Facultad de Ingeniería");
-        carrera.setId(2L);
-
-        Asignatura asignatura = new Asignatura();
-        asignatura.setId(101L);
-        asignatura.setCodigo("SIS-101");
-        asignatura.setNombre("Algoritmos I");
-        asignatura.setSemestre(1);
-
-        Usuario docente = new Usuario();
-        docente.setId(1L);
-        docente.setNombres("Carlos");
-        docente.setApellidos("Montaño Pérez");
-        docente.setRol(RolUsuario.ROLE_DOCENTE);
-
-        AsignacionDocente asig = new AsignacionDocente();
-        asig.setId(99L);
-        asig.setCarrera(carrera);
-        asig.setAsignatura(asignatura);
-        asig.setDocente(docente);
-
-        when(this.asignacionDocenteRepository.findByGestionIdAndCarreraId(1L, 2L))
-                .thenReturn(List.of(asig));
-        when(this.pacRepository.findByAsignacionId(99L))
-                .thenReturn(Optional.empty());
-
-        when(this.pacRepository.save(any(Pac.class))).thenAnswer(invocation -> {
-            Pac p = invocation.getArgument(0);
-            p.setId(500L);
-            return p;
-        });
-
-        Pac provisioned = new Pac();
-        provisioned.setId(500L);
-        provisioned.setAsignacion(asig);
-        provisioned.setEstado(EstadoPlanificacion.ENVIADO_REVISION);
-
+    @DisplayName("Should NEVER auto-provision synthetic PACs when career assignments have no PAC")
+    void shouldReturnEmptyWithoutSyntheticAutoProvisionWhenNoPacExists() {
         when(this.pacRepository.findByCarreraAndGestion(2L, 1L))
-                .thenReturn(List.of(provisioned));
+                .thenReturn(Collections.emptyList());
+        when(this.carreraRepository.findById(2L)).thenReturn(Optional.empty());
 
         List<ScuPacResponse> responses = this.getPacByCarreraCmd.execute(2L, 1L);
 
         assertNotNull(responses);
-        assertEquals(1, responses.size());
-        assertEquals(EstadoPlanificacion.ENVIADO_REVISION, responses.get(0).getEstado());
-        verify(this.pacRepository, atLeastOnce()).save(any(Pac.class));
+        assertTrue(responses.isEmpty());
+        verify(this.pacRepository, never()).save(any(Pac.class));
+        verify(this.asignacionDocenteRepository, never()).save(any(AsignacionDocente.class));
     }
 
     @Test
-    @DisplayName("Should auto-provision course and PAC directly via autoProvisionPacForCourse")
-    void shouldAutoProvisionPacForSpecificCourse() {
-        Carrera carrera = new Carrera("SIS", "Ingeniería de Sistemas", "Facultad de Ingeniería");
+    @DisplayName("Should include V18 SEA standalone PACs mapped by carreraCodigo and materiaCodigo")
+    void shouldIncludeStandaloneSeaPacsByCarreraCodigo() {
+        Carrera carrera = new Carrera("CARSIS", "Ingeniería de Sistemas", "Facultad de Ingeniería");
         carrera.setId(2L);
-        when(this.carreraRepository.findById(2L)).thenReturn(Optional.of(carrera));
+        when(this.carreraRepository.findByCodigo("CARSIS")).thenReturn(Optional.of(carrera));
 
-        Asignatura asignatura = new Asignatura();
-        asignatura.setId(201L);
-        asignatura.setCodigo("SIS-301");
-        asignatura.setNombre("Programación III");
-        asignatura.setSemestre(3);
+        Pac seaPac = new Pac();
+        seaPac.setId(901L);
+        seaPac.setCarreraCodigo("CARSIS");
+        seaPac.setMateriaCodigo("SIS-301");
+        seaPac.setDocenteCi("3065087");
+        seaPac.setPacType("PRACTICO");
+        seaPac.setEstado(EstadoPlanificacion.APROBADO);
+        seaPac.getSeccionesIdentificacion().put("asignatura", "Programación III");
+        seaPac.getSeccionesIdentificacion().put("docente", "Rosmery Luizaga");
 
-        when(this.asignaturaRepository.findByCodigo("SIS-301")).thenReturn(Optional.of(asignatura));
-        when(this.asignacionDocenteRepository.findByGestionIdAndCarreraId(1L, 2L))
-                .thenReturn(Collections.emptyList());
+        when(this.pacRepository.findByCarreraAndGestion(2L, 1L)).thenReturn(Collections.emptyList());
+        when(this.pacRepository.findByCarreraCodigoInIgnoreCase(List.of("CARSIS", "SIS")))
+                .thenReturn(List.of(seaPac));
 
-        Usuario docente = new Usuario();
-        docente.setId(1L);
-        docente.setNombres("Docente");
-        docente.setApellidos("Titular");
-        docente.setRol(RolUsuario.ROLE_DOCENTE);
-        when(this.usuarioRepository.findAll()).thenReturn(List.of(docente));
+        List<ScuPacResponse> responses = this.getPacByCarreraCmd.execute("CARSIS", 1L);
 
-        Campus campus = new Campus();
-        campus.setId(1L);
-        when(this.campusRepository.findAll()).thenReturn(List.of(campus));
-
-        when(this.asignacionDocenteRepository.save(any(AsignacionDocente.class))).thenAnswer(i -> {
-            AsignacionDocente a = i.getArgument(0);
-            a.setId(77L);
-            return a;
-        });
-
-        when(this.pacRepository.findByAsignacionId(77L)).thenReturn(Optional.empty());
-        when(this.pacRepository.save(any(Pac.class))).thenAnswer(i -> {
-            Pac p = i.getArgument(0);
-            p.setId(900L);
-            return p;
-        });
-
-        ScuPacResponse resp = this.getPacByCarreraCmd.autoProvisionPacForCourse("SIS-301", 2L, 1L);
-
-        assertNotNull(resp);
-        assertEquals(900L, resp.getId());
-        assertEquals(77L, resp.getAsignacionId());
+        assertEquals(1, responses.size());
+        ScuPacResponse resp = responses.get(0);
         assertEquals("SIS-301", resp.getCodigoAsignatura());
-        assertEquals(EstadoPlanificacion.ENVIADO_REVISION, resp.getEstado());
-        assertEquals(20, resp.getMatriz7Count());
+        assertEquals("Programación III", resp.getNombreAsignatura());
+        assertEquals("PRACTICO", resp.getPacType());
+        assertEquals("3065087", resp.getDocenteCi());
+        assertEquals("Rosmery Luizaga", resp.getDocenteNombre());
+        assertEquals(EstadoPlanificacion.APROBADO, resp.getEstado());
     }
 }

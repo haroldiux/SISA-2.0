@@ -63,23 +63,9 @@ export class ScuActiveClassesRadarComponent implements OnInit, OnDestroy {
         this.isSearching = false;
         this.classMatched.emit(matchedData);
       },
-      error: () => {
-        // Fallback demo match
-        const demoData = {
-          asignacionId: 1,
-          carreraNombre: 'Ingeniería de Sistemas',
-          asignaturaNombre: 'Programación III',
-          docenteNombre: 'Carlos Montaño Pérez',
-          aula: this.selectedAula,
-          horarioInicio: '07:30:00',
-          horarioFin: '10:30:00',
-          sesionProgramadaId: 5,
-          semanaProgramada: 3,
-          nroSesionProgramada: 5,
-          temaProgramado: 'Unidad 2: Polimorfismo e Interfaces en Java'
-        };
+      error: (err) => {
         this.isSearching = false;
-        this.classMatched.emit(demoData);
+        this.matchError = err?.error?.message || 'No se encontró clase activa programada en el aula y horario indicados.';
       }
     });
   }

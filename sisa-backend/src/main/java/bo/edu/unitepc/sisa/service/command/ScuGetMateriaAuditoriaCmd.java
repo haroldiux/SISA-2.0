@@ -5,11 +5,16 @@ import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse.MomentosSta
 import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse.RecursoHistogramaDto;
 import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse.SesionSeguimientoItemDto;
 import bo.edu.unitepc.sisa.domain.model.Asignatura;
+import bo.edu.unitepc.sisa.domain.model.SeaGrupo;
+import bo.edu.unitepc.sisa.domain.model.SeaMateria;
 import bo.edu.unitepc.sisa.domain.model.SeguimientoClase;
 import bo.edu.unitepc.sisa.domain.model.Usuario;
 import bo.edu.unitepc.sisa.domain.repository.AsignaturaRepository;
+import bo.edu.unitepc.sisa.domain.repository.SeaGrupoRepository;
+import bo.edu.unitepc.sisa.domain.repository.SeaMateriaRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeguimientoClaseRepository;
 import bo.edu.unitepc.sisa.domain.repository.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +35,12 @@ public class ScuGetMateriaAuditoriaCmd {
     private final SeguimientoClaseRepository seguimientoRepository;
     private final AsignaturaRepository asignaturaRepository;
     private final UsuarioRepository usuarioRepository;
+
+    @Autowired(required = false)
+    private SeaGrupoRepository seaGrupoRepository;
+
+    @Autowired(required = false)
+    private SeaMateriaRepository seaMateriaRepository;
 
     public ScuGetMateriaAuditoriaCmd(
             SeguimientoClaseRepository seguimientoRepository,
@@ -52,9 +63,19 @@ public class ScuGetMateriaAuditoriaCmd {
 
         // 2. Identificar datos de materia y carrera
         Optional<Asignatura> asigOpt = this.asignaturaRepository.findByCodigo(cleanMateria);
-        String materiaNombre = asigOpt.map(Asignatura::getNombre).orElse(cleanMateria);
+        String materiaNombre = asigOpt.map(Asignatura::getNombre).orElse(null);
+        if (materiaNombre == null && this.seaMateriaRepository != null && !cleanMateria.isBlank()) {
+            materiaNombre = this.seaMateriaRepository.findByCodigoIgnoreCase(cleanMateria).stream()
+                    .map(SeaMateria::getNombre)
+                    .filter(n -> n != null && !n.isBlank())
+                    .findFirst()
+                    .orElse(cleanMateria);
+        }
+        if (materiaNombre == null) {
+            materiaNombre = cleanMateria;
+        }
         String carreraCodigo = seguimientos.isEmpty()
-                ? (asigOpt.map(a -> a.getCarrera() != null ? a.getCarrera().getCodigo() : "CARSIS").orElse("CARSIS"))
+                ? asigOpt.map(a -> a.getCarrera() != null ? a.getCarrera().getCodigo() : "").orElse("")
                 : seguimientos.get(0).getCarreraCodigo();
 
         // 3. Identificar docente titular
@@ -183,20 +204,28 @@ public class ScuGetMateriaAuditoriaCmd {
 
     private String resolveDocenteNombre(String docenteCi) {
         if (docenteCi == null || docenteCi.isBlank()) {
-            return "Docente Asignado";
+            return "Docente sin asignar";
         }
-        Optional<Usuario> usuarioOpt = this.usuarioRepository.findByCi(docenteCi.trim());
+        String cleanCi = docenteCi.trim();
+        Optional<Usuario> usuarioOpt = this.usuarioRepository.findByCi(cleanCi)
+                .or(() -> this.usuarioRepository.findByUsername(cleanCi));
         if (usuarioOpt.isPresent()) {
             Usuario u = usuarioOpt.get();
-            return (u.getNombres() != null ? u.getNombres() : "") + " "
-                    + (u.getApellidos() != null ? u.getApellidos() : "");
+            String full = ((u.getNombres() != null ? u.getNombres() : "") + " "
+                    + (u.getApellidos() != null ? u.getApellidos() : "")).trim();
+            if (!full.isEmpty()) {
+                return full;
+            }
         }
-        return switch (docenteCi.trim()) {
-            case "4892104" -> "Ing. Carlos Alberto Morales Siles";
-            case "3719024" -> "Lic. Roberto Gómez Fernández";
-            case "5291038" -> "Ing. Jaime Villarroel Soliz";
-            case "6102941" -> "Ing. Fernando Morales Peñaranda";
-            default -> "Docente Titular (CI: " + docenteCi.trim() + ")";
-        };
+        if (this.seaGrupoRepository != null) {
+            Optional<String> seaName = this.seaGrupoRepository.findByDocenteCiFlexible(cleanCi).stream()
+                    .map(SeaGrupo::getDocenteNombre)
+                    .filter(n -> n != null && !n.isBlank())
+                    .findFirst();
+            if (seaName.isPresent()) {
+                return seaName.get();
+            }
+        }
+        return "Docente (CI: " + cleanCi + ")";
     }
 }

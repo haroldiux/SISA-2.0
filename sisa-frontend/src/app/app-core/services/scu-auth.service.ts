@@ -22,7 +22,7 @@ export class ScuAuthService {
 
   constructor() {
     const savedUser = localStorage.getItem(this._USER_KEY);
-    const initialUser: ScuUserModel | null = savedUser ? JSON.parse(savedUser) : this._getDemoDefaultUser();
+    const initialUser: ScuUserModel | null = savedUser ? JSON.parse(savedUser) : null;
     this._currentUserSubject = new BehaviorSubject<ScuUserModel | null>(initialUser);
     this.currentUser$ = this._currentUserSubject.asObservable();
   }
@@ -36,7 +36,7 @@ export class ScuAuthService {
   }
 
   public getAccessToken(): string | null {
-    return localStorage.getItem(this._TOKEN_KEY) || 'demo_token';
+    return localStorage.getItem(this._TOKEN_KEY);
   }
 
   public setSession(authData: ScuAuthResponseModel): void {
@@ -51,9 +51,11 @@ export class ScuAuthService {
   }
 
   public switchRolePersona(role: ScuRoleEnum): void {
-    const user = this._getPersonaForRole(role);
-    localStorage.setItem(this._USER_KEY, JSON.stringify(user));
-    this._currentUserSubject.next(user);
+    const current = this._currentUserSubject.value;
+    if (!current) return;
+    const updated: ScuUserModel = { ...current, role };
+    localStorage.setItem(this._USER_KEY, JSON.stringify(updated));
+    this._currentUserSubject.next(updated);
   }
 
   public logout(): void {
@@ -64,96 +66,10 @@ export class ScuAuthService {
   }
 
   public isAuthenticated(): boolean {
-    return this._currentUserSubject.value !== null;
+    return this._currentUserSubject.value !== null && !!this.getAccessToken();
   }
 
   public hasRole(role: ScuRoleEnum): boolean {
     return this._currentUserSubject.value?.role === role;
-  }
-
-  private _getDemoDefaultUser(): ScuUserModel {
-    return this._getPersonaForRole(ScuRoleEnum.ROLE_DOCENTE);
-  }
-
-  private _getPersonaForRole(role: ScuRoleEnum): ScuUserModel {
-    switch (role) {
-      case ScuRoleEnum.ROLE_ADMIN:
-        return {
-          id: 236,
-          username: 'admin',
-          ci: '1000001',
-          email: 'admin@unitepc.edu.bo',
-          role: ScuRoleEnum.ROLE_ADMIN,
-          sedeId: null,
-          sedeNombre: 'Administración Central',
-          nombres: 'Administrador',
-          apellidos: 'General SISA',
-          nombreCompleto: 'Administrador General SISA',
-          mustChangePassword: false,
-          activo: true
-        };
-      case ScuRoleEnum.ROLE_DOCENTE:
-        return {
-          id: 1,
-          username: 'docente.cbb',
-          email: 'docente.cbb@unitepc.edu.bo',
-          role: ScuRoleEnum.ROLE_DOCENTE,
-          sedeId: 1,
-          sedeNombre: 'Sede Central Cochabamba',
-          nombres: 'Carlos',
-          apellidos: 'Montaño Pérez',
-          nombreCompleto: 'Ing. Carlos Montaño Pérez'
-        };
-      case ScuRoleEnum.ROLE_DIR_CARRERA:
-        return {
-          id: 2,
-          username: 'dir.carrera.sis',
-          email: 'dir.sistemas@unitepc.edu.bo',
-          role: ScuRoleEnum.ROLE_DIR_CARRERA,
-          sedeId: 1,
-          sedeNombre: 'Sede Central Cochabamba',
-          nombres: 'Mariana',
-          apellidos: 'Rios Vargas',
-          nombreCompleto: 'Lic. Mariana Rios Vargas'
-        };
-      case ScuRoleEnum.ROLE_DIR_ACADEMICA:
-        return {
-          id: 3,
-          username: 'dir.academica.cbb',
-          email: 'dir.academica.cbb@unitepc.edu.bo',
-          role: ScuRoleEnum.ROLE_DIR_ACADEMICA,
-          sedeId: 1,
-          sedeNombre: 'Sede Central Cochabamba',
-          nombres: 'Gonzalo',
-          apellidos: 'Gutiérrez Morales',
-          nombreCompleto: 'Dr. Gonzalo Gutiérrez Morales'
-        };
-      case ScuRoleEnum.ROLE_VICERRECTOR_SEDE:
-        return {
-          id: 4,
-          username: 'vicerrector.cbb',
-          email: 'vicerrector.cbb@unitepc.edu.bo',
-          role: ScuRoleEnum.ROLE_VICERRECTOR_SEDE,
-          sedeId: 1,
-          sedeNombre: 'Sede Central Cochabamba',
-          nombres: 'Rodrigo',
-          apellidos: 'Vallejos Salinas',
-          nombreCompleto: 'Mgr. Rodrigo Vallejos Salinas'
-        };
-      case ScuRoleEnum.ROLE_VICERRECTOR_NACIONAL:
-        return {
-          id: 5,
-          username: 'vicerrector.nacional',
-          email: 'vicerrector.nacional@unitepc.edu.bo',
-          role: ScuRoleEnum.ROLE_VICERRECTOR_NACIONAL,
-          sedeId: null,
-          sedeNombre: 'Vicerrectorado Nacional',
-          nombres: 'Hernán',
-          apellidos: 'García Romero',
-          nombreCompleto: 'Dr. Hernán García Romero'
-        };
-      default:
-        return this._getPersonaForRole(ScuRoleEnum.ROLE_DOCENTE);
-    }
   }
 }

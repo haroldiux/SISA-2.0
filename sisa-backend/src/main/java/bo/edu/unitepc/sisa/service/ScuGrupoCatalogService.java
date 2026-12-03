@@ -605,7 +605,7 @@ public class ScuGrupoCatalogService {
         return ("CBB".equals(u) || "CBA".equals(u) || "CBBA".equals(u)) ? "CBA" : u;
     }
 
-    private Usuario resolveCurrentUserEntity() {
+    public Usuario resolveCurrentUserEntity() {
         TenantInfo info = TenantContext.getTenantInfo();
         String username = info != null && hasText(info.getUsername()) ? info.getUsername() : null;
         if (username == null) {

@@ -71,4 +71,7 @@ public class AsignacionDocente {
 
     @Column(name = "component_type", length = 10)
     private String componentType;
+
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
 }

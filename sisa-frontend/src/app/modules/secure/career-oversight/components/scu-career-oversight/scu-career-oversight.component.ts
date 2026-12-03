@@ -92,7 +92,7 @@ export class ScuCareerOversightComponent implements OnInit, OnDestroy {
           this.isLoading = false;
         },
         error: () => {
-          this.assignments = this._generateDemoAssignments();
+          this.assignments = [];
           this._computeKpis();
           this.isLoading = false;
         }
@@ -101,59 +101,8 @@ export class ScuCareerOversightComponent implements OnInit, OnDestroy {
 
   private _computeKpis(): void {
     this.totalAsignaciones = this.assignments.length;
-    this.pacsAprobados = Math.floor(this.totalAsignaciones * 0.7);
-    this.pacsEnRevision = this.totalAsignaciones - this.pacsAprobados;
-    this.tasaAprobacion = this.totalAsignaciones > 0 ? Math.round((this.pacsAprobados / this.totalAsignaciones) * 100) : 0;
-  }
-
-  private _generateDemoAssignments(): ScuAsignacionDocenteModel[] {
-    return [
-      {
-        id: 1,
-        gestionId: 1,
-        gestionCodigo: '1-2026',
-        docenteId: 1,
-        docenteNombre: 'Ing. Carlos Montaño',
-        carreraId: 2,
-        carreraNombre: 'Ingeniería de Sistemas',
-        asignaturaId: 1,
-        asignaturaCodigo: 'SIS-301',
-        asignaturaNombre: 'Programación III',
-        semestre: 3,
-        campusId: 1,
-        campusNombre: 'Campus Colonial CBB',
-        sedeId: 1,
-        sedeNombre: 'Cochabamba',
-        grupoParalelo: '1A',
-        turno: 'MANANA',
-        aula: 'Lab-302',
-        diasSemana: 'LUNES,MIERCOLES',
-        horarioInicio: '07:30:00',
-        horarioFin: '10:30:00'
-      },
-      {
-        id: 2,
-        gestionId: 1,
-        gestionCodigo: '1-2026',
-        docenteId: 2,
-        docenteNombre: 'Lic. Fernando Torrico',
-        carreraId: 2,
-        carreraNombre: 'Ingeniería de Sistemas',
-        asignaturaId: 2,
-        asignaturaCodigo: 'SIS-105',
-        asignaturaNombre: 'Taller de Idiomas',
-        semestre: 1,
-        campusId: 1,
-        campusNombre: 'Campus Colonial CBB',
-        sedeId: 1,
-        sedeNombre: 'Cochabamba',
-        grupoParalelo: '1B',
-        turno: 'TARDE',
-        aula: 'Aula-104',
-        diasSemana: 'MARTES,JUEVES',
-        horarioInicio: '14:00:00',
-        horarioFin: '17:00:00'
-      }
-    ];
+    this.pacsAprobados = 0;
+    this.pacsEnRevision = this.totalAsignaciones;
+    this.tasaAprobacion = 0;
   }
 }

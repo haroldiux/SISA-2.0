@@ -53,6 +53,12 @@ public class ScuExportAsistenciaXlsxCmd {
         this(sesionRepository, estudianteRepository, null);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroConfiguracionService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private bo.edu.unitepc.sisa.domain.repository.GestionRepository gestionRepository;
+
     @Autowired
     public ScuExportAsistenciaXlsxCmd(
             AsistenciaSesionRepository sesionRepository,
@@ -70,8 +76,10 @@ public class ScuExportAsistenciaXlsxCmd {
 
     @Transactional(readOnly = true)
     public byte[] execute(String materiaCodigo, String gestionCodigo, String docenteNombre) {
-        String cleanMateria = materiaCodigo != null ? materiaCodigo.trim() : "SIS-213";
-        String cleanGestion = (gestionCodigo != null && !gestionCodigo.isBlank()) ? gestionCodigo.trim() : "2-2026";
+        String cleanMateria = materiaCodigo != null ? materiaCodigo.trim() : "";
+        String cleanGestion = (gestionCodigo != null && !gestionCodigo.isBlank())
+                ? gestionCodigo.trim()
+                : resolveActiveGestionCodigo();
 
         List<AsistenciaSesion> sesiones = this.sesionRepository
                 .findByMateriaCodigoAndGestionCodigoOrderByFechaDesc(cleanMateria, cleanGestion);
@@ -80,13 +88,15 @@ public class ScuExportAsistenciaXlsxCmd {
         sesiones.sort(Comparator.comparing(AsistenciaSesion::getFecha).thenComparing(AsistenciaSesion::getId));
 
         String materiaNombre = cleanMateria;
-        String resolvedDocente = (docenteNombre != null && !docenteNombre.isBlank()) ? docenteNombre.trim() : "Ing. Carlos Alberto Morales Siles";
+        String resolvedDocente = (docenteNombre != null && !docenteNombre.isBlank()) ? docenteNombre.trim() : "Docente sin asignar";
 
         if (!sesiones.isEmpty()) {
             if (sesiones.get(0).getMateriaNombre() != null && !sesiones.get(0).getMateriaNombre().isBlank()) {
                 materiaNombre = sesiones.get(0).getMateriaNombre();
             }
-            if (sesiones.get(0).getRegistradoPor() != null && !sesiones.get(0).getRegistradoPor().isBlank()) {
+            if (sesiones.get(0).getDocenteNombre() != null && !sesiones.get(0).getDocenteNombre().isBlank()) {
+                resolvedDocente = sesiones.get(0).getDocenteNombre();
+            } else if (sesiones.get(0).getRegistradoPor() != null && !sesiones.get(0).getRegistradoPor().isBlank()) {
                 resolvedDocente = sesiones.get(0).getRegistradoPor();
             }
         }
@@ -349,8 +359,8 @@ public class ScuExportAsistenciaXlsxCmd {
                 StudentRowData(String code, String name, String careerCode, String careerName) {
                     this.code = code;
                     this.name = name;
-                    this.careerCode = careerCode != null ? careerCode : "CARSIS";
-                    this.careerName = careerName != null ? careerName : "Ingeniería de Sistemas";
+                    this.careerCode = (careerCode != null && !careerCode.isBlank()) ? careerCode : "GENERAL";
+                    this.careerName = (careerName != null && !careerName.isBlank()) ? careerName : "Carrera";
                 }
             }
 
@@ -463,21 +473,33 @@ public class ScuExportAsistenciaXlsxCmd {
                         }
                     }
 
+                    double minPctThreshold = 80.0;
+                    double warnPctThreshold = 85.0;
+                    int consecThreshold = 2;
+                    if (this.parametroConfiguracionService != null) {
+                        var cfg = this.parametroConfiguracionService.resolveEffectiveConfig(sData.careerCode, null);
+                        if (cfg != null) {
+                            if (cfg.asistenciaMinimaPct() != null) minPctThreshold = cfg.asistenciaMinimaPct().doubleValue();
+                            if (cfg.asistenciaAlertaPct() != null) warnPctThreshold = cfg.asistenciaAlertaPct().doubleValue();
+                            if (cfg.faltasConsecutivasAlerta() != null) consecThreshold = cfg.faltasConsecutivasAlerta();
+                        }
+                    }
+
                     int totalSesiones = Math.max(1, sesiones.size());
                     double weightedPoints = pCount + (0.5 * aCount) + lCount;
                     double pct = sesiones.isEmpty() ? 100.0 :
                             BigDecimal.valueOf((weightedPoints / totalSesiones) * 100.0).setScale(1, RoundingMode.HALF_UP).doubleValue();
-                    boolean cumple = pct >= 80.0;
+                    boolean cumple = pct >= minPctThreshold;
 
-                    if (!cumple || trailingAbsences >= 2 || aCount >= 3 || fCount >= 2 || pct < 85.0) {
-                        String nivel = (!cumple || trailingAbsences >= 3 || (aCount >= 4 && pct < 85.0)) ? "CRITICO" : "ATENCION";
+                    if (!cumple || trailingAbsences >= consecThreshold || aCount >= 3 || fCount >= 2 || pct < warnPctThreshold) {
+                        String nivel = (!cumple || trailingAbsences >= (consecThreshold + 1) || (aCount >= 4 && pct < warnPctThreshold)) ? "CRITICO" : "ATENCION";
                         List<String> motivos = new ArrayList<>();
                         if (!cumple) {
-                            motivos.add("Asistencia < 80% (" + pct + "%)");
-                        } else if (pct < 85.0) {
-                            motivos.add("Zona preventiva (" + pct + "% < 85%)");
+                            motivos.add("Asistencia < " + (int) minPctThreshold + "% (" + pct + "%)");
+                        } else if (pct < warnPctThreshold) {
+                            motivos.add("Zona preventiva (" + pct + "% < " + (int) warnPctThreshold + "%)");
                         }
-                        if (trailingAbsences >= 2) {
+                        if (trailingAbsences >= consecThreshold) {
                             motivos.add(trailingAbsences + " faltas consecutivas");
                         } else if (fCount >= 2) {
                             motivos.add(fCount + " faltas acumuladas");
@@ -576,7 +598,7 @@ public class ScuExportAsistenciaXlsxCmd {
 
             if (dirSigStart < totalCols) {
                 Cell dirNameCell = sigNameRow.createCell(dirSigStart);
-                dirNameCell.setCellValue("Lic. Mariana Rios Vargas");
+                dirNameCell.setCellValue("Dirección de Carrera");
                 dirNameCell.setCellStyle(dataCenterStyle);
                 if (dirSigEnd > dirSigStart) {
                     sheet.addMergedRegion(new CellRangeAddress(currentRowIdx, currentRowIdx, dirSigStart, dirSigEnd));
@@ -686,6 +708,16 @@ public class ScuExportAsistenciaXlsxCmd {
                     e
             );
         }
+    }
+
+    private String resolveActiveGestionCodigo() {
+        if (this.gestionRepository != null) {
+            return this.gestionRepository.findByEstado(bo.edu.unitepc.sisa.domain.enums.EstadoGestion.EN_CURSO)
+                    .stream().findFirst()
+                    .map(bo.edu.unitepc.sisa.domain.model.Gestion::getCodigo)
+                    .orElse("2-2026");
+        }
+        return "2-2026";
     }
 
     private void setThinBorders(CellStyle style) {

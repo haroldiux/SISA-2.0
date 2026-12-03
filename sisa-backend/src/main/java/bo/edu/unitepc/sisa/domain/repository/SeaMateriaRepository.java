@@ -11,4 +11,5 @@ import java.util.Optional;
 public interface SeaMateriaRepository extends JpaRepository<SeaMateria, String> {
     List<SeaMateria> findByCarreraId(String carreraId);
     Optional<SeaMateria> findByCodigo(String codigo);
+    List<SeaMateria> findByCodigoIgnoreCase(String codigo);
 }

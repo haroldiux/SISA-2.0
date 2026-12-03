@@ -90,7 +90,7 @@ public class ScuSaveSeguimientoClaseCmd {
         seguimiento.setCarreraCodigo(
                 (request.carreraCodigo() != null && !request.carreraCodigo().isBlank())
                         ? request.carreraCodigo().trim()
-                        : "CARSIS"
+                        : "SIN_CARRERA"
         );
         seguimiento.setDocenteCi(request.docenteCi().trim());
         seguimiento.setFechaEjecucion(request.fechaEjecucion());

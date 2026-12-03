@@ -191,7 +191,7 @@ public class CurricularIngestaController {
                 log.info("PAC Practico persistido oficialmente para asignacionId {}", asignacionId);
             } else if ("PLAN_TEORICO".equalsIgnoreCase(tipoDoc) || "PLAN_PRACTICO".equalsIgnoreCase(tipoDoc) || "PLAN_TEORICO_PRACTICO".equalsIgnoreCase(tipoDoc) || "PLAN_CLASE".equalsIgnoreCase(tipoDoc) || "PLANES".equalsIgnoreCase(tipoDoc)) {
                 try {
-                    List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), 1L);
+                    List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), asignacionId);
                     for (ScuPlanClaseRequest plan : planes) {
                         try {
                             this.savePlanClaseCmd.execute(plan);

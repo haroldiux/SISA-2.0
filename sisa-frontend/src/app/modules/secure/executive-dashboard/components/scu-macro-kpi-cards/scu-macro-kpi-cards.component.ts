@@ -12,11 +12,11 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 })
 export class ScuMacroKpiCardsComponent implements OnInit, OnDestroy {
 
-  public totalDocentesNacional = 524;
-  public materiasMapeadas = 1860;
-  public cumplimientoPacGlobal = 93.8;
-  public auditoriasEjecutadas = 742;
-  public tasaConformidadAudit = 94.2;
+  public totalDocentesNacional = 0;
+  public materiasMapeadas = 0;
+  public cumplimientoPacGlobal = 0;
+  public auditoriasEjecutadas = 0;
+  public tasaConformidadAudit = 0;
 
   public ngOnInit(): void {
     this._initialize();

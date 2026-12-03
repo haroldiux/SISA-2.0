@@ -59,54 +59,9 @@ export class ScuRegionalAnalyticsComponent implements OnInit, OnDestroy {
           this.isLoading = false;
         },
         error: () => {
-          this.recurrences = this._generateDemoRecurrences();
+          this.recurrences = [];
           this.isLoading = false;
         }
       });
-  }
-
-  private _generateDemoRecurrences(): ScuReincidenciaModel[] {
-    return [
-      {
-        id: 1,
-        docenteId: 10,
-        docenteNombre: 'Lic. Juan Carlos Miranda',
-        gestionId: 1,
-        gestionCodigo: '1-2026',
-        nroInfraccion: 1,
-        nivel: 'NIVEL_1',
-        motivo: 'Atraso grave (> 20 min) registrado en auditoría in situ #42',
-        estado: 'NOTIFICADO',
-        creadoEn: '2026-02-18T09:30:00Z'
-      },
-      {
-        id: 2,
-        docenteId: 12,
-        docenteNombre: 'Ing. Marcelo Villarroel',
-        gestionId: 1,
-        gestionCodigo: '1-2026',
-        nroInfraccion: 2,
-        nivel: 'NIVEL_2',
-        motivo: 'Desviación de contenido: Tema no planificado en sesión #14',
-        estado: 'PLAN_ACCION_REQUERIDO',
-        planAccionId: 1,
-        planCompromisoMejora: 'Compromiso formal de nivelación didáctica y recuperación de 2 horas de laboratorio.',
-        planFechaLimite: '2026-03-30',
-        planEstado: 'PENDIENTE_APROBACION',
-        creadoEn: '2026-02-20T14:15:00Z'
-      },
-      {
-        id: 3,
-        docenteId: 15,
-        docenteNombre: 'Dr. Roberto Zambrana',
-        gestionId: 1,
-        gestionCodigo: '1-2026',
-        nroInfraccion: 3,
-        nivel: 'NIVEL_3',
-        motivo: 'Inasistencia injustificada reiterada en 3 ocasiones sucesivas',
-        estado: 'ESCALADO_VICERRECTORADO',
-        creadoEn: '2026-02-22T11:00:00Z'
-      }
-    ];
   }
 }

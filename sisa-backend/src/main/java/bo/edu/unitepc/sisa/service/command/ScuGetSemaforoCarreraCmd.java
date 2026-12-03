@@ -39,6 +39,9 @@ public class ScuGetSemaforoCarreraCmd {
     private final SeguimientoAccionCarreraRepository accionCarreraRepository;
     private final ScuGrupoCatalogService grupoCatalogService;
 
+    @Autowired(required = false)
+    private PacRepository pacRepository;
+
     public ScuGetSemaforoCarreraCmd(
             SeguimientoClaseRepository seguimientoRepository,
             PlanDeClaseRepository planDeClaseRepository,
@@ -190,6 +193,23 @@ public class ScuGetSemaforoCarreraCmd {
             }
         }
 
+        Map<String, Integer> sesionesPacPorMateriaYTipo = new HashMap<>();
+        if (this.pacRepository != null && !codigosCatalogo.isEmpty()) {
+            List<Object[]> pacCounts = this.pacRepository.countSesionesGroupedByMateriaAndType(codigosCatalogo);
+            if (pacCounts != null) {
+                for (Object[] row : pacCounts) {
+                    if (row != null && row.length >= 3 && row[0] != null && row[1] != null && row[2] != null) {
+                        String matKey = String.valueOf(row[0]).toUpperCase();
+                        String typeKey = normalizePacTypeForComponent(String.valueOf(row[1]));
+                        int countVal = ((Number) row[2]).intValue();
+                        if (countVal > 0) {
+                            sesionesPacPorMateriaYTipo.merge(matKey + "|" + typeKey, countVal, Math::max);
+                        }
+                    }
+                }
+            }
+        }
+
         List<SemaforoMateriaDto> materiasDto = new ArrayList<>();
         int alDiaVerde = 0;
         int atencionAmarillo = 0;
@@ -210,10 +230,18 @@ public class ScuGetSemaforoCarreraCmd {
 
             MateriaSeguimientoAggregation agg = aggMap.get(keyUpper);
             long planesDb = planesPorCodigo.getOrDefault(keyUpper, 0L);
+            String targetPacType = "PRACTICA".equalsIgnoreCase(g.tipoClase()) ? "PRACTICO" : "TEORICO";
+            Integer plannedPacSessions = sesionesPacPorMateriaYTipo.get(keyUpper + "|" + targetPacType);
+            if (plannedPacSessions == null) {
+                plannedPacSessions = sesionesPacPorMateriaYTipo.get(keyUpper + "|TEORICO");
+            }
+            if (plannedPacSessions == null) {
+                plannedPacSessions = sesionesPacPorMateriaYTipo.get(keyUpper + "|PRACTICO");
+            }
             List<SeguimientoAccionCarrera> accionesMat = accionesPorMateria.getOrDefault(keyUpper, Collections.emptyList());
 
             SemaforoMateriaDto dto = calcularSemaforoGrupo(
-                    g, avancePlaneado, agg, groupSegs, planesDb, umbralVerde, umbralAmarillo, accionesMat);
+                    g, avancePlaneado, agg, groupSegs, planesDb, plannedPacSessions, umbralVerde, umbralAmarillo, accionesMat);
             materiasDto.add(dto);
 
             if (dto.colorSemaforo() == ColorSemaforo.VERDE) alDiaVerde++;
@@ -254,11 +282,12 @@ public class ScuGetSemaforoCarreraCmd {
             MateriaSeguimientoAggregation agg,
             List<SeguimientoClase> groupSegs,
             long planesDb,
+            Integer plannedPacSessions,
             BigDecimal umbralVerde,
             BigDecimal umbralAmarillo,
             List<SeguimientoAccionCarrera> accionesMat) {
 
-        int nTotal = 36;
+        int nTotal = (plannedPacSessions != null && plannedPacSessions > 0) ? plannedPacSessions : 36;
         int totalSesionesRegistradas = 0;
         BigDecimal puntajeRealTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         long countInicio = 0;
@@ -441,6 +470,15 @@ public class ScuGetSemaforoCarreraCmd {
             }
         }
         return list;
+    }
+
+    private String normalizePacTypeForComponent(String rawType) {
+        if (rawType == null) return "TEORICO";
+        String up = rawType.trim().toUpperCase();
+        if (up.contains("PRAC") || up.contains("LAB") || up.contains("TALL")) {
+            return "PRACTICO";
+        }
+        return "TEORICO";
     }
 
     private BigDecimal calcPct(long count, int total) {

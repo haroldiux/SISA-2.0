@@ -119,6 +119,9 @@ public class SeguimientoClase {
     @Column(name = "observaciones_docente", columnDefinition = "TEXT")
     private String observacionesDocente;
 
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private OffsetDateTime creadoEn = OffsetDateTime.now();
 

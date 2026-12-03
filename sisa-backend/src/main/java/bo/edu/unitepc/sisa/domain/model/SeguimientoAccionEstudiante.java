@@ -61,6 +61,9 @@ public class SeguimientoAccionEstudiante {
     @Column(name = "registrado_por_rol", length = 40)
     private String registradoPorRol;
 
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private OffsetDateTime creadoEn = OffsetDateTime.now();
 

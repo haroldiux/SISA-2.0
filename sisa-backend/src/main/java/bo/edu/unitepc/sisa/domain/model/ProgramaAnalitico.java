@@ -55,6 +55,9 @@ public class ProgramaAnalitico {
     @Column(name = "actualizado_en", nullable = false)
     private OffsetDateTime actualizadoEn = OffsetDateTime.now();
 
+    @Column(name = "seed_tag", length = 40)
+    private String seedTag;
+
     public void addUnidad(UnidadAprendizaje unidad) {
         this.unidades.add(unidad);
         unidad.setPrograma(this);

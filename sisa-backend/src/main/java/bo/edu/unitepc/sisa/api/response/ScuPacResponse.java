@@ -33,6 +33,8 @@ public class ScuPacResponse {
     private String docenteNombre;
     private String docenteCi;
     private Integer semestre;
+    private String pacType;
+    private String carreraCodigo;
     private EstadoPlanificacion estado;
     @Builder.Default
     private Map<String, Object> seccionesIdentificacion = new HashMap<>();

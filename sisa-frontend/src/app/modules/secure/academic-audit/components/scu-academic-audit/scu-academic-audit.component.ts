@@ -42,25 +42,6 @@ export class ScuAcademicAuditComponent implements OnInit, OnDestroy {
   }
 
   private _loadRecentAudits(): void {
-    this.recentAudits = [
-      {
-        id: 100,
-        asignacionId: 1,
-        asignaturaNombre: 'Programación III',
-        docenteNombre: 'Carlos Montaño Pérez',
-        carreraNombre: 'Ingeniería de Sistemas',
-        sedeNombre: 'Cochabamba',
-        aula: 'Lab-302',
-        puntualidadDocente: 'PUNTUAL',
-        concordanciaTema: 'CONFORME_PAC',
-        momentoObservado: 'DESARROLLO',
-        estudiantesPresentes: 30,
-        estudiantesInscritos: 32,
-        porcentajeAsistencia: 93.75,
-        estado: ScuAuditStatusEnum.FINALIZADA_CONFORME,
-        hashFirmaDigital: '7d8b5a8e3f2c1b0a9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c',
-        fechaHoraAuditoria: '2026-08-25T08:45:00Z'
-      }
-    ];
+    this.recentAudits = [];
   }
 }
