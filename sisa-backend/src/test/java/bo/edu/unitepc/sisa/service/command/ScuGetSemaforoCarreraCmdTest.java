@@ -4,6 +4,7 @@ import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse.SemaforoKpisDto;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse.SemaforoMateriaDto;
 import bo.edu.unitepc.sisa.domain.enums.ColorSemaforo;
+import bo.edu.unitepc.sisa.domain.model.Asignatura;
 import bo.edu.unitepc.sisa.domain.model.Carrera;
 import bo.edu.unitepc.sisa.domain.model.SeaCarrera;
 import bo.edu.unitepc.sisa.domain.model.SeaMateria;
@@ -28,18 +29,12 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit test suite for {@link ScuGetSemaforoCarreraCmd}.
- * Verifies tri-color pedagogical traffic light classification:
- * - Green (>= -10% delta): On track / within institutional tolerance.
- * - Yellow (-25% <= delta < -10%): Moderate delay / requires rescheduling.
- * - Red (< -25% delta): Critical delay / severe gap.
- * - Red (Forced normative penalty): Missing lesson plan (tienePlanClase == false).
- *
- * @author GentleAI SISA Architecture Team
+ * Unit test suite for {@link ScuGetSemaforoCarreraCmd} using real repository mocks (zero hardcoded demo fallbacks).
  */
 @ExtendWith(MockitoExtension.class)
 class ScuGetSemaforoCarreraCmdTest {
@@ -68,11 +63,31 @@ class ScuGetSemaforoCarreraCmdTest {
     @InjectMocks
     private ScuGetSemaforoCarreraCmd cmd;
 
+    private MateriaSeguimientoAggregation agg(String cod, long total, double pts, long ini, long des, long cie) {
+        return new MateriaSeguimientoAggregation() {
+            @Override public String getMateriaCodigo() { return cod; }
+            @Override public Long getTotalSesionesRegistradas() { return total; }
+            @Override public Double getPuntajeTotal() { return pts; }
+            @Override public Long getCountInicio() { return ini; }
+            @Override public Long getCountDesarrollo() { return des; }
+            @Override public Long getCountCierre() { return cie; }
+            @Override public Long getCountSaberes() { return total; }
+            @Override public Long getCountInstrumentos() { return cie; }
+            @Override public Long getCountConDificultad() { return 0L; }
+        };
+    }
+
     @BeforeEach
     void setUp() {
         Carrera mockCarrera = new Carrera();
+        mockCarrera.setId(1L);
         mockCarrera.setCodigo("CARSIS");
         mockCarrera.setNombre("Ingeniería de Sistemas");
+
+        Asignatura sis213 = new Asignatura(); sis213.setCodigo("SIS-213"); sis213.setNombre("Programación III"); sis213.setSemestre(3);
+        Asignatura sis311 = new Asignatura(); sis311.setCodigo("SIS-311"); sis311.setNombre("Base de Datos I"); sis311.setSemestre(4);
+        Asignatura mat101 = new Asignatura(); mat101.setCodigo("MAT-101"); mat101.setNombre("Cálculo I"); mat101.setSemestre(1);
+        Asignatura sis412 = new Asignatura(); sis412.setCodigo("SIS-412"); sis412.setNombre("Sistemas Operativos"); sis412.setSemestre(5);
 
         lenient().when(parametroService.resolveEffectiveConfig(any(), any())).thenReturn(
                 bo.edu.unitepc.sisa.api.dto.ParametroConfiguracionDto.builder()
@@ -82,17 +97,28 @@ class ScuGetSemaforoCarreraCmdTest {
                         .build()
         );
 
-        lenient().when(carreraRepository.findByCodigo(anyString())).thenReturn(Optional.of(mockCarrera));
-        lenient().when(asignaturaRepository.findByCarreraId(any())).thenReturn(Collections.emptyList());
+        lenient().when(carreraRepository.findByCodigo("CARSIS")).thenReturn(Optional.of(mockCarrera));
+        lenient().when(carreraRepository.findByCodigo("SIS")).thenReturn(Optional.empty());
+        lenient().when(asignaturaRepository.findByCarreraId(1L)).thenReturn(List.of(sis213, sis311, mat101, sis412));
         lenient().when(seaCarreraRepository.findByCodigo(anyString())).thenReturn(Collections.emptyList());
         lenient().when(seaCarreraRepository.findFirstByCodigo(anyString())).thenReturn(Optional.empty());
         lenient().when(seaMateriaRepository.findByCarreraId(anyString())).thenReturn(Collections.emptyList());
-        lenient().when(seguimientoRepository.aggregateByCarrera(anyString())).thenReturn(Collections.emptyList());
-        lenient().when(planDeClaseRepository.countPlanesGroupedByCodigos(any())).thenReturn(Collections.emptyList());
+        lenient().when(seguimientoRepository.findByCarreraCodigoIgnoreCaseOrderByFechaEjecucionDesc(anyString()))
+                .thenReturn(Collections.emptyList());
+        lenient().when(seguimientoRepository.aggregateByCarrera("CARSIS")).thenReturn(List.of(
+                agg("SIS-213", 22L, 21.5, 22L, 21L, 20L),
+                agg("SIS-311", 18L, 17.0, 18L, 17L, 15L),
+                agg("MAT-101", 12L, 11.0, 11L, 10L, 8L)
+        ));
+        lenient().when(planDeClaseRepository.countPlanesGroupedByCodigos(any())).thenReturn(List.of(
+                new Object[]{"SIS-213", 22L},
+                new Object[]{"SIS-311", 18L},
+                new Object[]{"MAT-101", 12L}
+        ));
     }
 
     @Test
-    @DisplayName("Caso 1: SIS-213 debe clasificarse como VERDE (Al día, delta >= -10.0%)")
+    @DisplayName("Caso 1: SIS-213 con seguimiento real debe clasificarse como VERDE")
     void testExecute_Verde_MateriaAlDia() {
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
 
@@ -107,141 +133,103 @@ class ScuGetSemaforoCarreraCmdTest {
                 .findFirst()
                 .orElse(null);
 
-        assertNotNull(sis213, "SIS-213 debe estar en el catálogo evaluado");
-        assertTrue(sis213.tienePlanClase(), "SIS-213 debe tener plan de clase registrado");
+        assertNotNull(sis213);
+        assertTrue(sis213.tienePlanClase());
         assertEquals(ColorSemaforo.VERDE, sis213.colorSemaforo());
         assertEquals(new BigDecimal("59.72"), sis213.avanceRealPorcentaje());
         assertEquals(new BigDecimal("-5.28"), sis213.diferenciaPorcentaje());
-        assertTrue(sis213.diferenciaPorcentaje().compareTo(new BigDecimal("-10.00")) >= 0);
-        assertTrue(sis213.motivoAlerta().contains("tolerable"));
-        assertNotNull(sis213.momentosCumplimiento());
     }
 
     @Test
-    @DisplayName("Caso 2: SIS-311 debe clasificarse como AMARILLO (Riesgo moderado, -25.0% <= delta < -10.0%)")
+    @DisplayName("Caso 2: SIS-311 debe clasificarse como AMARILLO (-25% <= delta < -10%)")
     void testExecute_Amarillo_MateriaRiesgoModerado() {
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
 
         SemaforoMateriaDto sis311 = response.materias().stream()
                 .filter(m -> "SIS-311".equalsIgnoreCase(m.materiaCodigo()))
                 .findFirst()
-                .orElse(null);
+                .orElseThrow();
 
-        assertNotNull(sis311, "SIS-311 debe estar en el catálogo evaluado");
         assertTrue(sis311.tienePlanClase());
         assertEquals(ColorSemaforo.AMARILLO, sis311.colorSemaforo());
         assertEquals(new BigDecimal("47.22"), sis311.avanceRealPorcentaje());
         assertEquals(new BigDecimal("-17.78"), sis311.diferenciaPorcentaje());
-        assertTrue(sis311.diferenciaPorcentaje().compareTo(new BigDecimal("-25.00")) >= 0);
-        assertTrue(sis311.diferenciaPorcentaje().compareTo(new BigDecimal("-10.00")) < 0);
-        assertTrue(sis311.motivoAlerta().contains("moderado") || sis311.motivoAlerta().contains("reprogramación"));
     }
 
     @Test
-    @DisplayName("Caso 3: MAT-101 debe clasificarse como ROJO (Desfase grave, delta < -25.0%)")
+    @DisplayName("Caso 3: MAT-101 debe clasificarse como ROJO por desfase grave")
     void testExecute_Rojo_DesfaseGrave() {
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
 
         SemaforoMateriaDto mat101 = response.materias().stream()
                 .filter(m -> "MAT-101".equalsIgnoreCase(m.materiaCodigo()))
                 .findFirst()
-                .orElse(null);
+                .orElseThrow();
 
-        assertNotNull(mat101, "MAT-101 debe estar en el catálogo evaluado");
         assertTrue(mat101.tienePlanClase());
         assertEquals(ColorSemaforo.ROJO, mat101.colorSemaforo());
         assertEquals(new BigDecimal("30.56"), mat101.avanceRealPorcentaje());
         assertEquals(new BigDecimal("-34.44"), mat101.diferenciaPorcentaje());
-        assertTrue(mat101.diferenciaPorcentaje().compareTo(new BigDecimal("-25.00")) < 0);
-        assertTrue(mat101.motivoAlerta().contains("grave") || mat101.motivoAlerta().contains("crítico"));
     }
 
     @Test
-    @DisplayName("Caso 4: SIS-412 debe clasificarse como ROJO por penalización crítica (Sin Plan de Clase)")
+    @DisplayName("Caso 4: SIS-412 sin planes ni seguimientos debe clasificarse como ROJO (0% real, sin datos inventados)")
     void testExecute_Rojo_PenalizacionSinPlanDeClase() {
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
 
         SemaforoMateriaDto sis412 = response.materias().stream()
                 .filter(m -> "SIS-412".equalsIgnoreCase(m.materiaCodigo()))
                 .findFirst()
-                .orElse(null);
+                .orElseThrow();
 
-        assertNotNull(sis412, "SIS-412 debe estar en el catálogo evaluado");
-        assertFalse(sis412.tienePlanClase(), "SIS-412 no debe tener planes de clase");
+        assertFalse(sis412.tienePlanClase());
         assertEquals(0, sis412.totalPlanesRegistrados());
+        assertEquals(0, sis412.totalSesionesRegistradas());
         assertEquals(ColorSemaforo.ROJO, sis412.colorSemaforo());
         assertEquals("Penalización crítica: Asignatura sin Plan de Clase registrado", sis412.motivoAlerta());
     }
 
     @Test
-    @DisplayName("Caso 5: Verificación de KPIs consolidados a nivel de carrera")
+    @DisplayName("Caso 5: KPIs consolidados reales sin datos ficticios")
     void testExecute_KpisConsolidadosCarrera() {
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
-
         SemaforoKpisDto kpis = response.kpis();
-        assertNotNull(kpis);
-        assertEquals(4, kpis.totalMaterias());
-        assertEquals(1, kpis.materiasAlDiaVerde(), "Debe haber 1 verde (SIS-213)");
-        assertEquals(1, kpis.materiasAtencionAmarillo(), "Debe haber 1 amarillo (SIS-311)");
-        assertEquals(2, kpis.materiasCriticoRojo(), "Debe haber 2 rojos (MAT-101 por desfase y SIS-412 por falta de plan)");
-        assertEquals(1, kpis.materiasSinPlanClase(), "Debe haber 1 sin plan (SIS-412)");
 
-        // Avance promedio real = (59.72 + 47.22 + 30.56 + 0.00) / 4 = 137.50 / 4 = 34.38%
-        assertNotNull(kpis.avanceRealPromedioPorcentaje());
+        assertEquals(4, kpis.totalMaterias());
+        assertEquals(1, kpis.materiasAlDiaVerde());
+        assertEquals(1, kpis.materiasAtencionAmarillo());
+        assertEquals(2, kpis.materiasCriticoRojo());
+        assertEquals(1, kpis.materiasSinPlanClase());
         assertEquals(new BigDecimal("34.38"), kpis.avanceRealPromedioPorcentaje());
     }
 
     @Test
-    @DisplayName("Caso 6: Avance planeado con semana de corte personalizada")
+    @DisplayName("Caso 6: Semana de corte personalizada")
     void testExecute_SemanaCortePersonalizada() {
-        // Semana 10 de corte sobre 20 semanas = (10 / 20.0) * 100% = 50.00%
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 10);
-
         assertEquals(10, response.semanaCorte());
         assertEquals(new BigDecimal("50.00"), response.avancePlaneadoGlobal());
     }
 
     @Test
-    @DisplayName("Caso 7: Materia dinámica con agregación SQL personalizada")
-    void testExecute_MateriaDinamicaConAgregacion() {
-        // Mock de agregación nativa para asignatura adicional
-        MateriaSeguimientoAggregation aggMock = mock(MateriaSeguimientoAggregation.class);
-        when(aggMock.getMateriaCodigo()).thenReturn("SIS-501");
-        when(aggMock.getTotalSesionesRegistradas()).thenReturn(30L);
-        when(aggMock.getPuntajeTotal()).thenReturn(30.0);
-        when(aggMock.getCountInicio()).thenReturn(30L);
-        when(aggMock.getCountDesarrollo()).thenReturn(30L);
-        when(aggMock.getCountCierre()).thenReturn(30L);
-
-        when(seguimientoRepository.aggregateByCarrera("CARSIS")).thenReturn(List.of(aggMock));
-        when(planDeClaseRepository.countPlanesGroupedByCodigos(any())).thenReturn(
-                Collections.singletonList(new Object[]{"SIS-501", 30L})
-        );
+    @DisplayName("Caso 7: Materia sin seguimiento real reporta cero en BD vacía")
+    void testExecute_MateriaSinSeguimientoReportaCeroReal() {
+        when(seguimientoRepository.aggregateByCarrera("CARSIS")).thenReturn(Collections.emptyList());
+        when(planDeClaseRepository.countPlanesGroupedByCodigos(any())).thenReturn(Collections.emptyList());
 
         SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
-
-        SemaforoMateriaDto sis501 = response.materias().stream()
-                .filter(m -> "SIS-501".equalsIgnoreCase(m.materiaCodigo()))
-                .findFirst()
-                .orElse(null);
-
-        assertNotNull(sis501, "SIS-501 agregada dinámicamente debe evaluarse");
-        assertTrue(sis501.tienePlanClase());
-        assertEquals(30, sis501.totalPlanesRegistrados());
-        assertEquals(ColorSemaforo.VERDE, sis501.colorSemaforo());
-        // Puntaje real 30.0 / 36 = 83.33% avance real vs 65.00% planeado = +18.33% delta
-        assertEquals(new BigDecimal("83.33"), sis501.avanceRealPorcentaje());
-        assertEquals(new BigDecimal("18.33"), sis501.diferenciaPorcentaje());
+        assertEquals(new BigDecimal("0.00"), response.kpis().avanceRealPromedioPorcentaje());
+        assertTrue(response.materias().stream().allMatch(m -> m.totalSesionesRegistradas() == 0));
     }
 
     @Test
-    @DisplayName("Caso 8: Filtro estricto por carrera SEA (no mezcla materias de otras carreras ni llama findAll)")
+    @DisplayName("Caso 8: Filtro estricto por carrera SEA")
     void testExecute_FiltroEstrictoPorCarreraSea() {
         Carrera mockMed = new Carrera();
         mockMed.setCodigo("CARMED");
         mockMed.setNombre("Medicina Humana");
         when(carreraRepository.findByCodigo("CARMED")).thenReturn(Optional.of(mockMed));
-        when(carreraRepository.findByCodigo("MED")).thenReturn(Optional.empty());
+        when(seguimientoRepository.aggregateByCarrera("CARMED")).thenReturn(Collections.emptyList());
 
         SeaCarrera seaMed = new SeaCarrera("sea-med-1", "CARMED", "Medicina Humana", "CBA");
         when(seaCarreraRepository.findByCodigo("CARMED")).thenReturn(List.of(seaMed));

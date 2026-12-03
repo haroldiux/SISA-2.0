@@ -3602,8 +3602,8 @@
                 </div>
               </div>
 
-              <!-- Herramientas Especiales (Semáforo de Avance, Centro de Carga & Asistencia) -->
-              <div class="flex items-center gap-2 shrink-0">
+              <!-- Herramientas Especiales (Semáforo de Avance, Centro de Carga, Asistencia & Reportes Transversales) -->
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button type="button" id="supervision-tab-semaforo" onclick="window.setSupervisionActiveTab('SEMAFORO')" class="font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer">
                   <i data-lucide="traffic-cone" class="w-3.5 h-3.5"></i>
                   <span>🚦 Semáforo de Avance</span>
@@ -3617,6 +3617,16 @@
                 <button type="button" id="supervision-tab-asistencia" onclick="window.setSupervisionActiveTab('ASISTENCIA_SUPERVISION')" class="font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer" title="Supervisión de llamados de lista y cumplimiento de la regla del 80%">
                   <i data-lucide="users" class="w-3.5 h-3.5"></i>
                   <span>👥 Control de Asistencia</span>
+                </button>
+
+                <button type="button" id="supervision-tab-reporte-docente" onclick="window.setSupervisionActiveTab('REPORTE_DOCENTE')" class="font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer" title="Todas las materias y grupos Teóricos/Prácticos dictados por un docente">
+                  <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                  <span>👤 Reporte Docente</span>
+                </button>
+
+                <button type="button" id="supervision-tab-reporte-estudiante" onclick="window.setSupervisionActiveTab('REPORTE_ESTUDIANTE')" class="font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer" title="Historial y asistencia transversal del estudiante en sus asignaturas">
+                  <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+                  <span>🎓 Reporte Estudiante</span>
                 </button>
 
                 <button type="button" id="supervision-tab-acciones" onclick="window.setSupervisionActiveTab('ACCIONES_CARRERA')" class="font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer" title="Acciones correctivas por materia y escalamiento de reincidencias a Dirección Académica">
@@ -3983,8 +3993,9 @@
                   <thead>
                     <tr class="bg-slate-100/70 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
                       <th class="py-3 px-4">Código & Asignatura</th>
+                      <th class="py-3 px-3 text-center">Grupo & Tipo</th>
                       <th class="py-3 px-3 text-center">Sem.</th>
-                      <th class="py-3 px-4">Docente Titular</th>
+                      <th class="py-3 px-4">Docente Responsable</th>
                       <th class="py-3 px-3 text-center">Sesiones</th>
                       <th class="py-3 px-4 text-center">Último Registro</th>
                       <th class="py-3 px-3 text-center">Plazo</th>
@@ -4044,6 +4055,16 @@
                 <!-- Rendered dynamically by renderAccionesCarreraView() -->
               </div>
             </div>
+          </div>
+
+          <!-- Panel Transversal: Reporte por Docente -->
+          <div id="supervision-reporte-docente-container" class="space-y-5 hidden">
+            <!-- Populated dynamically by mountReportesDocenteWorkspace('supervision-reporte-docente-container') -->
+          </div>
+
+          <!-- Panel Transversal: Reporte por Estudiante -->
+          <div id="supervision-reporte-estudiante-container" class="space-y-5 hidden">
+            <!-- Populated dynamically by mountReportesEstudianteWorkspace('supervision-reporte-estudiante-container') -->
           </div>
 
         </div>
@@ -4106,6 +4127,14 @@
                   <i data-lucide="history" class="w-3.5 h-3.5"></i>
                   <span>Bitácora de Auditorías</span>
                   <span id="audit-count-hist" class="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-[10px] font-mono">0</span>
+                </button>
+                <button type="button" id="btn-audit-tab-REPORTE_DOCENTE" onclick="window.setAuditActiveTab('REPORTE_DOCENTE')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                  <span>👤 Reporte Docente</span>
+                </button>
+                <button type="button" id="btn-audit-tab-REPORTE_ESTUDIANTE" onclick="window.setAuditActiveTab('REPORTE_ESTUDIANTE')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+                  <span>🎓 Reporte Estudiante</span>
                 </button>
               </div>
               <div class="text-[11px] text-slate-500 dark:text-slate-400 px-2">
@@ -4212,6 +4241,12 @@
                 <!-- Populated dynamically -->
               </div>
             </div>
+
+            <!-- TAB 4: REPORTE TRANSVERSAL POR DOCENTE (ALCANCE SEDE / NACIONAL) -->
+            <div id="audit-panel-reporte-docente" class="space-y-4 hidden"></div>
+
+            <!-- TAB 5: REPORTE TRANSVERSAL POR ESTUDIANTE (ALCANCE SEDE / NACIONAL) -->
+            <div id="audit-panel-reporte-estudiante" class="space-y-4 hidden"></div>
           </div>
         </div>
 

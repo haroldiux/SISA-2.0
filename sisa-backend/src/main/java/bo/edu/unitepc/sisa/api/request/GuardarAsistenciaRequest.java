@@ -21,5 +21,23 @@ public record GuardarAsistenciaRequest(
         @NotBlank String comision,
         String tema,
         String observaciones,
-        @NotEmpty List<@Valid AsistenciaEstudianteRequest> estudiantes
-) {}
+        @NotEmpty List<@Valid AsistenciaEstudianteRequest> estudiantes,
+        String docenteCi,
+        String docenteNombre,
+        String carreraCodigo,
+        Long sesionMatriz7Id
+) {
+    public GuardarAsistenciaRequest(
+            String materiaCodigo,
+            String materiaNombre,
+            String gestionCodigo,
+            LocalDate fecha,
+            String tipoClase,
+            String comision,
+            String tema,
+            String observaciones,
+            List<AsistenciaEstudianteRequest> estudiantes) {
+        this(materiaCodigo, materiaNombre, gestionCodigo, fecha, tipoClase, comision,
+                tema, observaciones, estudiantes, null, null, null, null);
+    }
+}

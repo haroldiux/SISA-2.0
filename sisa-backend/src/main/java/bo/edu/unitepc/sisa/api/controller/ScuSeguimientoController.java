@@ -109,9 +109,11 @@ public class ScuSeguimientoController {
     public ResponseEntity<Map<String, Object>> getSemaforoCarrera(
             @PathVariable String carreraCodigo,
             @RequestParam(defaultValue = "2-2026") String gestionCodigo,
-            @RequestParam(defaultValue = "13") Integer semanaCorte) {
-        SemaforoCarreraResponse response =
-                this.getSemaforoCarreraCmd.execute(carreraCodigo, gestionCodigo, semanaCorte);
+            @RequestParam(defaultValue = "13") Integer semanaCorte,
+            @RequestParam(required = false) Long sedeId) {
+        SemaforoCarreraResponse response = (sedeId != null)
+                ? this.getSemaforoCarreraCmd.execute(carreraCodigo, gestionCodigo, semanaCorte, sedeId)
+                : this.getSemaforoCarreraCmd.execute(carreraCodigo, gestionCodigo, semanaCorte);
         return ResponseEntity.ok(
                 ResourceBuilder.of(response)
                         .message("Semáforo curricular de carrera calculado exitosamente")

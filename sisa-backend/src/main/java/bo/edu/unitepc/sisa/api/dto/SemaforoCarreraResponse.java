@@ -66,6 +66,13 @@ public record SemaforoCarreraResponse(
             MomentosStatsDto momentosCumplimiento,
             Integer sesionesConDificultadCount,
             Integer accionesCarreraCount,
-            Boolean escaladoReincidencia
+            Boolean escaladoReincidencia,
+            String carreraCodigo,
+            String tipoClase,
+            String comision,
+            String campus,
+            String horario,
+            boolean multiDocenteMateria,
+            String modoDocenciaMateria
     ) {}
 }

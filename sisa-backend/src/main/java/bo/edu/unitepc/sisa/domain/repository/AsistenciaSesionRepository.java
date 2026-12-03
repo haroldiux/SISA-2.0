@@ -47,4 +47,13 @@ public interface AsistenciaSesionRepository extends JpaRepository<AsistenciaSesi
     @Query("SELECT DISTINCT s FROM AsistenciaSesion s LEFT JOIN FETCH s.estudiantes " +
            "WHERE s.gestionCodigo = :gestionCodigo ORDER BY s.fecha DESC")
     List<AsistenciaSesion> findAllWithEstudiantesByGestionCodigo(@Param("gestionCodigo") String gestionCodigo);
+
+    @Query("SELECT DISTINCT s FROM AsistenciaSesion s LEFT JOIN FETCH s.estudiantes " +
+           "WHERE s.gestionCodigo = :gestionCodigo " +
+           "AND (UPPER(s.docenteCi) = UPPER(:ci) OR UPPER(s.registradoPor) = UPPER(:ci) " +
+           "OR UPPER(s.docenteCi) LIKE CONCAT(UPPER(:ci), '-%')) " +
+           "ORDER BY s.fecha DESC")
+    List<AsistenciaSesion> findByDocenteCiFlexibleAndGestionCodigoWithEstudiantes(
+            @Param("ci") String ci,
+            @Param("gestionCodigo") String gestionCodigo);
 }

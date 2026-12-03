@@ -51,8 +51,25 @@ public record AsistenciaCarreraReporteDto(
             int horasRetraso,
             int sesionesSinRegistrar,
             String nivelAlerta, // 'CRITICO', 'ADVERTENCIA'
-            String mensaje
-    ) {}
+            String mensaje,
+            String tipoClase,
+            String comision,
+            String docenteCi
+    ) {
+        public AlertaAsistenciaDocenteDto(
+                String materiaCodigo,
+                String materiaNombre,
+                String docenteNombre,
+                LocalDate ultimaFechaSesion,
+                int horasRetraso,
+                int sesionesSinRegistrar,
+                String nivelAlerta,
+                String mensaje) {
+            this(materiaCodigo, materiaNombre, docenteNombre, ultimaFechaSesion,
+                    horasRetraso, sesionesSinRegistrar, nivelAlerta, mensaje,
+                    null, null, null);
+        }
+    }
 
     public record AlertaEstudianteRiesgoDto(
             String estudianteCodigo,
@@ -93,7 +110,15 @@ public record AsistenciaCarreraReporteDto(
             double porcentajeAsistencia,
             int estudiantesInscritos,
             int estudiantesEnRiesgoCount,
-            String estadoNormativo, // 'AL_DIA', 'EN_OBSERVACION', 'CRITICO'
-            String estadoPlazo // 'A_TIEMPO', 'PROXIMO_A_VENCER', 'VENCIDO', 'SIN_REGISTRO'
+            String estadoNormativo, // 'AL_DIA', 'EN_OBSERVACION', 'CRITICO', 'SIN_REGISTRO'
+            String estadoPlazo, // 'A_TIEMPO', 'PROXIMO_A_VENCER', 'VENCIDO', 'SIN_REGISTRO'
+            String carreraCodigo,
+            String tipoClase, // 'TEORICA', 'PRACTICA', 'LABORATORIO', 'CLINICA'
+            String comision,  // 'TA-01', 'P-01', 'PL-01'
+            String docenteCi,
+            String campus,
+            String horario,
+            boolean multiDocenteMateria,
+            String modoDocenciaMateria // 'UNICO_DOCENTE', 'MISMO_DOCENTE_TEO_PRAC', 'MULTI_DOCENTE_TEO_PRAC', 'VARIOS_DOCENTES_GRUPOS'
     ) {}
 }

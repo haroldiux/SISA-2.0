@@ -47,6 +47,7 @@ public class ScuPacDto {
     private String horasTeoricasPracticas;
 
     /** 2.- Docente Responsable */
+    private String docenteCi;
     private String nombreDocente;
     private String emailDocente;
     private String formacionDocente;

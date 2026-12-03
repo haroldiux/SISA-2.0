@@ -130,8 +130,11 @@ public class ScuAsistenciaController {
     @GetMapping("/carrera/{carreraCodigo}")
     public ResponseEntity<Map<String, Object>> getAsistenciaCarrera(
             @PathVariable String carreraCodigo,
-            @RequestParam(defaultValue = "2-2026") String gestionCodigo) {
-        AsistenciaCarreraReporteDto reporte = this.getAsistenciaCarreraCmd.execute(carreraCodigo, gestionCodigo);
+            @RequestParam(defaultValue = "2-2026") String gestionCodigo,
+            @RequestParam(required = false) Long sedeId) {
+        AsistenciaCarreraReporteDto reporte = (sedeId != null)
+                ? this.getAsistenciaCarreraCmd.execute(carreraCodigo, gestionCodigo, sedeId)
+                : this.getAsistenciaCarreraCmd.execute(carreraCodigo, gestionCodigo);
         return ResponseEntity.ok(
                 ResourceBuilder.of(reporte)
                         .message("Reporte de supervisión de asistencia de carrera obtenido exitosamente")

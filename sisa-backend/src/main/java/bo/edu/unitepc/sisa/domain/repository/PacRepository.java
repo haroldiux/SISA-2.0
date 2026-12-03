@@ -19,7 +19,12 @@ import java.util.Optional;
 @Repository
 public interface PacRepository extends JpaRepository<Pac, Long>, JpaSpecificationExecutor<Pac> {
 
-    Optional<Pac> findByAsignacionId(Long asignacionId);
+    @Query(value = "SELECT * FROM pacs WHERE asignacion_id = :asignacionId " +
+            "ORDER BY CASE WHEN UPPER(COALESCE(pac_type, 'TEORICO')) IN ('TEORICO', 'REGULAR', 'GRAL') THEN 0 ELSE 1 END, id ASC LIMIT 1",
+            nativeQuery = true)
+    Optional<Pac> findByAsignacionId(@Param("asignacionId") Long asignacionId);
+
+    Optional<Pac> findFirstByAsignacionIdAndPacTypeIgnoreCase(Long asignacionId, String pacType);
 
     List<Pac> findByEstado(EstadoPlanificacion estado);
 
@@ -32,6 +37,13 @@ public interface PacRepository extends JpaRepository<Pac, Long>, JpaSpecificatio
     @Query("SELECT p FROM Pac p WHERE p.asignacion.campus.sede.id = :sedeId AND p.asignacion.gestion.id = :gestionId")
     List<Pac> findBySedeAndGestion(@Param("sedeId") Long sedeId, @Param("gestionId") Long gestionId);
 
-    @Query("SELECT p FROM Pac p WHERE UPPER(p.asignacion.asignatura.codigo) = UPPER(:codigo) ORDER BY p.actualizadoEn DESC")
+    @Query("SELECT p FROM Pac p WHERE UPPER(COALESCE(p.materiaCodigo, p.asignacion.asignatura.codigo)) = UPPER(:codigo) ORDER BY p.actualizadoEn DESC")
     List<Pac> findByAsignaturaCodigoIgnoreCase(@Param("codigo") String codigo);
+
+    List<Pac> findByMateriaCodigoIgnoreCaseOrderByActualizadoEnDesc(String materiaCodigo);
+
+    Optional<Pac> findFirstByMateriaCodigoIgnoreCaseAndDocenteCiIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(
+            String materiaCodigo, String docenteCi, String pacType);
+
+    List<Pac> findByDocenteCiIgnoreCaseOrderByActualizadoEnDesc(String docenteCi);
 }

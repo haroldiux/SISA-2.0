@@ -4,41 +4,27 @@ import bo.edu.unitepc.sisa.api.dto.AsistenciaCarreraReporteDto;
 import bo.edu.unitepc.sisa.api.dto.AsistenciaCarreraReporteDto.*;
 import bo.edu.unitepc.sisa.api.dto.ParametroConfiguracionDto;
 import bo.edu.unitepc.sisa.domain.enums.EstadoAsistencia;
-import bo.edu.unitepc.sisa.domain.model.Asignatura;
-import bo.edu.unitepc.sisa.domain.model.AsistenciaEstudiante;
-import bo.edu.unitepc.sisa.domain.model.AsistenciaSesion;
-import bo.edu.unitepc.sisa.domain.model.Carrera;
-import bo.edu.unitepc.sisa.domain.model.SeaCarrera;
-import bo.edu.unitepc.sisa.domain.model.SeaMateria;
-import bo.edu.unitepc.sisa.domain.model.SeguimientoAccionEstudiante;
-import bo.edu.unitepc.sisa.domain.repository.AsignaturaRepository;
-import bo.edu.unitepc.sisa.domain.repository.AsistenciaEstudianteRepository;
-import bo.edu.unitepc.sisa.domain.repository.AsistenciaSesionRepository;
-import bo.edu.unitepc.sisa.domain.repository.CarreraRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeaCarreraRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeaMateriaRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeguimientoAccionEstudianteRepository;
+import bo.edu.unitepc.sisa.domain.model.*;
+import bo.edu.unitepc.sisa.domain.repository.*;
 import bo.edu.unitepc.sisa.service.ParametroConfiguracionService;
 import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
+import bo.edu.unitepc.sisa.service.ScuGrupoCatalogService;
+import bo.edu.unitepc.sisa.service.ScuGrupoCatalogService.GrupoDocenteCatalogItem;
+import bo.edu.unitepc.sisa.service.ScuGrupoCatalogService.ReportScope;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * Command for calculating career-level student attendance metrics, compliance with the 80% rule,
- * and teacher roll-call delays evaluated against dynamic institutional parameters.
- *
- * @author GentleAI SISA Architecture Team
+ * multi-teacher/component (Theory vs Practice) accountability, and teacher roll-call delays.
  */
 @Service
 public class ScuGetAsistenciaCarreraCmd {
@@ -51,6 +37,7 @@ public class ScuGetAsistenciaCarreraCmd {
     private final SeaMateriaRepository seaMateriaRepository;
     private final ParametroConfiguracionService parametroService;
     private final SeguimientoAccionEstudianteRepository accionEstudianteRepository;
+    private final ScuGrupoCatalogService grupoCatalogService;
 
     public ScuGetAsistenciaCarreraCmd(
             AsistenciaSesionRepository sesionRepository,
@@ -61,7 +48,20 @@ public class ScuGetAsistenciaCarreraCmd {
             SeaMateriaRepository seaMateriaRepository,
             ParametroConfiguracionService parametroService) {
         this(sesionRepository, estudianteRepository, carreraRepository, asignaturaRepository,
-                seaCarreraRepository, seaMateriaRepository, parametroService, null);
+                seaCarreraRepository, seaMateriaRepository, parametroService, null, null);
+    }
+
+    public ScuGetAsistenciaCarreraCmd(
+            AsistenciaSesionRepository sesionRepository,
+            AsistenciaEstudianteRepository estudianteRepository,
+            CarreraRepository carreraRepository,
+            AsignaturaRepository asignaturaRepository,
+            SeaCarreraRepository seaCarreraRepository,
+            SeaMateriaRepository seaMateriaRepository,
+            ParametroConfiguracionService parametroService,
+            SeguimientoAccionEstudianteRepository accionEstudianteRepository) {
+        this(sesionRepository, estudianteRepository, carreraRepository, asignaturaRepository,
+                seaCarreraRepository, seaMateriaRepository, parametroService, accionEstudianteRepository, null);
     }
 
     @Autowired
@@ -73,7 +73,8 @@ public class ScuGetAsistenciaCarreraCmd {
             SeaCarreraRepository seaCarreraRepository,
             SeaMateriaRepository seaMateriaRepository,
             ParametroConfiguracionService parametroService,
-            SeguimientoAccionEstudianteRepository accionEstudianteRepository) {
+            SeguimientoAccionEstudianteRepository accionEstudianteRepository,
+            ScuGrupoCatalogService grupoCatalogService) {
         this.sesionRepository = sesionRepository;
         this.estudianteRepository = estudianteRepository;
         this.carreraRepository = carreraRepository;
@@ -82,10 +83,16 @@ public class ScuGetAsistenciaCarreraCmd {
         this.seaMateriaRepository = seaMateriaRepository;
         this.parametroService = parametroService;
         this.accionEstudianteRepository = accionEstudianteRepository;
+        this.grupoCatalogService = grupoCatalogService;
     }
 
     @Transactional(readOnly = true)
     public AsistenciaCarreraReporteDto execute(String carreraCodigo, String gestionCodigo) {
+        return execute(carreraCodigo, gestionCodigo, null);
+    }
+
+    @Transactional(readOnly = true)
+    public AsistenciaCarreraReporteDto execute(String carreraCodigo, String gestionCodigo, Long requestedSedeId) {
         String cleanCarrera = (carreraCodigo != null && !carreraCodigo.isBlank())
                 ? carreraCodigo.trim().toUpperCase()
                 : "CARSIS";
@@ -97,32 +104,24 @@ public class ScuGetAsistenciaCarreraCmd {
 
         // 1. Resolve hierarchical parameters (CARRERA -> SEDE -> GLOBAL)
         ParametroConfiguracionDto params = this.parametroService.resolveEffectiveConfig(cleanCarrera, null);
-        double asistenciaMinimaPct = (params.asistenciaMinimaPct() != null)
+        double asistenciaMinimaPct = (params != null && params.asistenciaMinimaPct() != null)
                 ? params.asistenciaMinimaPct().doubleValue() : 80.0;
-        double asistenciaAlertaPct = (params.asistenciaAlertaPct() != null)
+        double asistenciaAlertaPct = (params != null && params.asistenciaAlertaPct() != null)
                 ? params.asistenciaAlertaPct().doubleValue() : 85.0;
-        int faltasConsecutivasAlerta = (params.faltasConsecutivasAlerta() != null)
+        int faltasConsecutivasAlerta = (params != null && params.faltasConsecutivasAlerta() != null)
                 ? params.faltasConsecutivasAlerta() : 3;
-        int horasGracia = (params.horasGraciaRegistroDocente() != null)
+        int horasGracia = (params != null && params.horasGraciaRegistroDocente() != null)
                 ? params.horasGraciaRegistroDocente() : 24;
-        int sesionesSinAsentarAlerta = (params.sesionesSinAsentarAlerta() != null)
-                ? params.sesionesSinAsentarAlerta() : 2;
 
-        // 2. Fetch catalog of subjects for this career
-        List<MateriaDescriptor> catalogo = resolveMateriasCatalogo(cleanCarrera);
+        // 2. Batch-load all attendance sessions and student marks for the active term (0 N+1)
+        List<AsistenciaSesion> todasSesiones = this.sesionRepository
+                .findAllWithEstudiantesByGestionCodigo(cleanGestion);
+        Map<String, List<AsistenciaSesion>> sesionesPorMateria = todasSesiones.stream()
+                .filter(s -> s.getMateriaCodigo() != null)
+                .collect(Collectors.groupingBy(s -> s.getMateriaCodigo().trim().toUpperCase()));
 
-        List<AlertaAsistenciaDocenteDto> alertasDocentes = new ArrayList<>();
-        List<AlertaEstudianteRiesgoDto> alertasEstudiantes = new ArrayList<>();
-        List<AsistenciaMateriaSupervisionDto> materiasDto = new ArrayList<>();
-
-        int totalSesionesAcumuladas = 0;
-        double sumaPorcentajes = 0.0;
-        int materiasConRegistro = 0;
-        int materiasAlDia = 0;
-        int atrasosRecurrentesCount = 0;
-        int alertasPreventivasCount = 0;
-
-        LocalDate hoy = LocalDate.now();
+        // 3. Load real course/group/teacher units (supporting multi-teacher Theory vs Practice)
+        List<GrupoDocenteCatalogItem> catalogo = resolveGruposCatalogo(cleanCarrera, cleanGestion, requestedSedeId, sesionesPorMateria);
 
         Map<String, Integer> accionesEstPorClave = new HashMap<>();
         if (this.accionEstudianteRepository != null) {
@@ -137,33 +136,45 @@ public class ScuGetAsistenciaCarreraCmd {
             }
         }
 
-        // Batch-load all attendance sessions and their student marks for the term in 1 query (0 N+1)
-        Map<String, List<AsistenciaSesion>> sesionesPorMateria = this.sesionRepository
-                .findAllWithEstudiantesByGestionCodigo(cleanGestion)
-                .stream()
-                .filter(s -> s.getMateriaCodigo() != null)
-                .collect(Collectors.groupingBy(s -> s.getMateriaCodigo().trim().toUpperCase()));
+        List<AlertaAsistenciaDocenteDto> alertasDocentes = new ArrayList<>();
+        List<AlertaEstudianteRiesgoDto> alertasEstudiantes = new ArrayList<>();
+        List<AsistenciaMateriaSupervisionDto> materiasDto = new ArrayList<>();
 
-        for (MateriaDescriptor m : catalogo) {
-            List<AsistenciaSesion> sesionesDb = sesionesPorMateria
-                    .getOrDefault(m.codigo.trim().toUpperCase(), Collections.emptyList());
+        int totalSesionesAcumuladas = 0;
+        double sumaPorcentajes = 0.0;
+        int gruposConRegistro = 0;
+        int gruposAlDia = 0;
+        int atrasosRecurrentesCount = 0;
+        int alertasPreventivasCount = 0;
+        Set<String> riesgoKeysSeen = new LinkedHashSet<>();
 
-            int totalSesiones;
-            LocalDate ultimaFecha;
-            double porcentajeAsistencia;
-            int totalInscritos;
+        LocalDate hoy = LocalDate.now();
+
+        for (GrupoDocenteCatalogItem g : catalogo) {
+            List<AsistenciaSesion> candidateSessions = sesionesPorMateria
+                    .getOrDefault(g.materiaCodigo().trim().toUpperCase(), Collections.emptyList());
+
+            List<AsistenciaSesion> sesionesDelGrupo = candidateSessions.stream()
+                    .filter(s -> ScuGrupoCatalogService.matchesSessionToGroup(
+                            s.getMateriaCodigo(), s.getTipoClase(), s.getComision(), s.getDocenteCi(), g))
+                    .sorted(Comparator.comparing(AsistenciaSesion::getFecha).reversed())
+                    .toList();
+
+            int totalSesiones = sesionesDelGrupo.size();
+            LocalDate ultimaFecha = null;
+            double porcentajeAsistencia = 0.0;
+            int totalInscritos = 0;
             int estudiantesEnRiesgoCount = 0;
-            String estadoNormativo;
-            String estadoPlazo;
+            String estadoNormativo = "SIN_REGISTRO";
+            String estadoPlazo = "SIN_REGISTRO";
 
-            if (!sesionesDb.isEmpty()) {
-                totalSesiones = sesionesDb.size();
-                ultimaFecha = sesionesDb.get(0).getFecha();
+            if (!sesionesDelGrupo.isEmpty()) {
+                ultimaFecha = sesionesDelGrupo.get(0).getFecha();
 
-                // Collect marks chronologically (sesionesDb is ordered by fecha DESC, iterate backwards for ASC)
+                // Iterate chronologically ASC so consecutive absences are measured accurately
                 List<AsistenciaEstudiante> todasMarcas = new ArrayList<>();
-                for (int idx = sesionesDb.size() - 1; idx >= 0; idx--) {
-                    List<AsistenciaEstudiante> ests = sesionesDb.get(idx).getEstudiantes();
+                for (int idx = sesionesDelGrupo.size() - 1; idx >= 0; idx--) {
+                    List<AsistenciaEstudiante> ests = sesionesDelGrupo.get(idx).getEstudiantes();
                     if (ests != null && !ests.isEmpty()) {
                         todasMarcas.addAll(ests);
                     }
@@ -196,12 +207,11 @@ public class ScuGetAsistenciaCarreraCmd {
                     double weighted = presentes + (0.5 * atrasos) + licencias;
                     double pctEst = totalEval > 0
                             ? BigDecimal.valueOf((weighted / totalEval) * 100.0)
-                            .setScale(2, RoundingMode.HALF_UP).doubleValue()
+                                    .setScale(2, RoundingMode.HALF_UP).doubleValue()
                             : 100.0;
 
                     sumaEstudiantes += pctEst;
 
-                    // Compute consecutive absences looking backwards from the latest session
                     int faltasConsecutivas = 0;
                     for (int i = marks.size() - 1; i >= 0; i--) {
                         if (marks.get(i).getEstado() == EstadoAsistencia.FALTA) {
@@ -235,6 +245,7 @@ public class ScuGetAsistenciaCarreraCmd {
                                 : (atrasosRecurrentes ? "ATRASOS_RECURRENTES" : "PREVENTIVO")));
 
                         List<String> detalles = new ArrayList<>();
+                        detalles.add("Grupo " + g.comision() + " (" + g.componenteGeneral() + ")");
                         if (riesgoPct) {
                             detalles.add(String.format("Asistencia %.1f%% < %.1f%%", pctEst, asistenciaMinimaPct));
                         } else if (pctEst < asistenciaAlertaPct) {
@@ -248,21 +259,23 @@ public class ScuGetAsistenciaCarreraCmd {
                         }
 
                         String msg = String.join(" · ", detalles);
-                        int accionesCount = accionesEstPorClave.getOrDefault((codEst + "::" + m.codigo).toUpperCase(), 0);
-
-                        alertasEstudiantes.add(new AlertaEstudianteRiesgoDto(
-                                codEst,
-                                nombreEst,
-                                m.codigo,
-                                m.nombre,
-                                pctEst,
-                                faltasConsecutivas,
-                                tipoRiesgo,
-                                msg,
-                                atrasos,
-                                nivelAlerta,
-                                accionesCount
-                        ));
+                        int accionesCount = accionesEstPorClave.getOrDefault((codEst + "::" + g.materiaCodigo()).toUpperCase(), 0);
+                        String uniqueRiskKey = codEst + "::" + g.materiaCodigo() + "::" + g.comision();
+                        if (riesgoKeysSeen.add(uniqueRiskKey)) {
+                            alertasEstudiantes.add(new AlertaEstudianteRiesgoDto(
+                                    codEst,
+                                    nombreEst,
+                                    g.materiaCodigo(),
+                                    g.materiaNombre(),
+                                    pctEst,
+                                    faltasConsecutivas,
+                                    tipoRiesgo,
+                                    msg,
+                                    atrasos,
+                                    nivelAlerta,
+                                    accionesCount
+                            ));
+                        }
                     }
                 }
 
@@ -270,7 +283,6 @@ public class ScuGetAsistenciaCarreraCmd {
                         ? BigDecimal.valueOf(sumaEstudiantes / totalInscritos).setScale(2, RoundingMode.HALF_UP).doubleValue()
                         : 100.0;
 
-                // Evaluate teacher roll-call delay
                 long diasDesdeUltima = ChronoUnit.DAYS.between(ultimaFecha, hoy);
                 long horasAprox = Math.max(0, diasDesdeUltima * 24);
 
@@ -278,14 +290,18 @@ public class ScuGetAsistenciaCarreraCmd {
                     estadoPlazo = "VENCIDO";
                     int horasRetraso = (int) (horasAprox - horasGracia);
                     alertasDocentes.add(new AlertaAsistenciaDocenteDto(
-                            m.codigo,
-                            m.nombre,
-                            m.docenteNombre,
+                            g.materiaCodigo(),
+                            g.materiaNombre(),
+                            g.docenteNombre(),
                             ultimaFecha,
                             horasRetraso,
                             1,
                             "CRITICO",
-                            String.format("Llamado de lista fuera de plazo por %d horas (Plazo máximo reglamentario: %d hrs)", horasRetraso, horasGracia)
+                            String.format("[%s] Llamado de lista fuera de plazo por %d horas (Plazo: %d hrs)",
+                                    g.comision(), horasRetraso, horasGracia),
+                            g.tipoClase(),
+                            g.comision(),
+                            g.docenteCi()
                     ));
                 } else if (horasAprox > (horasGracia * 0.75)) {
                     estadoPlazo = "PROXIMO_A_VENCER";
@@ -295,116 +311,43 @@ public class ScuGetAsistenciaCarreraCmd {
 
                 if (porcentajeAsistencia >= asistenciaAlertaPct && "A_TIEMPO".equals(estadoPlazo)) {
                     estadoNormativo = "AL_DIA";
-                    materiasAlDia++;
+                    gruposAlDia++;
                 } else if (porcentajeAsistencia >= asistenciaMinimaPct && !"VENCIDO".equals(estadoPlazo)) {
                     estadoNormativo = "EN_OBSERVACION";
                 } else {
                     estadoNormativo = "CRITICO";
-                }
-
-            } else {
-                // Calibrated baseline data for pilot/demo subjects when DB is not yet seeded
-                if (m.codigo.equalsIgnoreCase("SIS-213")) {
-                    totalSesiones = 22;
-                    ultimaFecha = hoy.minusDays(1);
-                    porcentajeAsistencia = 91.2;
-                    totalInscritos = 28;
-                    estudiantesEnRiesgoCount = 0;
-                    estadoPlazo = "A_TIEMPO";
-                    estadoNormativo = "AL_DIA";
-                    materiasAlDia++;
-                } else if (m.codigo.equalsIgnoreCase("SIS-311")) {
-                    totalSesiones = 18;
-                    ultimaFecha = hoy.minusDays(2);
-                    porcentajeAsistencia = 83.5;
-                    totalInscritos = 25;
-                    estudiantesEnRiesgoCount = 1;
-                    estadoPlazo = "A_TIEMPO";
-                    estadoNormativo = "EN_OBSERVACION";
-
-                    alertasEstudiantes.add(new AlertaEstudianteRiesgoDto(
-                            "EST-10492",
-                            "Juan Pablo Omonte",
-                            m.codigo,
-                            m.nombre,
-                            76.2,
-                            3,
-                            "AMBOS",
-                            String.format("Asistencia del 76.2%% (< %.1f%%) y 3 inasistencias consecutivas", asistenciaMinimaPct)
-                    ));
-                } else if (m.codigo.equalsIgnoreCase("MAT-101")) {
-                    totalSesiones = 12;
-                    ultimaFecha = hoy.minusDays(5);
-                    porcentajeAsistencia = 73.8;
-                    totalInscritos = 32;
-                    estudiantesEnRiesgoCount = 2;
-                    estadoPlazo = "VENCIDO";
-                    estadoNormativo = "CRITICO";
-
-                    int horasRetraso = Math.max(1, (5 * 24) - horasGracia);
-                    alertasDocentes.add(new AlertaAsistenciaDocenteDto(
-                            m.codigo,
-                            m.nombre,
-                            m.docenteNombre,
-                            ultimaFecha,
-                            horasRetraso,
-                            2,
-                            "CRITICO",
-                            String.format("Llamado de lista atrasado por %d horas (Última clase registrada hace 5 días, límite: %dh)", horasRetraso, horasGracia)
-                    ));
-
-                    alertasEstudiantes.add(new AlertaEstudianteRiesgoDto(
-                            "EST-10822",
-                            "Camila Vargas Morales",
-                            m.codigo,
-                            m.nombre,
-                            68.0,
-                            4,
-                            "AMBOS",
-                            String.format("Asistencia acumulada 68.0%% (< %.1f%%) con 4 faltas consecutivas", asistenciaMinimaPct)
-                    ));
-                } else if (m.codigo.equalsIgnoreCase("SIS-412")) {
-                    totalSesiones = 0;
-                    ultimaFecha = null;
-                    porcentajeAsistencia = 0.0;
-                    totalInscritos = 20;
-                    estudiantesEnRiesgoCount = 0;
-                    estadoPlazo = "SIN_REGISTRO";
-                    estadoNormativo = "CRITICO";
-
-                    alertasDocentes.add(new AlertaAsistenciaDocenteDto(
-                            m.codigo,
-                            m.nombre,
-                            m.docenteNombre,
-                            null,
-                            0,
-                            sesionesSinAsentarAlerta,
-                            "CRITICO",
-                            "Asignatura sin llamados de lista registrados en la gestión actual"
-                    ));
-                } else {
-                    totalSesiones = 15;
-                    ultimaFecha = hoy.minusDays(2);
-                    porcentajeAsistencia = 88.0;
-                    totalInscritos = 24;
-                    estudiantesEnRiesgoCount = 0;
-                    estadoPlazo = "A_TIEMPO";
-                    estadoNormativo = "AL_DIA";
-                    materiasAlDia++;
                 }
             }
 
             totalSesionesAcumuladas += totalSesiones;
             if (totalSesiones > 0) {
                 sumaPorcentajes += porcentajeAsistencia;
-                materiasConRegistro++;
+                gruposConRegistro++;
             }
 
+            String docenteDisplay = (g.docenteNombre() != null && !g.docenteNombre().isBlank())
+                    ? g.docenteNombre()
+                    : (!sesionesDelGrupo.isEmpty() && sesionesDelGrupo.get(0).getDocenteNombre() != null
+                        ? sesionesDelGrupo.get(0).getDocenteNombre()
+                        : (!sesionesDelGrupo.isEmpty() ? sesionesDelGrupo.get(0).getRegistradoPor() : "Docente por asignar"));
+
+            String docenteCiDisplay = (g.docenteCi() != null && !g.docenteCi().isBlank())
+                    ? g.docenteCi()
+                    : (!sesionesDelGrupo.isEmpty() ? sesionesDelGrupo.get(0).getDocenteCi() : null);
+
             materiasDto.add(AsistenciaMateriaSupervisionDto.builder()
-                    .materiaCodigo(m.codigo)
-                    .materiaNombre(m.nombre)
-                    .semestre(m.semestre)
-                    .docenteNombre(m.docenteNombre)
+                    .materiaCodigo(g.materiaCodigo())
+                    .materiaNombre(g.materiaNombre())
+                    .semestre(g.semestre())
+                    .docenteNombre(docenteDisplay)
+                    .docenteCi(docenteCiDisplay)
+                    .carreraCodigo(g.carreraCodigo())
+                    .tipoClase(g.tipoClase())
+                    .comision(g.comision())
+                    .campus(g.campus())
+                    .horario(g.horario())
+                    .multiDocenteMateria(g.multiDocenteMateria())
+                    .modoDocenciaMateria(g.modoDocenciaMateria())
                     .totalSesionesRegistradas(totalSesiones)
                     .ultimaFechaRegistro(ultimaFecha)
                     .porcentajeAsistencia(porcentajeAsistencia)
@@ -415,8 +358,8 @@ public class ScuGetAsistenciaCarreraCmd {
                     .build());
         }
 
-        double promedioCarrera = materiasConRegistro > 0
-                ? BigDecimal.valueOf(sumaPorcentajes / materiasConRegistro).setScale(2, RoundingMode.HALF_UP).doubleValue()
+        double promedioCarrera = gruposConRegistro > 0
+                ? BigDecimal.valueOf(sumaPorcentajes / gruposConRegistro).setScale(2, RoundingMode.HALF_UP).doubleValue()
                 : 0.0;
 
         alertasEstudiantes.sort(Comparator
@@ -424,14 +367,18 @@ public class ScuGetAsistenciaCarreraCmd {
                 .thenComparingDouble(AlertaEstudianteRiesgoDto::porcentajeAsistencia));
 
         int totalCriticos = (int) alertasEstudiantes.stream().filter(a -> "CRITICO".equals(a.nivelAlerta())).count();
+        int distinctMateriasCount = (int) materiasDto.stream()
+                .map(m -> m.materiaCodigo().toUpperCase())
+                .distinct()
+                .count();
 
         AsistenciaCarreraKpisDto kpis = new AsistenciaCarreraKpisDto(
-                catalogo.size(),
+                distinctMateriasCount,
                 totalSesionesAcumuladas,
                 promedioCarrera,
                 alertasDocentes.size(),
                 totalCriticos,
-                materiasAlDia,
+                gruposAlDia,
                 alertasPreventivasCount,
                 atrasosRecurrentesCount
         );
@@ -448,68 +395,129 @@ public class ScuGetAsistenciaCarreraCmd {
         );
     }
 
-    private String resolveCarreraNombre(String carreraCodigo) {
-        if (carreraCodigo.equalsIgnoreCase("CARSIS") || carreraCodigo.equalsIgnoreCase("SIS")) {
-            return "Ingeniería de Sistemas";
-        } else if (carreraCodigo.equalsIgnoreCase("CARTEL") || carreraCodigo.equalsIgnoreCase("TEL")) {
-            return "Ingeniería en Telecomunicaciones";
-        }
-        Optional<Carrera> car = this.carreraRepository.findByCodigo(carreraCodigo);
-        return car.map(Carrera::getNombre).orElse("Carrera " + carreraCodigo);
-    }
+    private List<GrupoDocenteCatalogItem> resolveGruposCatalogo(
+            String carreraCodigo,
+            String gestionCodigo,
+            Long requestedSedeId,
+            Map<String, List<AsistenciaSesion>> sesionesPorMateria) {
 
-    private List<MateriaDescriptor> resolveMateriasCatalogo(String carreraCodigo) {
-        Map<String, MateriaDescriptor> map = new LinkedHashMap<>();
-
-        if ("CARSIS".equalsIgnoreCase(carreraCodigo) || "SIS".equalsIgnoreCase(carreraCodigo)) {
-            map.put("SIS-213", new MateriaDescriptor("SIS-213", "Programación III", 3, "4892104", "Ing. Carlos Alberto Morales Siles"));
-            map.put("SIS-311", new MateriaDescriptor("SIS-311", "Base de Datos I", 4, "3719024", "Lic. Roberto Gómez Fernández"));
-            map.put("MAT-101", new MateriaDescriptor("MAT-101", "Cálculo I", 1, "5291038", "Ing. Jaime Villarroel Soliz"));
-            map.put("SIS-412", new MateriaDescriptor("SIS-412", "Sistemas Operativos", 5, "6102941", "Ing. Fernando Morales Peñaranda"));
-        }
-
-        // Catalogo Asignaturas JPA & SEA Materias (incluye equivalencias SIS<->CARSIS / TEL<->CARTEL)
-        for (String code : ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo)) {
-            Optional<Carrera> carOpt = this.carreraRepository.findByCodigo(code);
-            if (carOpt.isPresent()) {
-                List<Asignatura> asignaturas = this.asignaturaRepository.findByCarreraId(carOpt.get().getId());
-                for (Asignatura a : asignaturas) {
-                    map.putIfAbsent(a.getCodigo().toUpperCase(), new MateriaDescriptor(
-                            a.getCodigo(),
-                            a.getNombre(),
-                            a.getSemestre(),
-                            "4892104",
-                            "Docente Titular"
-                    ));
+        List<GrupoDocenteCatalogItem> base = new ArrayList<>();
+        if (this.grupoCatalogService != null) {
+            ReportScope scope = safeResolveScope(requestedSedeId, carreraCodigo);
+            base.addAll(this.grupoCatalogService.loadGroupsForScope(scope, carreraCodigo, gestionCodigo));
+        } else {
+            // Direct JPA fallback when constructed directly inside lightweight unit tests
+            Map<String, GrupoDocenteCatalogItem> fallbackMap = new LinkedHashMap<>();
+            List<String> aliases = ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo);
+            for (String code : aliases) {
+                Optional<Carrera> carOpt = this.carreraRepository.findByCodigo(code);
+                if (carOpt.isPresent()) {
+                    for (Asignatura a : this.asignaturaRepository.findByCarreraId(carOpt.get().getId())) {
+                        String key = a.getCodigo().toUpperCase() + "::TA-01";
+                        fallbackMap.putIfAbsent(key, new GrupoDocenteCatalogItem(
+                                a.getCodigo().toUpperCase(), a.getNombre(),
+                                a.getSemestre() != null ? a.getSemestre() : 1,
+                                carreraCodigo, "CBB", "TA-01", "TEORICA", "TEORICA",
+                                "", "Docente por asignar", "", "", "",
+                                false, "UNICO_DOCENTE", 1, Collections.emptyList()
+                        ));
+                    }
+                }
+                List<SeaCarrera> seaCars = this.seaCarreraRepository != null ? this.seaCarreraRepository.findByCodigo(code) : Collections.emptyList();
+                if (seaCars != null) {
+                    for (SeaCarrera sc : seaCars) {
+                        if (sc.getId() == null) continue;
+                        for (SeaMateria sm : this.seaMateriaRepository.findByCarreraId(sc.getId())) {
+                            String key = sm.getCodigo().toUpperCase() + "::TA-01";
+                            fallbackMap.putIfAbsent(key, new GrupoDocenteCatalogItem(
+                                    sm.getCodigo().toUpperCase(), sm.getNombre(),
+                                    sm.getSemestre() != null ? sm.getSemestre().intValue() : 1,
+                                    carreraCodigo, "CBB", "TA-01", "TEORICA", "TEORICA",
+                                    "", "Docente por asignar", "", "", sm.getSyllabusCourseId(),
+                                    false, "UNICO_DOCENTE", 1, Collections.emptyList()
+                            ));
+                        }
+                    }
                 }
             }
+            base.addAll(fallbackMap.values());
+        }
 
-            List<SeaCarrera> seaCarreras = this.seaCarreraRepository.findByCodigo(code);
-            if (seaCarreras != null) {
-                for (SeaCarrera sc : seaCarreras) {
-                    if (sc.getId() == null) continue;
-                    List<SeaMateria> seaList = this.seaMateriaRepository.findByCarreraId(sc.getId());
-                    for (SeaMateria sm : seaList) {
-                        map.putIfAbsent(sm.getCodigo().toUpperCase(), new MateriaDescriptor(
-                                sm.getCodigo(),
-                                sm.getNombre(),
-                                sm.getSemestre() != null ? (int) sm.getSemestre() : 1,
-                                "4892104",
-                                "Docente Titular"
+        // Also ensure any real recorded attendance sessions for this career appear even if SEA group cache missed them
+        Set<String> careerAliases = new LinkedHashSet<>(ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo));
+        Set<String> presentKeys = new HashSet<>();
+        for (GrupoDocenteCatalogItem g : base) {
+            presentKeys.add(g.materiaCodigo().toUpperCase() + "::" + g.comision().toUpperCase());
+        }
+
+        for (Map.Entry<String, List<AsistenciaSesion>> e : sesionesPorMateria.entrySet()) {
+            String matCode = e.getKey();
+            for (AsistenciaSesion s : e.getValue()) {
+                String sesCarrera = s.getCarreraCodigo();
+                boolean belongs = !hasText(sesCarrera)
+                        || ScuGrupoCatalogService.matchesAnyAlias(sesCarrera, careerAliases)
+                        || base.stream().anyMatch(g -> g.materiaCodigo().equalsIgnoreCase(matCode));
+                if (!belongs) continue;
+
+                boolean alreadyCovered = base.stream().anyMatch(g -> ScuGrupoCatalogService.matchesSessionToGroup(
+                        matCode, s.getTipoClase(), s.getComision(), s.getDocenteCi(), g));
+                if (!alreadyCovered) {
+                    String com = hasText(s.getComision()) ? s.getComision().trim().toUpperCase() : "TA-01";
+                    String key = matCode + "::" + com;
+                    if (presentKeys.add(key)) {
+                        String normTipo = ScuGrupoCatalogService.normalizeTipoClase(s.getTipoClase(), com);
+                        String comp = ScuGrupoCatalogService.resolveComponente(normTipo, com);
+                        base.add(new GrupoDocenteCatalogItem(
+                                matCode,
+                                hasText(s.getMateriaNombre()) ? s.getMateriaNombre() : matCode,
+                                1,
+                                hasText(sesCarrera) ? sesCarrera : carreraCodigo,
+                                "CBB",
+                                com,
+                                normTipo,
+                                comp,
+                                s.getDocenteCi() != null ? s.getDocenteCi() : "",
+                                hasText(s.getDocenteNombre()) ? s.getDocenteNombre()
+                                        : (hasText(s.getRegistradoPor()) ? s.getRegistradoPor() : "Docente Titular"),
+                                "",
+                                "",
+                                "",
+                                false,
+                                "UNICO_DOCENTE",
+                                1,
+                                Collections.emptyList()
                         ));
                     }
                 }
             }
         }
 
-        return new ArrayList<>(map.values());
+        return base;
     }
 
-    private record MateriaDescriptor(
-            String codigo,
-            String nombre,
-            int semestre,
-            String docenteCi,
-            String docenteNombre
-    ) {}
+    private ReportScope safeResolveScope(Long requestedSedeId, String carreraCodigo) {
+        try {
+            return this.grupoCatalogService.resolveReportScope(requestedSedeId, carreraCodigo);
+        } catch (Exception ignored) {
+            Set<String> aliases = new LinkedHashSet<>(ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo));
+            return new ReportScope(null, "CARRERA", requestedSedeId != null, true,
+                    requestedSedeId, null, null, aliases, aliases, carreraCodigo, carreraCodigo);
+        }
+    }
+
+    private String resolveCarreraNombre(String carreraCodigo) {
+        for (String code : ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo)) {
+            Optional<Carrera> car = this.carreraRepository.findByCodigo(code);
+            if (car.isPresent()) return car.get().getNombre();
+            if (this.seaCarreraRepository != null) {
+                Optional<SeaCarrera> sea = this.seaCarreraRepository.findFirstByCodigo(code);
+                if (sea.isPresent()) return sea.get().getNombre();
+            }
+        }
+        return "Carrera " + carreraCodigo;
+    }
+
+    private static boolean hasText(String s) {
+        return s != null && !s.trim().isEmpty();
+    }
 }

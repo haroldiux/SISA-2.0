@@ -30,8 +30,8 @@ public class Pac {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "asignacion_id", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "asignacion_id")
     private AsignacionDocente asignacion;
 
     @Enumerated(EnumType.STRING)
@@ -39,7 +39,16 @@ public class Pac {
     private EstadoPlanificacion estado = EstadoPlanificacion.BORRADOR;
 
     @Column(name = "pac_type", length = 20)
-    private String pacType;
+    private String pacType = "TEORICO";
+
+    @Column(name = "materia_codigo", length = 30)
+    private String materiaCodigo;
+
+    @Column(name = "docente_ci", length = 30)
+    private String docenteCi;
+
+    @Column(name = "carrera_codigo", length = 30)
+    private String carreraCodigo;
 
     @Convert(converter = JsonbMapConverter.class)
     @Column(name = "secciones_identificacion", nullable = false, columnDefinition = "JSONB")

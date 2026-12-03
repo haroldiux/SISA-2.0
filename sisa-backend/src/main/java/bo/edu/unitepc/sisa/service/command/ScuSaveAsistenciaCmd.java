@@ -7,9 +7,13 @@ import bo.edu.unitepc.sisa.api.request.GuardarAsistenciaRequest;
 import bo.edu.unitepc.sisa.domain.enums.EstadoAsistencia;
 import bo.edu.unitepc.sisa.domain.model.AsistenciaEstudiante;
 import bo.edu.unitepc.sisa.domain.model.AsistenciaSesion;
+import bo.edu.unitepc.sisa.domain.model.Usuario;
+import bo.edu.unitepc.sisa.domain.repository.AsistenciaEstudianteRepository;
 import bo.edu.unitepc.sisa.domain.repository.AsistenciaSesionRepository;
+import bo.edu.unitepc.sisa.domain.repository.UsuarioRepository;
 import bo.edu.unitepc.sisa.infrastructure.security.TenantContext;
 import bo.edu.unitepc.sisa.infrastructure.security.TenantInfo;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -29,9 +33,18 @@ import java.util.stream.Collectors;
 public class ScuSaveAsistenciaCmd {
 
     private final AsistenciaSesionRepository sesionRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public ScuSaveAsistenciaCmd(AsistenciaSesionRepository sesionRepository) {
+        this(sesionRepository, null);
+    }
+
+    @Autowired
+    public ScuSaveAsistenciaCmd(
+            AsistenciaSesionRepository sesionRepository,
+            UsuarioRepository usuarioRepository) {
         this.sesionRepository = sesionRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Transactional
@@ -45,12 +58,38 @@ public class ScuSaveAsistenciaCmd {
                 ? overrideRegistradoPor.trim()
                 : resolveCurrentUser();
 
-        String materiaCodigo = request.materiaCodigo().trim();
-        String tipoClase = request.tipoClase().trim().toUpperCase();
+        String materiaCodigo = request.materiaCodigo().trim().toUpperCase();
         String comision = request.comision().trim().toUpperCase();
+        String tipoClase = normalizeTipoClase(request.tipoClase(), comision);
         String gestionCodigo = (request.gestionCodigo() != null && !request.gestionCodigo().isBlank())
                 ? request.gestionCodigo().trim()
                 : "2-2026";
+
+        String resolvedDocenteCi = hasText(request.docenteCi()) ? request.docenteCi().trim() : null;
+        String resolvedDocenteNombre = hasText(request.docenteNombre()) ? request.docenteNombre().trim() : null;
+        if ((resolvedDocenteCi == null || resolvedDocenteNombre == null) && this.usuarioRepository != null) {
+            Optional<Usuario> userOpt = this.usuarioRepository.findByUsername(registradoPor)
+                    .or(() -> this.usuarioRepository.findByCi(registradoPor));
+            if (userOpt.isPresent()) {
+                if (resolvedDocenteCi == null && hasText(userOpt.get().getCi())) {
+                    resolvedDocenteCi = userOpt.get().getCi().trim();
+                }
+                if (resolvedDocenteNombre == null && hasText(userOpt.get().getNombreCompleto())) {
+                    resolvedDocenteNombre = userOpt.get().getNombreCompleto().trim();
+                }
+            }
+        }
+        if (resolvedDocenteCi == null && !"docente.1001".equals(registradoPor)) {
+            resolvedDocenteCi = registradoPor;
+        }
+        String resolvedCarreraCodigo = hasText(request.carreraCodigo())
+                ? request.carreraCodigo().trim().toUpperCase()
+                : request.estudiantes().stream()
+                        .map(AsistenciaEstudianteRequest::carreraCodigo)
+                        .filter(ScuSaveAsistenciaCmd::hasText)
+                        .map(c -> c.trim().toUpperCase())
+                        .findFirst()
+                        .orElse(null);
 
         Optional<AsistenciaSesion> existingOpt = this.sesionRepository
                 .findByMateriaCodigoAndFechaAndTipoClaseAndComisionWithEstudiantes(
@@ -63,6 +102,10 @@ public class ScuSaveAsistenciaCmd {
             sesion.setGestionCodigo(gestionCodigo);
             sesion.setTema(request.tema() != null ? request.tema().trim() : null);
             sesion.setObservaciones(request.observaciones() != null ? request.observaciones().trim() : null);
+            if (resolvedDocenteCi != null) sesion.setDocenteCi(resolvedDocenteCi);
+            if (resolvedDocenteNombre != null) sesion.setDocenteNombre(resolvedDocenteNombre);
+            if (resolvedCarreraCodigo != null) sesion.setCarreraCodigo(resolvedCarreraCodigo);
+            if (request.sesionMatriz7Id() != null) sesion.setSesionMatriz7Id(request.sesionMatriz7Id());
             sesion.setActualizadoEn(OffsetDateTime.now());
 
             Map<String, AsistenciaEstudiante> currentEstudiantesMap = sesion.getEstudiantes().stream()
@@ -104,6 +147,10 @@ public class ScuSaveAsistenciaCmd {
             sesion.setTema(request.tema() != null ? request.tema().trim() : null);
             sesion.setObservaciones(request.observaciones() != null ? request.observaciones().trim() : null);
             sesion.setRegistradoPor(registradoPor);
+            sesion.setDocenteCi(resolvedDocenteCi);
+            sesion.setDocenteNombre(resolvedDocenteNombre);
+            sesion.setCarreraCodigo(resolvedCarreraCodigo);
+            sesion.setSesionMatriz7Id(request.sesionMatriz7Id());
             sesion.setCreadoEn(OffsetDateTime.now());
             sesion.setActualizadoEn(OffsetDateTime.now());
 
@@ -182,7 +229,34 @@ public class ScuSaveAsistenciaCmd {
                 sesion.getRegistradoPor(),
                 sesion.getCreadoEn(),
                 sesion.getActualizadoEn(),
-                estudiantesDto
+                estudiantesDto,
+                sesion.getDocenteCi(),
+                sesion.getDocenteNombre(),
+                sesion.getCarreraCodigo(),
+                sesion.getSesionMatriz7Id()
         );
+    }
+
+    public static String normalizeTipoClase(String rawTipo, String comision) {
+        String clean = rawTipo != null ? rawTipo.trim().toUpperCase() : "";
+        String cleanCom = comision != null ? comision.trim().toUpperCase() : "";
+        if ("LAB".equals(clean) || "LABORATORIO".equals(clean) || "PL".equals(clean) || cleanCom.startsWith("PL") || cleanCom.startsWith("LAB")) {
+            return "LABORATORIO";
+        }
+        if ("CLINICA".equals(clean) || "CL".equals(clean) || cleanCom.startsWith("CL")) {
+            return "CLINICA";
+        }
+        if ("PR".equals(clean) || "P".equals(clean) || "PRACTICA".equals(clean) || "PRÁCTICA".equals(clean) || "PRACTICO".equals(clean)
+                || cleanCom.startsWith("PR") || cleanCom.startsWith("P-") || cleanCom.matches("^P\\d+.*")) {
+            return "PRACTICA";
+        }
+        if ("TEORICA".equals(clean) || "TA".equals(clean) || "TEORICO".equals(clean) || "TEÓRICA".equals(clean) || clean.isEmpty()) {
+            return "TEORICA";
+        }
+        return "PRACTICA";
+    }
+
+    private static boolean hasText(String s) {
+        return s != null && !s.trim().isEmpty();
     }
 }

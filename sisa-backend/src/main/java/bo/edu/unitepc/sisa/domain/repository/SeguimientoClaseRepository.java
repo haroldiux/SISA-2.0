@@ -32,6 +32,11 @@ public interface SeguimientoClaseRepository extends JpaRepository<SeguimientoCla
 
     List<SeguimientoClase> findByMateriaCodigoOrderByFechaEjecucionAsc(String materiaCodigo);
 
+    @Query("SELECT s FROM SeguimientoClase s WHERE UPPER(s.docenteCi) = UPPER(:ci) OR UPPER(s.docenteCi) LIKE CONCAT(UPPER(:ci), '-%') ORDER BY s.fechaEjecucion DESC")
+    List<SeguimientoClase> findByDocenteCiFlexibleOrderByFechaEjecucionDesc(@Param("ci") String ci);
+
+    List<SeguimientoClase> findByCarreraCodigoIgnoreCaseOrderByFechaEjecucionDesc(String carreraCodigo);
+
     /**
      * Agregacion masiva para calculo instantaneo del semaforo curricular (Cero problema N+1).
      * Devuelve en una sola consulta: codigo materia, cantidad sesiones, suma de puntaje,

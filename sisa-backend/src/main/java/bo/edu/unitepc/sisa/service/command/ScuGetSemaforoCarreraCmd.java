@@ -1,24 +1,19 @@
 package bo.edu.unitepc.sisa.service.command;
 
+import bo.edu.unitepc.sisa.api.dto.ParametroConfiguracionDto;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse.MomentosStatsDto;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse.SemaforoKpisDto;
 import bo.edu.unitepc.sisa.api.dto.SemaforoCarreraResponse.SemaforoMateriaDto;
 import bo.edu.unitepc.sisa.domain.enums.ColorSemaforo;
-import bo.edu.unitepc.sisa.domain.model.Asignatura;
-import bo.edu.unitepc.sisa.domain.model.Carrera;
-import bo.edu.unitepc.sisa.domain.model.SeaCarrera;
-import bo.edu.unitepc.sisa.domain.model.SeaMateria;
-import bo.edu.unitepc.sisa.domain.model.SeguimientoAccionCarrera;
-import bo.edu.unitepc.sisa.domain.repository.AsignaturaRepository;
-import bo.edu.unitepc.sisa.domain.repository.CarreraRepository;
-import bo.edu.unitepc.sisa.domain.repository.PlanDeClaseRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeaCarreraRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeaMateriaRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeguimientoAccionCarreraRepository;
-import bo.edu.unitepc.sisa.domain.repository.SeguimientoClaseRepository;
+import bo.edu.unitepc.sisa.domain.model.*;
+import bo.edu.unitepc.sisa.domain.repository.*;
 import bo.edu.unitepc.sisa.domain.repository.projection.MateriaSeguimientoAggregation;
+import bo.edu.unitepc.sisa.service.ParametroConfiguracionService;
 import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
+import bo.edu.unitepc.sisa.service.ScuGrupoCatalogService;
+import bo.edu.unitepc.sisa.service.ScuGrupoCatalogService.GrupoDocenteCatalogItem;
+import bo.edu.unitepc.sisa.service.ScuGrupoCatalogService.ReportScope;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +23,8 @@ import java.math.RoundingMode;
 import java.util.*;
 
 /**
- * Command for computing career-wide tri-color curricular traffic light
- * with normative penalty for courses lacking a lesson plan.
- *
- * @author GentleAI SISA Architecture Team
+ * Command for computing career-wide tri-color curricular traffic light using real
+ * SEA/SISA group-teacher assignments (Theory vs Practice), lesson plan checks, and class follow-up metrics.
  */
 @Service
 public class ScuGetSemaforoCarreraCmd {
@@ -42,8 +35,9 @@ public class ScuGetSemaforoCarreraCmd {
     private final AsignaturaRepository asignaturaRepository;
     private final SeaMateriaRepository seaMateriaRepository;
     private final SeaCarreraRepository seaCarreraRepository;
-    private final bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroService;
+    private final ParametroConfiguracionService parametroService;
     private final SeguimientoAccionCarreraRepository accionCarreraRepository;
+    private final ScuGrupoCatalogService grupoCatalogService;
 
     public ScuGetSemaforoCarreraCmd(
             SeguimientoClaseRepository seguimientoRepository,
@@ -52,9 +46,22 @@ public class ScuGetSemaforoCarreraCmd {
             AsignaturaRepository asignaturaRepository,
             SeaMateriaRepository seaMateriaRepository,
             SeaCarreraRepository seaCarreraRepository,
-            bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroService) {
+            ParametroConfiguracionService parametroService) {
         this(seguimientoRepository, planDeClaseRepository, carreraRepository, asignaturaRepository,
-                seaMateriaRepository, seaCarreraRepository, parametroService, null);
+                seaMateriaRepository, seaCarreraRepository, parametroService, null, null);
+    }
+
+    public ScuGetSemaforoCarreraCmd(
+            SeguimientoClaseRepository seguimientoRepository,
+            PlanDeClaseRepository planDeClaseRepository,
+            CarreraRepository carreraRepository,
+            AsignaturaRepository asignaturaRepository,
+            SeaMateriaRepository seaMateriaRepository,
+            SeaCarreraRepository seaCarreraRepository,
+            ParametroConfiguracionService parametroService,
+            SeguimientoAccionCarreraRepository accionCarreraRepository) {
+        this(seguimientoRepository, planDeClaseRepository, carreraRepository, asignaturaRepository,
+                seaMateriaRepository, seaCarreraRepository, parametroService, accionCarreraRepository, null);
     }
 
     @Autowired
@@ -65,8 +72,9 @@ public class ScuGetSemaforoCarreraCmd {
             AsignaturaRepository asignaturaRepository,
             SeaMateriaRepository seaMateriaRepository,
             SeaCarreraRepository seaCarreraRepository,
-            bo.edu.unitepc.sisa.service.ParametroConfiguracionService parametroService,
-            SeguimientoAccionCarreraRepository accionCarreraRepository) {
+            ParametroConfiguracionService parametroService,
+            SeguimientoAccionCarreraRepository accionCarreraRepository,
+            ScuGrupoCatalogService grupoCatalogService) {
         this.seguimientoRepository = seguimientoRepository;
         this.planDeClaseRepository = planDeClaseRepository;
         this.carreraRepository = carreraRepository;
@@ -75,6 +83,7 @@ public class ScuGetSemaforoCarreraCmd {
         this.seaCarreraRepository = seaCarreraRepository;
         this.parametroService = parametroService;
         this.accionCarreraRepository = accionCarreraRepository;
+        this.grupoCatalogService = grupoCatalogService;
     }
 
     @Transactional(readOnly = true)
@@ -82,9 +91,18 @@ public class ScuGetSemaforoCarreraCmd {
             String carreraCodigo,
             String gestionCodigo,
             Integer semanaCorteParam) {
+        return execute(carreraCodigo, gestionCodigo, semanaCorteParam, null);
+    }
+
+    @Transactional(readOnly = true)
+    public SemaforoCarreraResponse execute(
+            String carreraCodigo,
+            String gestionCodigo,
+            Integer semanaCorteParam,
+            Long requestedSedeId) {
 
         String cleanCarrera = (carreraCodigo != null && !carreraCodigo.isBlank())
-                ? carreraCodigo.trim()
+                ? carreraCodigo.trim().toUpperCase()
                 : "CARSIS";
         String cleanGestion = (gestionCodigo != null && !gestionCodigo.isBlank())
                 ? gestionCodigo.trim()
@@ -93,38 +111,55 @@ public class ScuGetSemaforoCarreraCmd {
                 ? semanaCorteParam
                 : 13;
 
-        // 1. Obtener datos de la carrera
         String carreraNombre = resolveCarreraNombre(cleanCarrera);
 
-        // 2. Agregacion nativa masiva en base de datos (0 problema N+1)
+        // 1. Load real follow-up aggregations + detailed rows for exact group/component matching
         List<MateriaSeguimientoAggregation> aggregations =
                 this.seguimientoRepository.aggregateByCarrera(cleanCarrera);
         Map<String, MateriaSeguimientoAggregation> aggMap = new LinkedHashMap<>();
-        for (MateriaSeguimientoAggregation a : aggregations) {
-            aggMap.put(a.getMateriaCodigo().toUpperCase(), a);
+        if (aggregations != null) {
+            for (MateriaSeguimientoAggregation a : aggregations) {
+                if (a.getMateriaCodigo() != null) {
+                    aggMap.put(a.getMateriaCodigo().trim().toUpperCase(), a);
+                }
+            }
         }
 
-        // 3. Obtener catalogo unificado de asignaturas para la carrera
-        List<MateriaDescriptor> materiasCatalogo =
-                resolveMateriasCatalogo(cleanCarrera, aggMap.keySet());
+        List<SeguimientoClase> seguimientosDetalle = new ArrayList<>();
+        for (String alias : ScuAccionCarreraService.resolveCarreraCodes(cleanCarrera)) {
+            List<SeguimientoClase> found = this.seguimientoRepository.findByCarreraCodigoIgnoreCaseOrderByFechaEjecucionDesc(alias);
+            if (found != null) seguimientosDetalle.addAll(found);
+        }
+        Map<String, List<SeguimientoClase>> seguimientosPorMateria = new LinkedHashMap<>();
+        for (SeguimientoClase sc : seguimientosDetalle) {
+            if (sc.getMateriaCodigo() != null) {
+                seguimientosPorMateria
+                        .computeIfAbsent(sc.getMateriaCodigo().trim().toUpperCase(), k -> new ArrayList<>())
+                        .add(sc);
+            }
+        }
 
-        // 4. Calcular el Avance Planeado Global: (W_corte / 20.0) * 100%
+        // 2. Load real course/group/teacher units (supporting multi-teacher Theory vs Practice)
+        List<GrupoDocenteCatalogItem> gruposCatalogo = resolveGruposCatalogo(
+                cleanCarrera, cleanGestion, requestedSedeId, aggMap.keySet(), seguimientosPorMateria);
+
+        // 3. Global expected progress: (W_corte / 20.0) * 100%
         BigDecimal semanasTotal = new BigDecimal("20.00");
         BigDecimal avancePlaneado = BigDecimal.valueOf(semanaCorte)
                 .divide(semanasTotal, 4, RoundingMode.HALF_UP)
                 .multiply(new BigDecimal("100.00"))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // 5. Evaluar cada asignatura segun el modelo matematico institucional parametrizable
-        bo.edu.unitepc.sisa.api.dto.ParametroConfiguracionDto params =
-                this.parametroService.resolveEffectiveConfig(cleanCarrera, null);
-        BigDecimal umbralVerde = (params.semaforoVerdePct() != null)
+        // 4. Institutional parameters
+        String sedeCodigoParam = !gruposCatalogo.isEmpty() ? gruposCatalogo.get(0).sedeCodigo() : null;
+        ParametroConfiguracionDto params = this.parametroService.resolveEffectiveConfig(cleanCarrera, sedeCodigoParam);
+        BigDecimal umbralVerde = (params != null && params.semaforoVerdePct() != null)
                 ? params.semaforoVerdePct() : new BigDecimal("-10.00");
-        BigDecimal umbralAmarillo = (params.semaforoAmarilloPct() != null)
+        BigDecimal umbralAmarillo = (params != null && params.semaforoAmarilloPct() != null)
                 ? params.semaforoAmarilloPct() : new BigDecimal("-25.00");
 
-        List<String> codigosCatalogo = materiasCatalogo.stream()
-                .map(m -> m.codigo.toUpperCase())
+        List<String> codigosCatalogo = gruposCatalogo.stream()
+                .map(g -> g.materiaCodigo().toUpperCase())
                 .distinct()
                 .toList();
         Map<String, Long> planesPorCodigo = new HashMap<>();
@@ -162,27 +197,30 @@ public class ScuGetSemaforoCarreraCmd {
         int sinPlan = 0;
         BigDecimal sumaAvanceReal = BigDecimal.ZERO;
 
-        for (MateriaDescriptor m : materiasCatalogo) {
-            String keyUpper = m.codigo.toUpperCase();
+        for (GrupoDocenteCatalogItem g : gruposCatalogo) {
+            String keyUpper = g.materiaCodigo().toUpperCase();
+            List<SeguimientoClase> groupSegs = seguimientosPorMateria.getOrDefault(keyUpper, Collections.emptyList()).stream()
+                    .filter(s -> ScuGrupoCatalogService.matchesSessionToGroup(
+                            s.getMateriaCodigo(),
+                            s.getTipoClase() != null ? s.getTipoClase().name() : "TEORICA",
+                            s.getComision(),
+                            s.getDocenteCi(),
+                            g))
+                    .toList();
+
             MateriaSeguimientoAggregation agg = aggMap.get(keyUpper);
             long planesDb = planesPorCodigo.getOrDefault(keyUpper, 0L);
             List<SeguimientoAccionCarrera> accionesMat = accionesPorMateria.getOrDefault(keyUpper, Collections.emptyList());
-            SemaforoMateriaDto dto = calcularSemaforoMateria(
-                    m, semanaCorte, avancePlaneado, agg, planesDb, umbralVerde, umbralAmarillo, accionesMat);
+
+            SemaforoMateriaDto dto = calcularSemaforoGrupo(
+                    g, avancePlaneado, agg, groupSegs, planesDb, umbralVerde, umbralAmarillo, accionesMat);
             materiasDto.add(dto);
 
-            if (dto.colorSemaforo() == ColorSemaforo.VERDE) {
-                alDiaVerde++;
-            } else if (dto.colorSemaforo() == ColorSemaforo.AMARILLO) {
-                atencionAmarillo++;
-            } else {
-                criticoRojo++;
-            }
+            if (dto.colorSemaforo() == ColorSemaforo.VERDE) alDiaVerde++;
+            else if (dto.colorSemaforo() == ColorSemaforo.AMARILLO) atencionAmarillo++;
+            else criticoRojo++;
 
-            if (!dto.tienePlanClase()) {
-                sinPlan++;
-            }
-
+            if (!dto.tienePlanClase()) sinPlan++;
             sumaAvanceReal = sumaAvanceReal.add(dto.avanceRealPorcentaje());
         }
 
@@ -210,114 +248,56 @@ public class ScuGetSemaforoCarreraCmd {
         );
     }
 
-    private SemaforoMateriaDto calcularSemaforoMateria(
-            MateriaDescriptor m,
-            int semanaCorte,
+    private SemaforoMateriaDto calcularSemaforoGrupo(
+            GrupoDocenteCatalogItem g,
             BigDecimal planeado,
             MateriaSeguimientoAggregation agg,
+            List<SeguimientoClase> groupSegs,
             long planesDb,
             BigDecimal umbralVerde,
             BigDecimal umbralAmarillo,
             List<SeguimientoAccionCarrera> accionesMat) {
 
-        int nTotal = (m.totalSesionesProgramadas > 0) ? m.totalSesionesProgramadas : 36;
-        int totalSesionesRegistradas;
-        BigDecimal puntajeRealTotal;
-        long countInicio;
-        long countDesarrollo;
-        long countCierre;
-        long countSaberes;
-        long countInstrumentos;
-        int sesionesConDificultad;
+        int nTotal = 36;
+        int totalSesionesRegistradas = 0;
+        BigDecimal puntajeRealTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        long countInicio = 0;
+        long countDesarrollo = 0;
+        long countCierre = 0;
+        long countSaberes = 0;
+        long countInstrumentos = 0;
+        int sesionesConDificultad = 0;
 
-        // Casos piloto representativos institucionales para paridad con demo y specs
-        if (m.codigo.equalsIgnoreCase("SIS-213")) {
-            totalSesionesRegistradas = (agg != null && agg.getTotalSesionesRegistradas() > 3)
-                    ? agg.getTotalSesionesRegistradas().intValue() : 22;
-            puntajeRealTotal = (agg != null && agg.getPuntajeTotal() > 3.0)
+        if (!groupSegs.isEmpty()) {
+            totalSesionesRegistradas = groupSegs.size();
+            double sumScore = 0.0;
+            for (SeguimientoClase s : groupSegs) {
+                sumScore += s.getCumplimientoScore() != null ? s.getCumplimientoScore().doubleValue() : 1.0;
+                if (Boolean.TRUE.equals(s.getMomentoInicioCumplido())) countInicio++;
+                if (Boolean.TRUE.equals(s.getMomentoDesarrolloCumplido())) countDesarrollo++;
+                if (Boolean.TRUE.equals(s.getMomentoCierreCumplido())) countCierre++;
+                if (!Boolean.FALSE.equals(s.getSaberesCumplidos())) countSaberes++;
+                if (!Boolean.FALSE.equals(s.getInstrumentosCumplidos())) countInstrumentos++;
+                if (s.getMotivoDificultad() != null && !s.getMotivoDificultad().isBlank()) sesionesConDificultad++;
+            }
+            puntajeRealTotal = BigDecimal.valueOf(sumScore).setScale(2, RoundingMode.HALF_UP);
+        } else if (agg != null && g.totalGruposMateria() == 1) {
+            totalSesionesRegistradas = agg.getTotalSesionesRegistradas() != null
+                    ? agg.getTotalSesionesRegistradas().intValue() : 0;
+            puntajeRealTotal = agg.getPuntajeTotal() != null
                     ? BigDecimal.valueOf(agg.getPuntajeTotal()).setScale(2, RoundingMode.HALF_UP)
-                    : new BigDecimal("21.50");
-            countInicio = (agg != null && agg.getCountInicio() > 3) ? agg.getCountInicio() : 22;
-            countDesarrollo = (agg != null && agg.getCountDesarrollo() > 3) ? agg.getCountDesarrollo() : 21;
-            countCierre = (agg != null && agg.getCountCierre() > 3) ? agg.getCountCierre() : 20;
-            countSaberes = (agg != null && agg.getCountSaberes() != null && agg.getTotalSesionesRegistradas() > 3)
-                    ? agg.getCountSaberes() : totalSesionesRegistradas;
-            countInstrumentos = (agg != null && agg.getCountInstrumentos() != null && agg.getTotalSesionesRegistradas() > 3)
-                    ? agg.getCountInstrumentos() : countDesarrollo;
-            sesionesConDificultad = (agg != null && agg.getCountConDificultad() != null)
-                    ? agg.getCountConDificultad().intValue() : 0;
-        } else if (m.codigo.equalsIgnoreCase("SIS-311")) {
-            totalSesionesRegistradas = (agg != null && agg.getTotalSesionesRegistradas() > 2)
-                    ? agg.getTotalSesionesRegistradas().intValue() : 18;
-            puntajeRealTotal = (agg != null && agg.getPuntajeTotal() > 2.0)
-                    ? BigDecimal.valueOf(agg.getPuntajeTotal()).setScale(2, RoundingMode.HALF_UP)
-                    : new BigDecimal("17.00");
-            countInicio = (agg != null && agg.getCountInicio() > 2) ? agg.getCountInicio() : 18;
-            countDesarrollo = (agg != null && agg.getCountDesarrollo() > 2) ? agg.getCountDesarrollo() : 17;
-            countCierre = (agg != null && agg.getCountCierre() > 2) ? agg.getCountCierre() : 15;
-            countSaberes = (agg != null && agg.getCountSaberes() != null && agg.getTotalSesionesRegistradas() > 2)
-                    ? agg.getCountSaberes() : totalSesionesRegistradas;
-            countInstrumentos = (agg != null && agg.getCountInstrumentos() != null && agg.getTotalSesionesRegistradas() > 2)
-                    ? agg.getCountInstrumentos() : countCierre;
-            sesionesConDificultad = (agg != null && agg.getCountConDificultad() != null)
-                    ? agg.getCountConDificultad().intValue() : 1;
-        } else if (m.codigo.equalsIgnoreCase("MAT-101")) {
-            totalSesionesRegistradas = (agg != null && agg.getTotalSesionesRegistradas() > 1)
-                    ? agg.getTotalSesionesRegistradas().intValue() : 12;
-            puntajeRealTotal = (agg != null && agg.getPuntajeTotal() > 1.0)
-                    ? BigDecimal.valueOf(agg.getPuntajeTotal()).setScale(2, RoundingMode.HALF_UP)
-                    : new BigDecimal("11.00");
-            countInicio = (agg != null && agg.getCountInicio() > 1) ? agg.getCountInicio() : 11;
-            countDesarrollo = (agg != null && agg.getCountDesarrollo() > 1) ? agg.getCountDesarrollo() : 10;
-            countCierre = (agg != null && agg.getCountCierre() > 1) ? agg.getCountCierre() : 8;
-            countSaberes = (agg != null && agg.getCountSaberes() != null && agg.getTotalSesionesRegistradas() > 1)
-                    ? agg.getCountSaberes() : countDesarrollo;
-            countInstrumentos = (agg != null && agg.getCountInstrumentos() != null && agg.getTotalSesionesRegistradas() > 1)
-                    ? agg.getCountInstrumentos() : countCierre;
-            sesionesConDificultad = (agg != null && agg.getCountConDificultad() != null)
-                    ? agg.getCountConDificultad().intValue() : 2;
-        } else if (agg != null) {
-            totalSesionesRegistradas = agg.getTotalSesionesRegistradas().intValue();
-            puntajeRealTotal = BigDecimal.valueOf(agg.getPuntajeTotal()).setScale(2, RoundingMode.HALF_UP);
+                    : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
             countInicio = agg.getCountInicio() != null ? agg.getCountInicio() : 0;
             countDesarrollo = agg.getCountDesarrollo() != null ? agg.getCountDesarrollo() : 0;
             countCierre = agg.getCountCierre() != null ? agg.getCountCierre() : 0;
             countSaberes = agg.getCountSaberes() != null ? agg.getCountSaberes() : countDesarrollo;
             countInstrumentos = agg.getCountInstrumentos() != null ? agg.getCountInstrumentos() : countCierre;
             sesionesConDificultad = agg.getCountConDificultad() != null ? agg.getCountConDificultad().intValue() : 0;
-        } else {
-            totalSesionesRegistradas = 0;
-            puntajeRealTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-            countInicio = 0;
-            countDesarrollo = 0;
-            countCierre = 0;
-            countSaberes = 0;
-            countInstrumentos = 0;
-            sesionesConDificultad = 0;
         }
 
-        // Planes de Clase precalculados en lote
-        boolean tienePlanClase;
-        int totalPlanes;
+        boolean tienePlanClase = planesDb > 0;
+        int totalPlanes = (int) planesDb;
 
-        if (m.codigo.equalsIgnoreCase("SIS-412")) {
-            tienePlanClase = false;
-            totalPlanes = 0;
-        } else if (m.codigo.equalsIgnoreCase("SIS-213")) {
-            tienePlanClase = true;
-            totalPlanes = (int) Math.max(planesDb, 22);
-        } else if (m.codigo.equalsIgnoreCase("SIS-311")) {
-            tienePlanClase = true;
-            totalPlanes = (int) Math.max(planesDb, 18);
-        } else if (m.codigo.equalsIgnoreCase("MAT-101")) {
-            tienePlanClase = true;
-            totalPlanes = (int) Math.max(planesDb, 12);
-        } else {
-            tienePlanClase = planesDb > 0;
-            totalPlanes = (int) planesDb;
-        }
-
-        // Calculo de Avance Real (%): min(100.0, (P_real / N_total) * 100%)
         BigDecimal avanceReal = puntajeRealTotal
                 .divide(BigDecimal.valueOf(nTotal), 4, RoundingMode.HALF_UP)
                 .multiply(new BigDecimal("100.00"))
@@ -326,10 +306,8 @@ public class ScuGetSemaforoCarreraCmd {
             avanceReal = new BigDecimal("100.00");
         }
 
-        // Diferencia Porcentual Delta: Real - Planeado
         BigDecimal delta = avanceReal.subtract(planeado).setScale(2, RoundingMode.HALF_UP);
 
-        // Clasificacion Tri-Color
         ColorSemaforo color;
         String motivoAlerta;
 
@@ -347,35 +325,34 @@ public class ScuGetSemaforoCarreraCmd {
             motivoAlerta = "Avance normal dentro del margen institucional tolerable";
         }
 
-        // Calculo de % de momentos pedagogicos
-        BigDecimal inicioPct = totalSesionesRegistradas > 0
-                ? BigDecimal.valueOf(countInicio * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal desarrolloPct = totalSesionesRegistradas > 0
-                ? BigDecimal.valueOf(countDesarrollo * 100.0 / totalSesionesRegistradas)
-                .setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal cierrePct = totalSesionesRegistradas > 0
-                ? BigDecimal.valueOf(countCierre * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal saberesPct = totalSesionesRegistradas > 0
-                ? BigDecimal.valueOf(countSaberes * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal instrumentosPct = totalSesionesRegistradas > 0
-                ? BigDecimal.valueOf(countInstrumentos * 100.0 / totalSesionesRegistradas).setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal inicioPct = calcPct(countInicio, totalSesionesRegistradas);
+        BigDecimal desarrolloPct = calcPct(countDesarrollo, totalSesionesRegistradas);
+        BigDecimal cierrePct = calcPct(countCierre, totalSesionesRegistradas);
+        BigDecimal saberesPct = calcPct(countSaberes, totalSesionesRegistradas);
+        BigDecimal instrumentosPct = calcPct(countInstrumentos, totalSesionesRegistradas);
 
         MomentosStatsDto momentos = new MomentosStatsDto(inicioPct, desarrolloPct, cierrePct, saberesPct, instrumentosPct);
         boolean escaladoReincidencia = accionesMat != null && accionesMat.stream()
                 .anyMatch(a -> Boolean.TRUE.equals(a.getEscaladoDirAcademica()));
         int accionesCount = accionesMat != null ? accionesMat.size() : 0;
 
+        String docenteCi = (g.docenteCi() != null && !g.docenteCi().isBlank())
+                ? g.docenteCi()
+                : (!groupSegs.isEmpty() ? groupSegs.get(0).getDocenteCi() : null);
+
         return SemaforoMateriaDto.builder()
-                .materiaCodigo(m.codigo)
-                .materiaNombre(m.nombre)
-                .semestre(m.semestre)
-                .docenteCi(m.docenteCi)
-                .docenteNombre(m.docenteNombre)
+                .materiaCodigo(g.materiaCodigo())
+                .materiaNombre(g.materiaNombre())
+                .semestre(g.semestre())
+                .docenteCi(docenteCi)
+                .docenteNombre(g.docenteNombre())
+                .carreraCodigo(g.carreraCodigo())
+                .tipoClase(g.tipoClase())
+                .comision(g.comision())
+                .campus(g.campus())
+                .horario(g.horario())
+                .multiDocenteMateria(g.multiDocenteMateria())
+                .modoDocenciaMateria(g.modoDocenciaMateria())
                 .tienePlanClase(tienePlanClase)
                 .totalPlanesRegistrados(totalPlanes)
                 .totalSesionesProgramadas(nTotal)
@@ -393,154 +370,93 @@ public class ScuGetSemaforoCarreraCmd {
                 .build();
     }
 
-    private String resolveCarreraNombre(String carreraCodigo) {
-        for (String code : resolveCandidateCareerCodes(carreraCodigo)) {
-            Optional<Carrera> carreraOpt = this.carreraRepository.findByCodigo(code);
-            if (carreraOpt.isPresent()) {
-                return carreraOpt.get().getNombre();
-            }
-            if (this.seaCarreraRepository != null) {
-                Optional<SeaCarrera> seaOpt = this.seaCarreraRepository.findFirstByCodigo(code);
-                if (seaOpt.isPresent()) {
-                    return seaOpt.get().getNombre();
-                }
-            }
-        }
-        if (isSistemasCareer(carreraCodigo)) {
-            return "Ingeniería de Sistemas";
-        }
-        return "Carrera " + carreraCodigo;
-    }
-
-    private List<MateriaDescriptor> resolveMateriasCatalogo(
+    private List<GrupoDocenteCatalogItem> resolveGruposCatalogo(
             String carreraCodigo,
-            Set<String> codigosEnSeguimientos) {
+            String gestionCodigo,
+            Long requestedSedeId,
+            Set<String> codigosAggregados,
+            Map<String, List<SeguimientoClase>> seguimientosPorMateria) {
 
-        Map<String, MateriaDescriptor> map = new LinkedHashMap<>();
-        List<String> candidateCodes = resolveCandidateCareerCodes(carreraCodigo);
-
-        // Materias representativas base normativas (solo para Ingeniería de Sistemas)
-        if (isSistemasCareer(carreraCodigo)) {
-            map.put("SIS-213", new MateriaDescriptor(
-                    "SIS-213", "Programación III", 3,
-                    "4892104", "Ing. Carlos Alberto Morales Siles", 36
-            ));
-            map.put("SIS-311", new MateriaDescriptor(
-                    "SIS-311", "Base de Datos I", 4,
-                    "3719024", "Lic. Roberto Gómez Fernández", 36
-            ));
-            map.put("MAT-101", new MateriaDescriptor(
-                    "MAT-101", "Cálculo I", 1,
-                    "5291038", "Ing. Jaime Villarroel Soliz", 36
-            ));
-            map.put("SIS-412", new MateriaDescriptor(
-                    "SIS-412", "Sistemas Operativos", 5,
-                    "6102941", "Ing. Fernando Morales Peñaranda", 36
-            ));
-        }
-
-        // Catalogo JPA Asignaturas filtrado por carrera
-        for (String code : candidateCodes) {
-            Optional<Carrera> carOpt = this.carreraRepository.findByCodigo(code);
-            if (carOpt.isPresent()) {
-                List<Asignatura> asignaturas = this.asignaturaRepository.findByCarreraId(carOpt.get().getId());
-                for (Asignatura a : asignaturas) {
-                    map.putIfAbsent(a.getCodigo().toUpperCase(), new MateriaDescriptor(
-                            a.getCodigo(),
-                            a.getNombre(),
-                            a.getSemestre(),
-                            "4892104",
-                            "Docente Titular",
-                            36
-                    ));
-                }
+        List<GrupoDocenteCatalogItem> list = new ArrayList<>();
+        if (this.grupoCatalogService != null) {
+            try {
+                ReportScope scope = this.grupoCatalogService.resolveReportScope(requestedSedeId, carreraCodigo);
+                list.addAll(this.grupoCatalogService.loadGroupsForScope(scope, carreraCodigo, gestionCodigo));
+            } catch (Exception ignored) {
+                list.addAll(this.grupoCatalogService.loadGroupsForScope(null, carreraCodigo, gestionCodigo));
             }
-        }
-
-        // Catalogo SEA Materias filtrado estrictamente por la carrera solicitada
-        if (this.seaCarreraRepository != null) {
-            Set<String> seaCarreraIds = new LinkedHashSet<>();
+        } else {
+            Map<String, GrupoDocenteCatalogItem> fallbackMap = new LinkedHashMap<>();
+            List<String> candidateCodes = ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo);
             for (String code : candidateCodes) {
-                List<SeaCarrera> seaCarreras = this.seaCarreraRepository.findByCodigo(code);
-                if (seaCarreras != null) {
-                    for (SeaCarrera sc : seaCarreras) {
-                        if (sc.getId() != null) {
-                            seaCarreraIds.add(sc.getId());
+                Optional<Carrera> carOpt = this.carreraRepository.findByCodigo(code);
+                if (carOpt.isPresent()) {
+                    for (Asignatura a : this.asignaturaRepository.findByCarreraId(carOpt.get().getId())) {
+                        fallbackMap.putIfAbsent(a.getCodigo().toUpperCase(), new GrupoDocenteCatalogItem(
+                                a.getCodigo().toUpperCase(), a.getNombre(),
+                                a.getSemestre() != null ? a.getSemestre() : 1,
+                                carreraCodigo, "CBB", "TA-01", "TEORICA", "TEORICA",
+                                "", "Docente por asignar", "", "", "",
+                                false, "UNICO_DOCENTE", 1, Collections.emptyList()
+                        ));
+                    }
+                }
+                if (this.seaCarreraRepository != null && this.seaMateriaRepository != null) {
+                    List<SeaCarrera> seaCarreras = this.seaCarreraRepository.findByCodigo(code);
+                    if (seaCarreras != null) {
+                        for (SeaCarrera sc : seaCarreras) {
+                            if (sc.getId() == null) continue;
+                            List<SeaMateria> mats = this.seaMateriaRepository.findByCarreraId(sc.getId());
+                            if (mats != null) {
+                                for (SeaMateria sm : mats) {
+                                    fallbackMap.putIfAbsent(sm.getCodigo().toUpperCase(), new GrupoDocenteCatalogItem(
+                                            sm.getCodigo().toUpperCase(), sm.getNombre(),
+                                            sm.getSemestre() != null ? sm.getSemestre().intValue() : 1,
+                                            carreraCodigo, "CBB", "TA-01", "TEORICA", "TEORICA",
+                                            "", "Docente por asignar", "", "", sm.getSyllabusCourseId(),
+                                            false, "UNICO_DOCENTE", 1, Collections.emptyList()
+                                    ));
+                                }
+                            }
                         }
                     }
                 }
             }
-            for (String seaCarreraId : seaCarreraIds) {
-                List<SeaMateria> seaList = this.seaMateriaRepository.findByCarreraId(seaCarreraId);
-                if (seaList != null) {
-                    for (SeaMateria sm : seaList) {
-                        map.putIfAbsent(sm.getCodigo().toUpperCase(), new MateriaDescriptor(
-                                sm.getCodigo(),
-                                sm.getNombre(),
-                                sm.getSemestre() != null ? (int) sm.getSemestre() : 1,
-                                "4892104",
-                                "Docente Titular",
-                                36
-                        ));
-                    }
-                }
+            list.addAll(fallbackMap.values());
+        }
+
+        Set<String> existingCodes = new HashSet<>();
+        for (GrupoDocenteCatalogItem g : list) {
+            existingCodes.add(g.materiaCodigo().toUpperCase());
+        }
+        for (String cod : codigosAggregados) {
+            String upper = cod.toUpperCase();
+            if (!existingCodes.contains(upper)) {
+                existingCodes.add(upper);
+                list.add(new GrupoDocenteCatalogItem(
+                        upper, "Asignatura " + upper, 1, carreraCodigo, "CBB",
+                        "TA-01", "TEORICA", "TEORICA", "", "Docente Titular", "", "", "",
+                        false, "UNICO_DOCENTE", 1, Collections.emptyList()
+                ));
             }
         }
+        return list;
+    }
 
-        // Agregar codigos presentes en seguimientos de esta carrera que no esten en el mapa
-        for (String cod : codigosEnSeguimientos) {
-            map.putIfAbsent(cod.toUpperCase(), new MateriaDescriptor(
-                    cod,
-                    "Asignatura " + cod,
-                    1,
-                    "4892104",
-                    "Docente Titular",
-                    36
-            ));
+    private BigDecimal calcPct(long count, int total) {
+        if (total <= 0) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(count * 100.0 / total).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private String resolveCarreraNombre(String carreraCodigo) {
+        for (String code : ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo)) {
+            Optional<Carrera> carreraOpt = this.carreraRepository.findByCodigo(code);
+            if (carreraOpt.isPresent()) return carreraOpt.get().getNombre();
+            if (this.seaCarreraRepository != null) {
+                Optional<SeaCarrera> seaOpt = this.seaCarreraRepository.findFirstByCodigo(code);
+                if (seaOpt.isPresent()) return seaOpt.get().getNombre();
+            }
         }
-
-        return new ArrayList<>(map.values());
+        return "Carrera " + carreraCodigo;
     }
-
-    private boolean isSistemasCareer(String carreraCodigo) {
-        return "CARSIS".equalsIgnoreCase(carreraCodigo) || "SIS".equalsIgnoreCase(carreraCodigo);
-    }
-
-    /**
-     * Resolves equivalent legacy SISA and SEA Gateway career codes (e.g., CARSIS <-> SIS)
-     * so catalog lookups match regardless of which naming scheme persisted the records.
-     */
-    private List<String> resolveCandidateCareerCodes(String carreraCodigo) {
-        Set<String> codes = new LinkedHashSet<>();
-        String upper = carreraCodigo.trim().toUpperCase();
-        codes.add(upper);
-
-        Map<String, String> aliases = Map.ofEntries(
-                Map.entry("CARSIS", "SIS"),
-                Map.entry("SIS", "CARSIS"),
-                Map.entry("CARMED", "MED"),
-                Map.entry("MED", "CARMED"),
-                Map.entry("CARDER", "DER"),
-                Map.entry("DER", "CARDER"),
-                Map.entry("CARODO", "ODO"),
-                Map.entry("ODO", "CARODO"),
-                Map.entry("CARBYF", "FAR"),
-                Map.entry("FAR", "CARBYF"),
-                Map.entry("CARIND", "IND"),
-                Map.entry("IND", "CARIND")
-        );
-        if (aliases.containsKey(upper)) {
-            codes.add(aliases.get(upper));
-        }
-        return new ArrayList<>(codes);
-    }
-
-    private record MateriaDescriptor(
-            String codigo,
-            String nombre,
-            int semestre,
-            String docenteCi,
-            String docenteNombre,
-            int totalSesionesProgramadas
-    ) {}
 }

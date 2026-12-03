@@ -11255,19 +11255,23 @@ document.addEventListener('change', (e) => {
     window.renderSupervisionAccordions();
   };
 
-  window.setSupervisionActiveTab = function(tab) {
+  window.setSupervisionActiveTab = function(tab, extraOpts = {}) {
     window.__SUPERVISION_DOC_TAB__ = tab || 'TODOS';
     const isSemaforo = (tab === 'SEMAFORO');
     const isHub = (tab === 'HUB_CARGA');
     const isAsistencia = (tab === 'ASISTENCIA_SUPERVISION');
     const isAcciones = (tab === 'ACCIONES_CARRERA');
+    const isRepDoc = (tab === 'REPORTE_DOCENTE');
+    const isRepEst = (tab === 'REPORTE_ESTUDIANTE');
 
-    ['todos', 'analitico', 'pac', 'practico', 'clases', 'semaforo', 'hub-carga', 'asistencia', 'acciones'].forEach(t => {
+    ['todos', 'analitico', 'pac', 'practico', 'clases', 'semaforo', 'hub-carga', 'asistencia', 'acciones', 'reporte-docente', 'reporte-estudiante'].forEach(t => {
       const btn = document.getElementById('supervision-tab-' + t);
       if (btn) {
         const isMatch = (t === 'hub-carga' && isHub) ||
                         (t === 'asistencia' && isAsistencia) ||
                         (t === 'acciones' && isAcciones) ||
+                        (t === 'reporte-docente' && isRepDoc) ||
+                        (t === 'reporte-estudiante' && isRepEst) ||
                         (t.toUpperCase() === (tab || 'TODOS').toUpperCase());
         if (isMatch) {
           btn.className = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[#4f39f6] text-white shadow-xs transition-colors cursor-pointer';
@@ -11283,51 +11287,48 @@ document.addEventListener('change', (e) => {
     const hubContainer = document.getElementById('supervision-hub-carga-container');
     const asistenciaContainer = document.getElementById('supervision-asistencia-container');
     const accionesContainer = document.getElementById('supervision-acciones-container');
+    const repDocContainer = document.getElementById('supervision-reporte-docente-container');
+    const repEstContainer = document.getElementById('supervision-reporte-estudiante-container');
 
-    if (isAcciones) {
-      if (kpiRibbon) kpiRibbon.classList.add('hidden');
-      if (stdMetrics) stdMetrics.classList.add('hidden');
-      if (semestersContainer) semestersContainer.classList.add('hidden');
-      if (hubContainer) hubContainer.classList.add('hidden');
-      if (asistenciaContainer) asistenciaContainer.classList.add('hidden');
+    [kpiRibbon, stdMetrics, semestersContainer, hubContainer, asistenciaContainer, accionesContainer, repDocContainer, repEstContainer].forEach(el => {
+      if (el) el.classList.add('hidden');
+    });
+
+    if (isRepDoc) {
+      if (repDocContainer) repDocContainer.classList.remove('hidden');
+      if (typeof window.mountReportesDocenteWorkspace === 'function') {
+        window.mountReportesDocenteWorkspace('supervision-reporte-docente-container', Object.assign({
+          careerCode: window.__SUPERVISION_ACTIVE_CAREER__ || localStorage.getItem('sisa_supervision_active_career') || null
+        }, extraOpts || {}));
+      }
+    } else if (isRepEst) {
+      if (repEstContainer) repEstContainer.classList.remove('hidden');
+      if (typeof window.mountReportesEstudianteWorkspace === 'function') {
+        window.mountReportesEstudianteWorkspace('supervision-reporte-estudiante-container', Object.assign({
+          careerCode: window.__SUPERVISION_ACTIVE_CAREER__ || localStorage.getItem('sisa_supervision_active_career') || null
+        }, extraOpts || {}));
+      }
+    } else if (isAcciones) {
       if (accionesContainer) accionesContainer.classList.remove('hidden');
       if (typeof window.loadAccionesCarreraData === 'function') {
         window.loadAccionesCarreraData();
       }
     } else if (isAsistencia) {
-      if (kpiRibbon) kpiRibbon.classList.add('hidden');
-      if (stdMetrics) stdMetrics.classList.add('hidden');
-      if (semestersContainer) semestersContainer.classList.add('hidden');
-      if (hubContainer) hubContainer.classList.add('hidden');
-      if (accionesContainer) accionesContainer.classList.add('hidden');
       if (asistenciaContainer) asistenciaContainer.classList.remove('hidden');
       if (typeof window.loadSupervisionAsistenciaData === 'function') {
         window.loadSupervisionAsistenciaData();
       }
     } else if (isHub) {
-      if (asistenciaContainer) asistenciaContainer.classList.add('hidden');
-      if (accionesContainer) accionesContainer.classList.add('hidden');
-      if (kpiRibbon) kpiRibbon.classList.add('hidden');
-      if (stdMetrics) stdMetrics.classList.add('hidden');
-      if (semestersContainer) semestersContainer.classList.add('hidden');
       if (hubContainer) hubContainer.classList.remove('hidden');
       window.renderSupervisionHubCarga();
     } else if (isSemaforo) {
-      if (asistenciaContainer) asistenciaContainer.classList.add('hidden');
-      if (accionesContainer) accionesContainer.classList.add('hidden');
-      if (hubContainer) hubContainer.classList.add('hidden');
       if (semestersContainer) semestersContainer.classList.remove('hidden');
       if (kpiRibbon) kpiRibbon.classList.remove('hidden');
-      if (stdMetrics) stdMetrics.classList.add('hidden');
       if (typeof window.loadSupervisionSemaforoData === 'function') {
         window.loadSupervisionSemaforoData();
       }
     } else {
-      if (asistenciaContainer) asistenciaContainer.classList.add('hidden');
-      if (accionesContainer) accionesContainer.classList.add('hidden');
-      if (hubContainer) hubContainer.classList.add('hidden');
       if (semestersContainer) semestersContainer.classList.remove('hidden');
-      if (kpiRibbon) kpiRibbon.classList.add('hidden');
       if (stdMetrics) stdMetrics.classList.remove('hidden');
       window.renderSupervisionAccordions();
     }
@@ -16078,6 +16079,13 @@ document.addEventListener('change', (e) => {
       };
     });
 
+    const currentUserObj = (() => {
+      try { return JSON.parse(localStorage.getItem('sisa_user') || 'null'); } catch (e) { return null; }
+    })();
+    const careerCode = data.careerCode || data.carreraCodigo || (estudiantesPayload[0] ? estudiantesPayload[0].carreraCodigo : null);
+    const docenteCiVal = (data.teacherCi || (currentUserObj && (currentUserObj.ci || currentUserObj.username)) || '');
+    const docenteNombreVal = (data.teacherName || (currentUserObj && (currentUserObj.nombreCompleto || [currentUserObj.nombres, currentUserObj.apellidos].filter(Boolean).join(' '))) || '');
+
     const payload = {
       materiaCodigo: data.codigo || mKey,
       materiaNombre: data.nombre || mKey,
@@ -16087,7 +16095,10 @@ document.addEventListener('change', (e) => {
       comision: comision,
       tema: tema,
       observaciones: `Sesión ${tipoClase} - Comisión ${comision}`,
-      estudiantes: estudiantesPayload
+      estudiantes: estudiantesPayload,
+      docenteCi: docenteCiVal || null,
+      docenteNombre: docenteNombreVal || null,
+      carreraCodigo: careerCode || null
     };
 
     const cacheKey = `sisa_attendance_${mKey}_${fecha}_${tipoClase}_${comision}`;
@@ -17643,113 +17654,20 @@ document.addEventListener('change', (e) => {
     gestionCodigo: '2-2026',
     semanaCorte: 13,
     avancePlaneadoPorcentaje: 65.0,
-    avanceRealPromedioPorcentaje: 34.4,
+    avanceRealPromedioPorcentaje: 0.0,
     kpis: {
-      totalMaterias: 4,
-      materiasAlDiaVerde: 1,
-      materiasAtencionAmarillo: 1,
-      materiasCriticoRojo: 2,
-      materiasSinPlanClase: 1
+      totalMaterias: 0,
+      materiasAlDiaVerde: 0,
+      materiasAtencionAmarillo: 0,
+      materiasCriticoRojo: 0,
+      materiasSinPlanClase: 0
     },
-    materias: [
-      {
-        materiaCodigo: 'SIS-213',
-        materiaNombre: 'Programación III',
-        semestre: 3,
-        docenteCi: '4892104',
-        docenteNombre: 'Ing. Carlos Alberto Morales Siles',
-        turno: 'Mañana (TA-01)',
-        tienePlanClase: true,
-        totalPlanesRegistrados: 40,
-        totalSesionesProgramadas: 36,
-        totalSesionesRegistradas: 22,
-        puntajeRealTotal: 21.5,
-        avancePlaneadoPorcentaje: 65.0,
-        avanceRealPorcentaje: 59.72,
-        diferenciaPorcentaje: -5.28,
-        colorSemaforo: 'VERDE',
-        motivoAlerta: 'Avance dentro del margen institucional tolerable',
-        momentosCumplimiento: {
-          inicioPorcentaje: 95.5,
-          desarrolloPorcentaje: 98.0,
-          cierrePorcentaje: 91.0
-        }
-      },
-      {
-        materiaCodigo: 'SIS-311',
-        materiaNombre: 'Base de Datos I',
-        semestre: 4,
-        docenteCi: '3719024',
-        docenteNombre: 'Lic. Roberto Gómez Fernández',
-        turno: 'Noche (TA-01)',
-        tienePlanClase: true,
-        totalPlanesRegistrados: 36,
-        totalSesionesProgramadas: 36,
-        totalSesionesRegistradas: 18,
-        puntajeRealTotal: 17.0,
-        avancePlaneadoPorcentaje: 65.0,
-        avanceRealPorcentaje: 47.22,
-        diferenciaPorcentaje: -17.78,
-        colorSemaforo: 'AMARILLO',
-        motivoAlerta: 'Desfase moderado (-17.8%): requiere reprogramación',
-        momentosCumplimiento: {
-          inicioPorcentaje: 88.0,
-          desarrolloPorcentaje: 92.5,
-          cierrePorcentaje: 85.0
-        }
-      },
-      {
-        materiaCodigo: 'MAT-101',
-        materiaNombre: 'Cálculo I',
-        semestre: 1,
-        docenteCi: '5291038',
-        docenteNombre: 'Ing. Jaime Villarroel Soliz',
-        turno: 'Tarde (TA-01)',
-        tienePlanClase: true,
-        totalPlanesRegistrados: 36,
-        totalSesionesProgramadas: 36,
-        totalSesionesRegistradas: 12,
-        puntajeRealTotal: 11.0,
-        avancePlaneadoPorcentaje: 65.0,
-        avanceRealPorcentaje: 30.56,
-        diferenciaPorcentaje: -34.44,
-        colorSemaforo: 'ROJO',
-        motivoAlerta: 'Desfase grave (-34.4%): retraso superior a 4 semanas',
-        momentosCumplimiento: {
-          inicioPorcentaje: 75.0,
-          desarrolloPorcentaje: 80.0,
-          cierrePorcentaje: 70.0
-        }
-      },
-      {
-        materiaCodigo: 'SIS-412',
-        materiaNombre: 'Sistemas Operativos',
-        semestre: 5,
-        docenteCi: '6102941',
-        docenteNombre: 'Ing. Fernando Morales Peñaranda',
-        turno: 'Mañana (TA-01)',
-        tienePlanClase: false,
-        totalPlanesRegistrados: 0,
-        totalSesionesProgramadas: 36,
-        totalSesionesRegistradas: 0,
-        puntajeRealTotal: 0.0,
-        avancePlaneadoPorcentaje: 65.0,
-        avanceRealPorcentaje: 0.0,
-        diferenciaPorcentaje: -65.0,
-        colorSemaforo: 'ROJO',
-        motivoAlerta: 'Penalización crítica: Asignatura sin Plan de Clase registrado',
-        momentosCumplimiento: {
-          inicioPorcentaje: 0.0,
-          desarrolloPorcentaje: 0.0,
-          cierrePorcentaje: 0.0
-        }
-      }
-    ]
+    materias: []
   };
 
   window.loadSupervisionSemaforoData = function(forceRefresh = false) {
     const careerCode = window.__SUPERVISION_ACTIVE_CAREER__ || localStorage.getItem('sisa_supervision_active_career') || 'CARSIS';
-    const cacheKey = 'sisa_semaforo_' + careerCode;
+    const cacheKey = 'sisa_semaforo_v2_' + careerCode;
 
     if (!forceRefresh) {
       try {
@@ -17757,27 +17675,27 @@ document.addEventListener('change', (e) => {
         if (cached) {
           const parsed = JSON.parse(cached);
           window.renderSemaforoCarreraView(parsed);
-        } else {
-          window.renderSemaforoCarreraView(window.DEFAULT_SEMAFORO_DATA);
         }
-      } catch (e) {
-        window.renderSemaforoCarreraView(window.DEFAULT_SEMAFORO_DATA);
-      }
+      } catch (e) {}
     }
 
     const token = localStorage.getItem('scu_access_token');
     const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-    fetch(`/api/v1/seguimiento/semaforo-carrera/${careerCode}`, { headers })
+    fetch(`/api/v1/seguimiento/semaforo-carrera/${encodeURIComponent(careerCode)}`, { headers })
       .then(res => res.ok ? res.json() : null)
       .then(json => {
         if (json && (json.data || json.materias)) {
           const sData = json.data || json;
-          localStorage.setItem(cacheKey, JSON.stringify(sData));
+          try { localStorage.setItem(cacheKey, JSON.stringify(sData)); } catch (e) {}
           window.renderSemaforoCarreraView(sData);
+        } else {
+          window.renderSemaforoCarreraView({ ...window.DEFAULT_SEMAFORO_DATA, carreraCodigo: careerCode });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        window.renderSemaforoCarreraView({ ...window.DEFAULT_SEMAFORO_DATA, carreraCodigo: careerCode });
+      });
   };
 
   window.renderSemaforoCarreraView = function(data) {
@@ -17879,6 +17797,13 @@ document.addEventListener('change', (e) => {
                   const instPct = mc.instrumentosPorcentaje !== undefined ? Number(mc.instrumentosPorcentaje).toFixed(0) : null;
                   const difCount = m.sesionesConDificultadCount || 0;
                   const accCount = m.accionesCarreraCount || 0;
+                  const tipoLabel = (m.tipoClase && m.tipoClase !== 'TEORICA') ? m.tipoClase : 'TEÓRICA';
+                  const grupoLabel = `${m.comision || 'TA-01'} • ${tipoLabel}`;
+                  const multiBadge = m.multiDocenteMateria
+                    ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 text-[9px] font-bold">⚖️ Multi-docente Teo/Prác</span>`
+                    : (m.modoDocenciaMateria === 'MISMO_DOCENTE_TEO_PRAC'
+                      ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-bold">👤 Mismo doc. Teo+Prác</span>`
+                      : '');
                   const escaladoBadge = m.escaladoReincidencia
                     ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">🚨 Reincidencia Escalada</span>`
                     : (accCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[9px] font-bold">📋 ${accCount} acción(es)</span>` : '');
@@ -17886,15 +17811,18 @@ document.addEventListener('change', (e) => {
                   return `
                     <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
                       <td class="p-3.5">
-                        <div class="flex items-center gap-2">
-                          <span class="font-mono font-bold text-[#4f39f6] text-[11px]">${m.materiaCodigo}</span>
-                          <span class="font-black text-slate-900 dark:text-white text-xs">${m.materiaNombre}</span>
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-mono font-bold text-[#4f39f6] text-[11px]">${escHtmlSafe(m.materiaCodigo)}</span>
+                          <span class="font-black text-slate-900 dark:text-white text-xs">${escHtmlSafe(m.materiaNombre)}</span>
+                          ${multiBadge}
                         </div>
                         <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
                           <i data-lucide="user" class="w-3 h-3 text-slate-400"></i>
-                          <span>${m.docenteNombre} (CI: ${m.docenteCi})</span>
+                          ${m.docenteCi
+                            ? `<button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="hover:underline hover:text-[#4f39f6] font-semibold cursor-pointer">${escHtmlSafe(m.docenteNombre || '')} (CI: ${escHtmlSafe(m.docenteCi)})</button>`
+                            : `<span>${escHtmlSafe(m.docenteNombre || 'Docente por asignar')}</span>`}
                         </div>
-                        <div class="text-[10px] text-slate-400 italic mt-0.5">${m.motivoAlerta}</div>
+                        <div class="text-[10px] text-slate-400 italic mt-0.5">${escHtmlSafe(m.motivoAlerta || '')}</div>
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
                           ${sabPct !== null ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">Saberes: ${sabPct}%</span>` : ''}
                           ${instPct !== null ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold">Instr.: ${instPct}%</span>` : ''}
@@ -17904,9 +17832,10 @@ document.addEventListener('change', (e) => {
                       </td>
 
                       <td class="p-3.5 text-center whitespace-nowrap">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          ${m.turno || 'Mañana (TA-01)'}
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${tipoLabel === 'TEÓRICA' ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'}">
+                          ${escHtmlSafe(grupoLabel)}
                         </span>
+                        ${m.campus ? `<div class="text-[9px] text-slate-400 mt-0.5">${escHtmlSafe(m.campus)}</div>` : ''}
                       </td>
 
                       <td class="p-3.5 text-center font-mono font-bold text-slate-600 dark:text-slate-300">
@@ -17934,11 +17863,11 @@ document.addEventListener('change', (e) => {
 
                       <td class="p-3.5 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
-                          <button type="button" onclick="window.openModalSeguimientoDetalle('${m.materiaCodigo}')" class="px-2.5 py-1.5 rounded-lg bg-[#4f39f6]/10 hover:bg-[#4f39f6]/20 text-[#4f39f6] font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="Ver desglose pedagógico en aula">
+                          <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${escHtmlSafe(m.materiaCodigo)}', '${escHtmlSafe(m.comision || '')}', '${escHtmlSafe(m.tipoClase || '')}', '${escHtmlSafe(m.docenteCi || '')}')" class="px-2.5 py-1.5 rounded-lg bg-[#4f39f6]/10 hover:bg-[#4f39f6]/20 text-[#4f39f6] font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="Inspeccionar sesiones y planificación Teórica/Práctica">
                             <i data-lucide="search" class="w-3.5 h-3.5"></i>
-                            <span>Auditoría</span>
+                            <span>Sesiones</span>
                           </button>
-                          <button type="button" onclick="window.openModalAccionCarrera('${m.materiaCodigo}')" class="px-2.5 py-1.5 rounded-lg ${m.colorSemaforo === 'ROJO' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'} font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="Registrar acción con el docente o escalar reincidencia">
+                          <button type="button" onclick="window.openModalAccionCarrera('${escHtmlSafe(m.materiaCodigo)}')" class="px-2.5 py-1.5 rounded-lg ${m.colorSemaforo === 'ROJO' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'} font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="Registrar acción con el docente o escalar reincidencia">
                             <i data-lucide="zap" class="w-3.5 h-3.5"></i>
                             <span>Acción</span>
                           </button>
@@ -18496,7 +18425,7 @@ document.addEventListener('change', (e) => {
 
   window.loadSupervisionAsistenciaData = function(forceRefresh = false) {
     const careerCode = window.__SUPERVISION_ACTIVE_CAREER__ || localStorage.getItem('sisa_supervision_active_career') || 'CARSIS';
-    const cacheKey = 'sisa_asistencia_carrera_' + careerCode;
+    const cacheKey = 'sisa_asistencia_carrera_v2_' + careerCode;
 
     if (!forceRefresh) {
       try {
@@ -18799,13 +18728,13 @@ document.addEventListener('change', (e) => {
       materias = materias.filter(m => m.estadoNormativo === statusFilter);
     }
 
-    if (badge) badge.textContent = `${materias.length} asignatura${materias.length === 1 ? '' : 's'}`;
+    if (badge) badge.textContent = `${materias.length} grupo${materias.length === 1 ? '' : 's'} / asignatura${materias.length === 1 ? '' : 's'}`;
 
     if (materias.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="10" class="py-8 text-center text-slate-400 text-xs">
-            No se encontraron asignaturas con los filtros aplicados.
+          <td colspan="11" class="py-8 text-center text-slate-400 text-xs">
+            No se encontraron asignaturas o grupos con los filtros aplicados.
           </td>
         </tr>
       `;
@@ -18813,7 +18742,6 @@ document.addEventListener('change', (e) => {
     }
 
     tbody.innerHTML = materias.map(m => {
-      // Plazo badge
       let plazoBadge = '';
       if (m.estadoPlazo === 'A_TIEMPO') {
         plazoBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">En Plazo</span>';
@@ -18825,46 +18753,64 @@ document.addEventListener('change', (e) => {
         plazoBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Sin Registro</span>';
       }
 
-      // Estado Normativo badge
       let normBadge = '';
       if (m.estadoNormativo === 'AL_DIA') {
         normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">🟢 Al Día</span>';
       } else if (m.estadoNormativo === 'EN_OBSERVACION') {
         normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800">🟡 En Obs.</span>';
+      } else if (m.estadoNormativo === 'SIN_REGISTRO') {
+        normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">⚪ Sin Registro</span>';
       } else {
         normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800">🔴 Crítico</span>';
       }
 
-      // Riesgo alumnos badge
-      let riesgoHtml = '';
-      if (m.estudiantesEnRiesgoCount > 0) {
-        riesgoHtml = `<span class="px-2 py-0.5 rounded font-black text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 font-mono">${m.estudiantesEnRiesgoCount} alumnos</span>`;
-      } else {
-        riesgoHtml = '<span class="text-[11px] text-emerald-600 font-semibold">0 alumnos</span>';
-      }
+      const riesgoHtml = (m.estudiantesEnRiesgoCount > 0)
+        ? `<span class="px-2 py-0.5 rounded font-black text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 font-mono">${m.estudiantesEnRiesgoCount} alumnos</span>`
+        : '<span class="text-[11px] text-slate-400 font-semibold">0 alumnos</span>';
 
       const dateStr = m.ultimaFechaRegistro ? m.ultimaFechaRegistro.split('-').reverse().join('/') : '<span class="text-slate-400 italic">Sin clases</span>';
+      const hasSessions = (m.totalSesionesRegistradas || 0) > 0;
+      const pctText = hasSessions ? `${(m.porcentajeAsistencia || 0).toFixed(1)}%` : '<span class="text-slate-400">—</span>';
+      const pctClass = !hasSessions ? 'text-slate-400' : (m.porcentajeAsistencia >= 85 ? 'text-emerald-600' : (m.porcentajeAsistencia >= 80 ? 'text-amber-600' : 'text-rose-600'));
+      const tipoLabel = (m.tipoClase && m.tipoClase !== 'TEORICA') ? m.tipoClase : 'TEÓRICA';
+      const isTeo = tipoLabel === 'TEÓRICA';
+      const multiTag = m.multiDocenteMateria
+        ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300">⚖️ Multi-docente</span>`
+        : (m.modoDocenciaMateria === 'MISMO_DOCENTE_TEO_PRAC'
+          ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">👤 Mismo doc. Teo+Prác</span>`
+          : '');
 
       return `
         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
           <td class="py-3 px-4">
-            <div class="font-mono font-bold text-slate-900 dark:text-white text-xs">${m.materiaCodigo}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${m.materiaNombre}</div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-bold text-slate-900 dark:text-white text-xs">${escHtmlSafe(m.materiaCodigo)}</span>
+              ${multiTag}
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${escHtmlSafe(m.materiaNombre)}</div>
+          </td>
+          <td class="py-3 px-3 text-center whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isTeo ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300' : 'bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300'}">
+              ${escHtmlSafe(m.comision || 'TA-01')} • ${escHtmlSafe(tipoLabel)}
+            </span>
+            ${m.campus ? `<div class="text-[9px] text-slate-400 mt-0.5">${escHtmlSafe(m.campus)}</div>` : ''}
           </td>
           <td class="py-3 px-3 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">${m.semestre || 1}º</td>
-          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 text-xs">${m.docenteNombre}</td>
-          <td class="py-3 px-3 text-center font-mono font-bold text-slate-900 dark:text-white text-xs">${m.totalSesionesRegistradas}</td>
+          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 text-xs">
+            ${m.docenteCi
+              ? `<button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="text-left hover:underline hover:text-[#4f39f6] cursor-pointer">${escHtmlSafe(m.docenteNombre || '')}<div class="text-[10px] font-mono text-slate-400 font-normal">CI: ${escHtmlSafe(m.docenteCi)}</div></button>`
+              : `<span>${escHtmlSafe(m.docenteNombre || 'Docente por asignar')}</span>`}
+          </td>
+          <td class="py-3 px-3 text-center font-mono font-bold text-slate-900 dark:text-white text-xs">${m.totalSesionesRegistradas || 0}</td>
           <td class="py-3 px-4 text-center font-mono text-slate-600 dark:text-slate-300 text-[11px]">${dateStr}</td>
           <td class="py-3 px-3 text-center">${plazoBadge}</td>
-          <td class="py-3 px-4 text-center font-black font-mono text-xs ${m.porcentajeAsistencia >= 85 ? 'text-emerald-600' : (m.porcentajeAsistencia >= 80 ? 'text-amber-600' : 'text-rose-600')}">
-            ${(m.porcentajeAsistencia || 0).toFixed(1)}%
-          </td>
+          <td class="py-3 px-4 text-center font-black font-mono text-xs ${pctClass}">${pctText}</td>
           <td class="py-3 px-3 text-center">${riesgoHtml}</td>
           <td class="py-3 px-3 text-center">${normBadge}</td>
           <td class="py-3 px-4 text-center">
-            <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${m.materiaCodigo}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white font-bold text-xs transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs">
+            <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${escHtmlSafe(m.materiaCodigo)}', '${escHtmlSafe(m.comision || '')}', '${escHtmlSafe(m.tipoClase || '')}', '${escHtmlSafe(m.docenteCi || '')}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white font-bold text-xs transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs" title="Revisar sesiones puntuales y cruzar con planificación Teórica/Práctica">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-              <span>Auditar</span>
+              <span>Sesiones</span>
             </button>
           </td>
         </tr>
@@ -19245,114 +19191,15 @@ document.addEventListener('change', (e) => {
     }
   };
 
-  window.openSupervisionMateriaAsistenciaModal = async function(materiaCodigo) {
-    const data = window.__SUPERVISION_ASISTENCIA_DATA__;
-    const m = (data && data.materias ? data.materias.find(x => x.materiaCodigo === materiaCodigo) : null) || {
-      materiaCodigo: materiaCodigo,
-      materiaNombre: materiaCodigo,
-      docenteNombre: 'Docente Titular',
-      porcentajeAsistencia: 88.0,
-      totalSesionesRegistradas: 15
-    };
-
-    const token = localStorage.getItem('scu_access_token');
-    const headers = {};
-    if (token && token !== 'demo_token') headers['Authorization'] = 'Bearer ' + token;
-
-    let estudiantes = [];
-    try {
-      const res = await fetch(`/api/v1/asistencias/resumen/${encodeURIComponent(materiaCodigo)}?gestionCodigo=2-2026`, { headers });
-      if (res.ok) {
-        const json = await res.json();
-        const resumen = json.data || json;
-        if (resumen && resumen.estudiantesResumen) {
-          estudiantes = resumen.estudiantesResumen;
-        }
-      }
-    } catch (e) {}
-
-    // Fallback students if DB empty
-    if (estudiantes.length === 0) {
-      estudiantes = [
-        { estudianteCodigo: 'EST-10291', estudianteNombre: 'Lucas David Fernández', carreraCodigo: 'CARSIS', presentes: 14, faltas: 1, atrasos: 0, licencias: 0, porcentajeAsistencia: 93.3, cumpleNormativa80Pct: true },
-        { estudianteCodigo: 'EST-10344', estudianteNombre: 'Andrea Sofía Morales', carreraCodigo: 'CARSIS', presentes: 13, faltas: 1, atrasos: 1, licencias: 0, porcentajeAsistencia: 90.0, cumpleNormativa80Pct: true },
-        { estudianteCodigo: 'EST-10492', estudianteNombre: 'Juan Pablo Omonte', carreraCodigo: 'CARSIS', presentes: 10, faltas: 4, atrasos: 1, licencias: 0, porcentajeAsistencia: 70.0, cumpleNormativa80Pct: false },
-        { estudianteCodigo: 'EST-10512', estudianteNombre: 'Mateo Alejandro Ríos', carreraCodigo: 'CARSIS', presentes: 15, faltas: 0, atrasos: 0, licencias: 0, porcentajeAsistencia: 100.0, cumpleNormativa80Pct: true },
-        { estudianteCodigo: 'EST-10822', estudianteNombre: 'Camila Vargas Morales', carreraCodigo: 'CARTEL', presentes: 9, faltas: 5, atrasos: 1, licencias: 0, porcentajeAsistencia: 63.3, cumpleNormativa80Pct: false }
-      ];
+  window.openSupervisionMateriaAsistenciaModal = function(materiaCodigo, comisionParam, tipoClaseParam, docenteCiParam) {
+    if (typeof window.openInspectorMateriaSesionModal === 'function') {
+      window.openInspectorMateriaSesionModal({
+        materiaCodigo,
+        comision: comisionParam || '',
+        tipoClase: tipoClaseParam || '',
+        docenteCi: docenteCiParam || ''
+      });
     }
-
-    const modalHtml = `
-      <div class="space-y-4">
-        <!-- Banner info de la asignatura -->
-        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded font-mono font-black text-xs bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${m.materiaCodigo}</span>
-              <h4 class="text-sm font-bold text-slate-900 dark:text-white">${m.materiaNombre}</h4>
-            </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Docente Titular: <strong class="text-slate-700 dark:text-slate-200">${m.docenteNombre}</strong> • Gestión 2-2026</p>
-          </div>
-          <div class="flex items-center gap-4">
-            <div class="text-right">
-              <div class="text-[10px] uppercase font-extrabold text-slate-400">Sesiones</div>
-              <div class="text-base font-black font-mono text-slate-900 dark:text-white">${m.totalSesionesRegistradas}</div>
-            </div>
-            <div class="text-right">
-              <div class="text-[10px] uppercase font-extrabold text-slate-400">Asistencia Curso</div>
-              <div class="text-base font-black font-mono ${(m.porcentajeAsistencia || 88) >= 80 ? 'text-emerald-600' : 'text-rose-600'}">${(m.porcentajeAsistencia || 88).toFixed(1)}%</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tabla detallada de estudiantes -->
-        <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden max-h-[50vh] overflow-y-auto custom-scrollbar">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700 text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400">
-              <tr>
-                <th class="py-2.5 px-3 text-center">#</th>
-                <th class="py-2.5 px-3">Código</th>
-                <th class="py-2.5 px-4">Estudiante</th>
-                <th class="py-2.5 px-2 text-center">Carrera</th>
-                <th class="py-2.5 px-2 text-center text-emerald-600">P</th>
-                <th class="py-2.5 px-2 text-center text-rose-600">F</th>
-                <th class="py-2.5 px-2 text-center text-amber-500">A</th>
-                <th class="py-2.5 px-2 text-center text-sky-600">L</th>
-                <th class="py-2.5 px-3 text-center">% Asist.</th>
-                <th class="py-2.5 px-3 text-center">Estado UNITEPC</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              ${estudiantes.map((e, idx) => {
-                const pct = (e.porcentajeAsistencia !== undefined) ? e.porcentajeAsistencia : 100;
-                const habilitado = (e.cumpleNormativa80Pct !== undefined) ? e.cumpleNormativa80Pct : (pct >= 80);
-                return `
-                  <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                    <td class="py-2 px-3 text-center font-bold text-slate-400">${idx + 1}</td>
-                    <td class="py-2 px-3 font-mono font-bold text-slate-700 dark:text-slate-300">${e.estudianteCodigo}</td>
-                    <td class="py-2 px-4 font-semibold text-slate-900 dark:text-white">${e.estudianteNombre}</td>
-                    <td class="py-2 px-2 text-center font-bold text-[10px]">${e.carreraCodigo || 'CARSIS'}</td>
-                    <td class="py-2 px-2 text-center font-mono font-bold text-emerald-600">${e.presentes || 0}</td>
-                    <td class="py-2 px-2 text-center font-mono font-bold text-rose-600">${e.faltas || 0}</td>
-                    <td class="py-2 px-2 text-center font-mono font-bold text-amber-500">${e.atrasos || 0}</td>
-                    <td class="py-2 px-2 text-center font-mono font-bold text-sky-600">${e.licencias || 0}</td>
-                    <td class="py-2 px-3 text-center font-mono font-black ${pct >= 80 ? 'text-emerald-600' : 'text-rose-600'}">${pct.toFixed(1)}%</td>
-                    <td class="py-2 px-3 text-center">
-                      ${habilitado
-                        ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">Habilitado</span>'
-                        : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 animate-pulse">Inhabilitado (&lt;80%)</span>'}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-
-    window.openModal(`Auditoría de Asistencia: ${m.materiaCodigo}`, modalHtml);
-    if (window.lucide) window.lucide.createIcons();
   };
 
   window.exportSupervisionAsistenciaReport = function() {
@@ -20228,18 +20075,22 @@ document.addEventListener('change', (e) => {
   };
 
   window.setAuditActiveTab = function (tab, skipFetch = false) {
-    const validTab = ['LIVE', 'REINCIDENCIAS', 'HISTORIAL'].includes(tab) ? tab : 'LIVE';
+    const validTab = ['LIVE', 'REINCIDENCIAS', 'HISTORIAL', 'REPORTE_DOCENTE', 'REPORTE_ESTUDIANTE'].includes(tab) ? tab : 'LIVE';
     auditViewState.activeTab = validTab;
 
     const panels = {
       LIVE: document.getElementById('audit-panel-live'),
       REINCIDENCIAS: document.getElementById('audit-panel-reincidencias'),
-      HISTORIAL: document.getElementById('audit-panel-historial')
+      HISTORIAL: document.getElementById('audit-panel-historial'),
+      REPORTE_DOCENTE: document.getElementById('audit-panel-reporte-docente'),
+      REPORTE_ESTUDIANTE: document.getElementById('audit-panel-reporte-estudiante')
     };
     const buttons = {
       LIVE: document.getElementById('btn-audit-tab-LIVE'),
       REINCIDENCIAS: document.getElementById('btn-audit-tab-REINCIDENCIAS'),
-      HISTORIAL: document.getElementById('btn-audit-tab-HISTORIAL')
+      HISTORIAL: document.getElementById('btn-audit-tab-HISTORIAL'),
+      REPORTE_DOCENTE: document.getElementById('btn-audit-tab-REPORTE_DOCENTE'),
+      REPORTE_ESTUDIANTE: document.getElementById('btn-audit-tab-REPORTE_ESTUDIANTE')
     };
 
     Object.keys(panels).forEach((k) => {
@@ -20257,6 +20108,12 @@ document.addEventListener('change', (e) => {
     if (validTab === 'LIVE') window.loadAuditLiveClasses();
     if (validTab === 'REINCIDENCIAS') window.loadAuditReincidencias();
     if (validTab === 'HISTORIAL') window.loadAuditHistorial();
+    if (validTab === 'REPORTE_DOCENTE' && typeof window.mountReportesDocenteWorkspace === 'function') {
+      window.mountReportesDocenteWorkspace('audit-panel-reporte-docente', { sedeId: auditViewState.sedeId });
+    }
+    if (validTab === 'REPORTE_ESTUDIANTE' && typeof window.mountReportesEstudianteWorkspace === 'function') {
+      window.mountReportesEstudianteWorkspace('audit-panel-reporte-estudiante', { sedeId: auditViewState.sedeId });
+    }
   };
 
   window.handleAuditSedeChange = function (sedeId) {
@@ -20326,6 +20183,799 @@ document.addEventListener('change', (e) => {
 
     window.setAuditActiveTab(auditViewState.activeTab || 'LIVE', true);
     window.refreshAuditWorkspace();
+  };
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MODULE: PART 4 - SESSION INSPECTOR (TEO/PRAC PAC) & TRANSVERSE TEACHER/STUDENT REPORTS
+  // ═══════════════════════════════════════════════════════════════════════════
+  const inspectorModalState = {
+    materiaCodigo: '',
+    grupos: [],
+    sesionesRegistradas: [],
+    planTeoria: [],
+    planPractica: [],
+    activeGroupFilter: 'ALL',
+    activeSelectionKey: '',
+    rightTab: 'SESION', // 'SESION' | 'ACUMULADO'
+    acumuladoEstudiantes: [],
+    detalleActual: null
+  };
+
+  async function apiFetchReportsJson(url) {
+    const headers = Object.assign(
+      { 'Content-Type': 'application/json' },
+      typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {}
+    );
+    const resp = await fetch(url, { headers });
+    let json = {};
+    try { json = await resp.json(); } catch (e) {}
+    if (!resp.ok) {
+      throw new Error((json && (json.message || json.error)) || `Error HTTP ${resp.status}`);
+    }
+    return (json && json.data !== undefined) ? json.data : json;
+  }
+
+  window.openInspectorMateriaSesionModal = async function (opts) {
+    const o = typeof opts === 'string' ? { materiaCodigo: opts } : (opts || {});
+    const matCode = (o.materiaCodigo || '').trim();
+    if (!matCode) return;
+
+    inspectorModalState.materiaCodigo = matCode;
+    inspectorModalState.activeGroupFilter = (o.comision && o.tipoClase)
+      ? `${o.comision}::${o.docenteCi || ''}` : 'ALL';
+    inspectorModalState.activeSelectionKey = '';
+    inspectorModalState.rightTab = 'SESION';
+    inspectorModalState.detalleActual = null;
+    inspectorModalState.acumuladoEstudiantes = [];
+
+    window.openModal(`Inspector de Sesiones y Planificación: ${matCode}`, `
+      <div id="inspector-modal-root" class="space-y-4">
+        <div class="p-6 text-center text-xs text-slate-500">Cargando grupos, sesiones registradas y planificación Teórica / Práctica...</div>
+      </div>
+    `);
+
+    try {
+      const params = new URLSearchParams({ gestionCodigo: '2-2026' });
+      const data = await apiFetchReportsJson(`/api/v1/reportes/materia/${encodeURIComponent(matCode)}/sesiones?${params.toString()}`);
+      inspectorModalState.grupos = Array.isArray(data.grupos) ? data.grupos : [];
+      inspectorModalState.sesionesRegistradas = Array.isArray(data.sesionesRegistradas) ? data.sesionesRegistradas : [];
+      inspectorModalState.planTeoria = Array.isArray(data.planificacionTeoricaSesiones) ? data.planificacionTeoricaSesiones : [];
+      inspectorModalState.planPractica = Array.isArray(data.planificacionPracticaSesiones) ? data.planificacionPracticaSesiones : [];
+
+      if (inspectorModalState.activeGroupFilter !== 'ALL') {
+        const exists = inspectorModalState.grupos.some(g => `${g.comision}::${g.docenteCi || ''}` === inspectorModalState.activeGroupFilter);
+        if (!exists) inspectorModalState.activeGroupFilter = 'ALL';
+      }
+
+      // Also fetch semester 80% summary in parallel
+      apiFetchReportsJson(`/api/v1/asistencias/resumen/${encodeURIComponent(matCode)}?gestionCodigo=2-2026`)
+        .then(res => {
+          inspectorModalState.acumuladoEstudiantes = Array.isArray(res?.estudiantesResumen) ? res.estudiantesResumen : [];
+          if (inspectorModalState.rightTab === 'ACUMULADO') renderInspectorModalRightPane();
+        })
+        .catch(() => {});
+
+      renderInspectorModalShell(data, o.asistenciaSesionId || null, o.fecha || null, o.comision || null, o.tipoClase || null);
+    } catch (err) {
+      const root = document.getElementById('inspector-modal-root');
+      if (root) {
+        root.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 text-xs font-bold text-rose-700 dark:text-rose-300">Error cargando inspector de materia: ${escHtmlSafe(err.message || '')}</div>`;
+      }
+    }
+  };
+
+  function getFilteredInspectorSessions() {
+    const gFilter = inspectorModalState.activeGroupFilter;
+    let reg = inspectorModalState.sesionesRegistradas || [];
+    if (gFilter !== 'ALL') {
+      const [fCom, fDoc] = gFilter.split('::');
+      reg = reg.filter(s =>
+        (s.comision || '') === fCom &&
+        (!fDoc || !s.docenteCi || s.docenteCi === fDoc)
+      );
+    }
+    return reg;
+  }
+
+  function renderInspectorModalShell(metaData, initAsisId, initFecha, initCom, initTipo) {
+    const root = document.getElementById('inspector-modal-root');
+    if (!root) return;
+
+    const grupos = inspectorModalState.grupos || [];
+    const multiBadge = metaData.multiDocenteMateria
+      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">⚖️ Materia Multi-Docente (${grupos.length} grupos)</span>`
+      : '';
+
+    root.innerHTML = `
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded font-mono font-black text-xs bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${escHtmlSafe(metaData.materiaCodigo || '')}</span>
+              <h4 class="text-sm font-black text-slate-900 dark:text-white">${escHtmlSafe(metaData.materiaNombre || '')}</h4>
+              ${multiBadge}
+            </div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${escHtmlSafe(metaData.alcanceDescripcion || '')}</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="window.selectInspectorGroupFilter('ALL')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${inspectorModalState.activeGroupFilter === 'ALL' ? 'bg-[#4f39f6] text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}">Todos los grupos (${grupos.length})</button>
+            ${grupos.map(g => {
+              const gKey = `${g.comision}::${g.docenteCi || ''}`;
+              const active = inspectorModalState.activeGroupFilter === gKey;
+              return `<button type="button" onclick="window.selectInspectorGroupFilter('${escHtmlSafe(gKey)}')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${active ? 'bg-[#4f39f6] text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}">${escHtmlSafe(g.comision)} (${escHtmlSafe(g.componenteGeneral)}) • ${escHtmlSafe(g.docenteNombre || '')}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end pt-2 border-t border-slate-200 dark:border-slate-700">
+          <div class="md:col-span-8">
+            <label for="inspector-session-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Elegir Sesión Específica a Revisar</label>
+            <select id="inspector-session-select" onchange="window.loadSelectedInspectorSession(this.value)" class="w-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2 text-slate-900 dark:text-white cursor-pointer"></select>
+          </div>
+          <div class="md:col-span-4 flex items-center gap-1 justify-end">
+            <button type="button" id="btn-inspector-right-SESION" onclick="window.setInspectorRightTab('SESION')" class="px-2.5 py-2 rounded-xl text-[11px] font-bold bg-[#4f39f6] text-white cursor-pointer">Asistencia Sesión</button>
+            <button type="button" id="btn-inspector-right-ACUMULADO" onclick="window.setInspectorRightTab('ACUMULADO')" class="px-2.5 py-2 rounded-xl text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer">Acumulado 80%</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div id="inspector-left-planning-pane" class="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900 space-y-2.5 max-h-[54vh] overflow-y-auto custom-scrollbar">
+          <div class="text-xs text-slate-400">Selecciona una sesión para cargar su planificación Teórica o Práctica...</div>
+        </div>
+        <div id="inspector-right-attendance-pane" class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 max-h-[54vh] overflow-y-auto custom-scrollbar">
+          <div class="text-xs text-slate-400">Selecciona una sesión para ver la lista de asistencia o acumulado...</div>
+        </div>
+      </div>
+    `;
+
+    populateInspectorSessionDropdown(initAsisId, initFecha, initCom, initTipo);
+  }
+
+  function populateInspectorSessionDropdown(initAsisId, initFecha, initCom, initTipo) {
+    const sel = document.getElementById('inspector-session-select');
+    if (!sel) return;
+
+    const reg = getFilteredInspectorSessions();
+    const gFilter = inspectorModalState.activeGroupFilter;
+    let selectedCompFilter = null;
+    if (gFilter !== 'ALL') {
+      const gObj = (inspectorModalState.grupos || []).find(g => `${g.comision}::${g.docenteCi || ''}` === gFilter);
+      if (gObj) selectedCompFilter = gObj.componenteGeneral;
+    }
+
+    const opts = [];
+    reg.forEach((s) => {
+      const val = JSON.stringify({
+        kind: 'REG',
+        asistenciaSesionId: s.asistenciaSesionId || null,
+        seguimientoId: s.seguimientoId || null,
+        sesionMatriz7Id: s.sesionMatriz7Id || null,
+        fecha: s.fecha,
+        comision: s.comision,
+        tipoClase: s.tipoClase,
+        docenteCi: s.docenteCi || ''
+      });
+      const label = `📅 ${s.fecha} [${s.comision} • ${s.componenteGeneral}] ${s.tema ? '— ' + s.tema : ''} (P:${s.presentes} F:${s.faltas} A:${s.atrasos})`;
+      opts.push({ val, label, s });
+    });
+
+    if (!selectedCompFilter || selectedCompFilter === 'TEORICA') {
+      (inspectorModalState.planTeoria || []).forEach((p) => {
+        const val = JSON.stringify({
+          kind: 'PLAN',
+          sesionMatriz7Id: p.id,
+          fecha: p.fechaProgramada || null,
+          comision: 'TA-01',
+          tipoClase: 'TEORICA',
+          docenteCi: ''
+        });
+        opts.push({ val, label: `📘 Plan Teórico Sem.${p.semana} Ses.${p.nroSesion} (${p.fechaProgramada || 's/f'}) — ${p.unidadTematica || ''}`, p });
+      });
+    }
+
+    if (!selectedCompFilter || selectedCompFilter === 'PRACTICA') {
+      (inspectorModalState.planPractica || []).forEach((p) => {
+        const val = JSON.stringify({
+          kind: 'PLAN',
+          sesionMatriz7Id: p.id,
+          fecha: p.fechaProgramada || null,
+          comision: 'P-01',
+          tipoClase: 'PRACTICA',
+          docenteCi: ''
+        });
+        opts.push({ val, label: `🔬 Plan Práctico Sem.${p.semana} Ses.${p.nroSesion} (${p.fechaProgramada || 's/f'}) — ${p.unidadTematica || ''}`, p });
+      });
+    }
+
+    if (opts.length === 0) {
+      const gObj = gFilter !== 'ALL' ? (inspectorModalState.grupos || []).find(g => `${g.comision}::${g.docenteCi || ''}` === gFilter) : (inspectorModalState.grupos || [])[0];
+      const defVal = JSON.stringify({
+        kind: 'EMPTY',
+        fecha: null,
+        comision: gObj ? gObj.comision : (initCom || 'TA-01'),
+        tipoClase: gObj ? gObj.tipoClase : (initTipo || 'TEORICA'),
+        docenteCi: gObj ? (gObj.docenteCi || '') : ''
+      });
+      opts.push({ val: defVal, label: 'Sin sesiones registradas ni planificadas aún (Verificación de estado base)' });
+    }
+
+    sel.innerHTML = opts.map(o => `<option value="${escHtmlSafe(o.val)}">${escHtmlSafe(o.label)}</option>`).join('');
+
+    let chosenIndex = 0;
+    if (initAsisId) {
+      const idx = opts.findIndex(o => o.s && String(o.s.asistenciaSesionId) === String(initAsisId));
+      if (idx >= 0) chosenIndex = idx;
+    } else if (initFecha) {
+      const idx = opts.findIndex(o => o.s && o.s.fecha === initFecha && (!initCom || o.s.comision === initCom));
+      if (idx >= 0) chosenIndex = idx;
+    }
+    sel.selectedIndex = chosenIndex;
+    window.loadSelectedInspectorSession(sel.value);
+  }
+
+  window.selectInspectorGroupFilter = function (gKey) {
+    inspectorModalState.activeGroupFilter = gKey || 'ALL';
+    populateInspectorSessionDropdown(null, null, null, null);
+    // Re-style group chips
+    const root = document.getElementById('inspector-modal-root');
+    if (root) {
+      root.querySelectorAll('button[onclick*="selectInspectorGroupFilter"]').forEach(b => {
+        const isActive = (b.getAttribute('onclick') || '').includes(`'${gKey}'`);
+        b.className = isActive
+          ? 'px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer bg-[#4f39f6] text-white'
+          : 'px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300';
+      });
+    }
+  };
+
+  window.setInspectorRightTab = function (tab) {
+    inspectorModalState.rightTab = tab === 'ACUMULADO' ? 'ACUMULADO' : 'SESION';
+    ['SESION', 'ACUMULADO'].forEach(t => {
+      const btn = document.getElementById('btn-inspector-right-' + t);
+      if (btn) {
+        btn.className = t === inspectorModalState.rightTab
+          ? 'px-2.5 py-2 rounded-xl text-[11px] font-bold bg-[#4f39f6] text-white cursor-pointer'
+          : 'px-2.5 py-2 rounded-xl text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer';
+      }
+    });
+    renderInspectorModalRightPane();
+  };
+
+  window.loadSelectedInspectorSession = async function (rawJsonVal) {
+    const leftPane = document.getElementById('inspector-left-planning-pane');
+    if (leftPane) leftPane.innerHTML = `<div class="p-4 text-xs text-slate-500">Cargando planificación y ejecución de sesión...</div>`;
+    let spec = {};
+    try { spec = JSON.parse(rawJsonVal || '{}'); } catch (e) {}
+
+    try {
+      const params = new URLSearchParams({ gestionCodigo: '2-2026' });
+      if (spec.asistenciaSesionId) params.set('asistenciaSesionId', String(spec.asistenciaSesionId));
+      if (spec.seguimientoId) params.set('seguimientoId', String(spec.seguimientoId));
+      if (spec.sesionMatriz7Id) params.set('sesionMatriz7Id', String(spec.sesionMatriz7Id));
+      if (spec.fecha) params.set('fecha', String(spec.fecha));
+      if (spec.comision) params.set('comision', String(spec.comision));
+      if (spec.tipoClase) params.set('tipoClase', String(spec.tipoClase));
+      if (spec.docenteCi) params.set('docenteCi', String(spec.docenteCi));
+
+      const det = await apiFetchReportsJson(`/api/v1/reportes/materia/${encodeURIComponent(inspectorModalState.materiaCodigo)}/sesion-detalle?${params.toString()}`);
+      inspectorModalState.detalleActual = det;
+      renderInspectorModalLeftPane(det);
+      renderInspectorModalRightPane();
+    } catch (err) {
+      if (leftPane) leftPane.innerHTML = `<div class="p-3 rounded-lg bg-rose-50 text-xs font-bold text-rose-700">${escHtmlSafe(err.message || '')}</div>`;
+    }
+  };
+
+  function renderInspectorModalLeftPane(det) {
+    const pane = document.getElementById('inspector-left-planning-pane');
+    if (!pane || !det) return;
+
+    const isPrac = det.planificacionTipoAplicado === 'PLANIFICACION_PRACTICA';
+    const planBadge = isPrac
+      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300">🔬 PLANIFICACIÓN PRÁCTICA (${escHtmlSafe(det.comision || 'P')})</span>`
+      : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">📘 PLANIFICACIÓN TEÓRICA (${escHtmlSafe(det.comision || 'TA')})</span>`;
+
+    const sp = det.sesionPlanificada;
+    const seg = det.seguimientoClase;
+
+    let html = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        ${planBadge}
+        ${det.pacEstado ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">PAC ${escHtmlSafe(det.pacEstado)}</span>` : ''}
+      </div>
+    `;
+
+    if (det.tienePlanificacion && sp) {
+      const momentos = Array.isArray(sp.momentos) ? sp.momentos : [];
+      html += `
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-slate-800 space-y-1.5 text-xs">
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-500">
+            <span>Semana ${escHtmlSafe(String(sp.semana || '-'))} • Sesión ${escHtmlSafe(String(sp.nroSesion || '-'))}</span>
+            ${sp.fechaProgramada ? `<span class="font-mono">• ${escHtmlSafe(sp.fechaProgramada)}</span>` : ''}
+            ${sp.tipoSesion ? `<span>• ${escHtmlSafe(sp.tipoSesion)}</span>` : ''}
+          </div>
+          <div class="font-black text-slate-900 dark:text-white">${escHtmlSafe(sp.unidadTematica || '')}</div>
+          <div class="text-slate-700 dark:text-slate-300">${escHtmlSafe(sp.contenidoEspecifico || sp.objetivoSesion || '')}</div>
+          <div class="grid grid-cols-1 gap-1 text-[11px] pt-1">
+            ${sp.saberConceptual ? `<div><strong class="text-indigo-700 dark:text-indigo-300">Conceptual:</strong> ${escHtmlSafe(sp.saberConceptual)}</div>` : ''}
+            ${sp.saberProcedimental ? `<div><strong class="text-indigo-700 dark:text-indigo-300">Procedimental:</strong> ${escHtmlSafe(sp.saberProcedimental)}</div>` : ''}
+            ${sp.saberActitudinal ? `<div><strong class="text-indigo-700 dark:text-indigo-300">Actitudinal:</strong> ${escHtmlSafe(sp.saberActitudinal)}</div>` : ''}
+          </div>
+          <div class="text-[11px] pt-1 border-t border-slate-100 dark:border-slate-800">
+            <strong>Instrumento / Evidencia:</strong> ${escHtmlSafe(sp.instrumentoEvaluacion || 'N/A')} — ${escHtmlSafe(sp.evidenciaAprendizaje || '')}
+          </div>
+          ${momentos.length > 0 ? `
+            <div class="pt-1 space-y-1">
+              <div class="text-[10px] font-extrabold uppercase text-slate-400">Secuencia Didáctica (${momentos.length} momentos)</div>
+              ${momentos.map(m => `<div class="p-1.5 rounded bg-slate-50 dark:bg-slate-800 text-[11px]"><strong>${escHtmlSafe(m.tipoMomento)}</strong> (${m.duracionMin || 0}m): ${escHtmlSafe(m.actividadesDocente || m.actividadesEstudiante || '')}</div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 font-semibold">
+          No hay sesión ${isPrac ? 'Práctica' : 'Teórica'} cargada en Matriz 7 en PostgreSQL para esta asignatura/grupo todavía.
+        </div>
+      `;
+    }
+
+    if (seg) {
+      html += `
+        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">✓ Reporte de Seguimiento Docente</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800">${escHtmlSafe(seg.estadoCumplimiento || '')}</span>
+          </div>
+          <div><strong>Tema ejecutado:</strong> ${escHtmlSafe(seg.temaEjecutado || '')}</div>
+          <div class="flex flex-wrap gap-1.5 text-[10px]">
+            <span>Saberes: ${seg.saberesCumplidos ? '✅' : '❌'}</span>
+            <span>Instrumentos: ${seg.instrumentosCumplidos ? '✅' : '❌'}</span>
+            <span>Intro: ${seg.secuenciaIntroduccion ? '✅' : '❌'}</span>
+            <span>Desarrollo: ${seg.secuenciaCuerpo ? '✅' : '❌'}</span>
+            <span>Cierre: ${seg.secuenciaCierre ? '✅' : '❌'}</span>
+          </div>
+          ${seg.motivoDificultad ? `<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">⚠️ Dificultad: ${escHtmlSafe(seg.motivoDificultad)}</div>` : ''}
+          ${seg.observacionesDocente ? `<div class="text-[11px] text-slate-500">Obs.: ${escHtmlSafe(seg.observacionesDocente)}</div>` : ''}
+        </div>
+      `;
+    } else {
+      html += `<div class="text-[11px] text-slate-500 italic">El docente aún no registró seguimiento de clase para esta fecha/comisión.</div>`;
+    }
+
+    pane.innerHTML = html;
+  }
+
+  function renderInspectorModalRightPane() {
+    const pane = document.getElementById('inspector-right-attendance-pane');
+    if (!pane) return;
+
+    if (inspectorModalState.rightTab === 'ACUMULADO') {
+      const list = inspectorModalState.acumuladoEstudiantes || [];
+      if (list.length === 0) {
+        pane.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No existen registros reales de asistencia en el semestre para esta asignatura todavía.</div>`;
+        return;
+      }
+      pane.innerHTML = `
+        <div class="text-[11px] font-black uppercase text-slate-500 mb-2">Acumulado Semestral 80% (${list.length} estudiantes)</div>
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-700">
+            <tr><th class="py-2 px-2">Estudiante</th><th class="py-2 px-1 text-center">P/F/A/L</th><th class="py-2 px-2 text-right">%</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${list.map(e => `
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-1.5 px-2">
+                  <button type="button" onclick="window.openReporteEstudianteQuick('${escHtmlSafe(e.estudianteCodigo)}')" class="text-left font-semibold text-slate-900 dark:text-white hover:text-[#4f39f6] hover:underline cursor-pointer">${escHtmlSafe(e.estudianteNombre)}</button>
+                  <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(e.estudianteCodigo)}</div>
+                </td>
+                <td class="py-1.5 px-1 text-center font-mono text-[11px]">${e.presentes||0}/${e.faltas||0}/${e.atrasos||0}/${e.licencias||0}</td>
+                <td class="py-1.5 px-2 text-right font-mono font-black ${(e.porcentajeAsistencia||0) >= 80 ? 'text-emerald-600' : 'text-rose-600'}">${(e.porcentajeAsistencia||0).toFixed(1)}%</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      return;
+    }
+
+    const asis = inspectorModalState.detalleActual?.asistenciaSesion;
+    if (!asis || !Array.isArray(asis.estudiantes) || asis.estudiantes.length === 0) {
+      pane.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No hay llamado de lista registrado para esta sesión puntual. El docente debe guardar la asistencia desde su Carpeta Docente.</div>`;
+      return;
+    }
+
+    const ests = asis.estudiantes;
+    pane.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <div>
+          <div class="text-[11px] font-black uppercase text-slate-700 dark:text-slate-200">Nómina de Esta Sesión (${asis.fecha})</div>
+          <div class="text-[10px] text-slate-500">Registrado por: ${escHtmlSafe(asis.docenteNombre || asis.registradoPor || '')} • Grupo ${escHtmlSafe(asis.comision || '')}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold">${ests.length} alumnos</span>
+      </div>
+      <table class="w-full text-left text-xs border-collapse">
+        <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-700">
+          <tr><th class="py-2 px-2">Estudiante</th><th class="py-2 px-2 text-center">Estado</th><th class="py-2 px-2">Obs.</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          ${ests.map(e => {
+            const st = e.estado || 'PRESENTE';
+            const cls = st === 'PRESENTE' ? 'bg-emerald-100 text-emerald-800' : (st === 'FALTA' ? 'bg-rose-100 text-rose-800' : (st === 'ATRASO' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'));
+            return `
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-1.5 px-2">
+                  <button type="button" onclick="window.openReporteEstudianteQuick('${escHtmlSafe(e.estudianteCodigo)}')" class="text-left font-semibold text-slate-900 dark:text-white hover:text-[#4f39f6] hover:underline cursor-pointer">${escHtmlSafe(e.estudianteNombre)}</button>
+                  <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(e.estudianteCodigo)}</div>
+                </td>
+                <td class="py-1.5 px-2 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-black ${cls}">${escHtmlSafe(st)}</span></td>
+                <td class="py-1.5 px-2 text-[11px] text-slate-500">${escHtmlSafe(e.observacion || '—')}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // ── Transverse Workspaces: Reporte Docente & Reporte Estudiante ────────────
+  const repWorkspaceState = {
+    docente: { scope: null, sedeId: null, career: 'ALL', q: '', list: [], detail: null, lastContainerId: null },
+    estudiante: { scope: null, sedeId: null, career: 'ALL', q: '', list: [], detail: null, lastContainerId: null }
+  };
+
+  function buildScopeFilterBarHtml(kind, scopeMeta, stateObj) {
+    const sedeDisabled = scopeMeta.sedeLocked ? 'disabled' : '';
+    const careerDisabled = scopeMeta.careerLocked ? 'disabled' : '';
+    const carreras = Array.isArray(scopeMeta.carrerasDisponibles) ? scopeMeta.carrerasDisponibles : [];
+    const activeCar = scopeMeta.careerLocked ? (carreras[0] || stateObj.career || 'ALL') : (stateObj.career || 'ALL');
+    const placeholder = kind === 'docente' ? 'Buscar docente por CI, nombre o materia...' : 'Buscar estudiante por código o nombre...';
+
+    return `
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-black text-slate-900 dark:text-white">${kind === 'docente' ? '👤 Reporte Transversal por Docente' : '🎓 Reporte Transversal por Estudiante'}</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escHtmlSafe(scopeMeta.alcanceDescripcion || '')}</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-[#4f39f6] border border-indigo-200 dark:border-indigo-800">Alcance: ${escHtmlSafe(scopeMeta.alcance || '')}</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+          <div class="${scopeMeta.sedeLocked ? 'hidden' : ''}">
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Sede</label>
+            <select ${sedeDisabled} onchange="window.onReportScopeChange('${kind}', 'sede', this.value)" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2">
+              <option value="" ${!stateObj.sedeId ? 'selected' : ''}>Todas las Sedes</option>
+              <option value="1" ${String(stateObj.sedeId) === '1' ? 'selected' : ''}>Cochabamba (CBB)</option>
+              <option value="2" ${String(stateObj.sedeId) === '2' ? 'selected' : ''}>La Paz (LPZ)</option>
+              <option value="3" ${String(stateObj.sedeId) === '3' ? 'selected' : ''}>El Alto (EAL)</option>
+              <option value="4" ${String(stateObj.sedeId) === '4' ? 'selected' : ''}>Cobija (CBJ)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Carrera</label>
+            <select ${careerDisabled} onchange="window.onReportScopeChange('${kind}', 'career', this.value)" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2">
+              ${!scopeMeta.careerLocked ? `<option value="ALL" ${activeCar === 'ALL' ? 'selected' : ''}>Todas las carreras autorizadas (${carreras.length})</option>` : ''}
+              ${carreras.map(c => `<option value="${escHtmlSafe(c)}" ${activeCar === c ? 'selected' : ''}>${escHtmlSafe(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Buscar</label>
+            <div class="flex gap-2">
+              <input type="text" id="rep-${kind}-search-input" value="${escHtmlSafe(stateObj.q || '')}" placeholder="${placeholder}" onkeydown="if(event.key==='Enter'){window.runTransverseSearch('${kind}');}" class="flex-1 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-[#4f39f6]">
+              <button type="button" onclick="window.runTransverseSearch('${kind}')" class="px-4 py-2 rounded-xl bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs cursor-pointer">Buscar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div id="rep-${kind}-list-col" class="lg:col-span-4 space-y-2 max-h-[640px] overflow-y-auto custom-scrollbar pr-1"></div>
+        <div id="rep-${kind}-detail-col" class="lg:col-span-8 space-y-3"></div>
+      </div>
+    `;
+  }
+
+  window.mountReportesDocenteWorkspace = async function (containerId, opts = {}) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const st = repWorkspaceState.docente;
+    st.lastContainerId = containerId;
+    if (opts.sedeId !== undefined) st.sedeId = opts.sedeId;
+    if (opts.careerCode) st.career = opts.careerCode;
+
+    el.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">Cargando módulo transversal de docentes...</div>`;
+    try {
+      const p = new URLSearchParams();
+      if (st.sedeId) p.set('sedeId', String(st.sedeId));
+      if (st.career && st.career !== 'ALL') p.set('carreraCodigo', st.career);
+      const scope = await apiFetchReportsJson(`/api/v1/reportes/alcance?${p.toString()}`);
+      st.scope = scope;
+      if (scope.careerLocked && Array.isArray(scope.carrerasDisponibles) && scope.carrerasDisponibles[0]) {
+        st.career = scope.carrerasDisponibles[0];
+      }
+      el.innerHTML = buildScopeFilterBarHtml('docente', scope, st);
+      await window.runTransverseSearch('docente');
+      if (opts.autoSelectDocenteCi) {
+        await window.loadReporteDocenteDetail(opts.autoSelectDocenteCi);
+      }
+    } catch (err) {
+      el.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-xs font-bold text-rose-700">${escHtmlSafe(err.message || '')}</div>`;
+    }
+  };
+
+  window.mountReportesEstudianteWorkspace = async function (containerId, opts = {}) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const st = repWorkspaceState.estudiante;
+    st.lastContainerId = containerId;
+    if (opts.sedeId !== undefined) st.sedeId = opts.sedeId;
+    if (opts.careerCode) st.career = opts.careerCode;
+
+    el.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">Cargando módulo transversal de estudiantes...</div>`;
+    try {
+      const p = new URLSearchParams();
+      if (st.sedeId) p.set('sedeId', String(st.sedeId));
+      if (st.career && st.career !== 'ALL') p.set('carreraCodigo', st.career);
+      const scope = await apiFetchReportsJson(`/api/v1/reportes/alcance?${p.toString()}`);
+      st.scope = scope;
+      if (scope.careerLocked && Array.isArray(scope.carrerasDisponibles) && scope.carrerasDisponibles[0]) {
+        st.career = scope.carrerasDisponibles[0];
+      }
+      el.innerHTML = buildScopeFilterBarHtml('estudiante', scope, st);
+      await window.runTransverseSearch('estudiante');
+      if (opts.autoSelectEstCodigo) {
+        await window.loadReporteEstudianteDetail(opts.autoSelectEstCodigo);
+      }
+    } catch (err) {
+      el.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-xs font-bold text-rose-700">${escHtmlSafe(err.message || '')}</div>`;
+    }
+  };
+
+  window.onReportScopeChange = function (kind, field, value) {
+    const st = repWorkspaceState[kind];
+    if (!st) return;
+    if (field === 'sede') {
+      st.sedeId = value ? Number(value) : null;
+      st.career = 'ALL';
+      const fn = kind === 'docente' ? window.mountReportesDocenteWorkspace : window.mountReportesEstudianteWorkspace;
+      fn(st.lastContainerId, { sedeId: st.sedeId, careerCode: 'ALL' });
+    } else if (field === 'career') {
+      st.career = value || 'ALL';
+      window.runTransverseSearch(kind);
+    }
+  };
+
+  window.runTransverseSearch = async function (kind) {
+    const st = repWorkspaceState[kind];
+    if (!st) return;
+    const qInput = document.getElementById(`rep-${kind}-search-input`);
+    if (qInput) st.q = qInput.value.trim();
+
+    const listEl = document.getElementById(`rep-${kind}-list-col`);
+    const detEl = document.getElementById(`rep-${kind}-detail-col`);
+    if (listEl) listEl.innerHTML = `<div class="p-4 text-xs text-slate-400">Buscando...</div>`;
+
+    try {
+      const p = new URLSearchParams({ gestionCodigo: '2-2026' });
+      if (st.sedeId) p.set('sedeId', String(st.sedeId));
+      if (st.career && st.career !== 'ALL') p.set('carreraCodigo', st.career);
+      if (st.q) p.set('q', st.q);
+
+      if (kind === 'docente') {
+        const res = await apiFetchReportsJson(`/api/v1/reportes/docentes/buscar?${p.toString()}`);
+        const list = Array.isArray(res.docentes) ? res.docentes : [];
+        st.list = list;
+        if (!listEl) return;
+        if (list.length === 0) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">Sin docentes coincidentes en este alcance.</div>`;
+          if (detEl) detEl.innerHTML = '';
+          return;
+        }
+        listEl.innerHTML = list.map(d => `
+          <button type="button" onclick="window.loadReporteDocenteDetail('${escHtmlSafe(d.docenteCi || d.docenteNombre)}')" class="w-full text-left p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#4f39f6] transition-all cursor-pointer space-y-1">
+            <div class="font-black text-xs text-slate-900 dark:text-white">${escHtmlSafe(d.docenteNombre || '')}</div>
+            <div class="text-[10px] font-mono text-slate-400">CI: ${escHtmlSafe(d.docenteCi || 'S/N')} • ${escHtmlSafe((d.carreras || []).join(', '))}</div>
+            <div class="flex flex-wrap gap-1.5 text-[10px] pt-1">
+              <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">${d.materiasCount} mat.</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">${d.gruposTeoricosCount} TA / ${d.gruposPracticosCount} PR</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">${d.sesionesAsistenciaCount} asist.</span>
+            </div>
+          </button>
+        `).join('');
+        if (!st.detail && detEl) {
+          detEl.innerHTML = `<div class="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-400">Selecciona un docente de la lista (${list.length} encontrados) para ver todas sus materias y grupos Teóricos/Prácticos.</div>`;
+        }
+      } else {
+        const res = await apiFetchReportsJson(`/api/v1/reportes/estudiantes/buscar?${p.toString()}`);
+        const list = Array.isArray(res.estudiantes) ? res.estudiantes : [];
+        st.list = list;
+        if (!listEl) return;
+        if (list.length === 0) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">No se encontraron estudiantes con registros reales de asistencia en este alcance todavía.</div>`;
+          if (detEl) detEl.innerHTML = '';
+          return;
+        }
+        listEl.innerHTML = list.map(e => `
+          <button type="button" onclick="window.loadReporteEstudianteDetail('${escHtmlSafe(e.estudianteCodigo)}')" class="w-full text-left p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#4f39f6] transition-all cursor-pointer space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-black text-xs text-slate-900 dark:text-white">${escHtmlSafe(e.estudianteNombre || '')}</span>
+              <span class="text-xs font-mono font-black ${(e.porcentajeGlobal || 0) >= 80 ? 'text-emerald-600' : 'text-rose-600'}">${(e.porcentajeGlobal || 0).toFixed(1)}%</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(e.estudianteCodigo)} • ${escHtmlSafe(e.carreraCodigo || '')}</div>
+            <div class="text-[10px] text-slate-500">${e.materiasCount} materia(s) • P:${e.presentes} F:${e.faltas} A:${e.atrasos} L:${e.licencias}</div>
+          </button>
+        `).join('');
+        if (!st.detail && detEl) {
+          detEl.innerHTML = `<div class="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-400">Selecciona un estudiante (${list.length} encontrados) para ver su asistencia en todas sus materias.</div>`;
+        }
+      }
+    } catch (err) {
+      if (listEl) listEl.innerHTML = `<div class="p-3 rounded-xl bg-rose-50 text-xs font-bold text-rose-700">${escHtmlSafe(err.message || '')}</div>`;
+    }
+  };
+
+  window.loadReporteDocenteDetail = async function (docenteCi) {
+    const st = repWorkspaceState.docente;
+    const detEl = document.getElementById('rep-docente-detail-col');
+    if (detEl) detEl.innerHTML = `<div class="p-6 text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border">Cargando ficha transversal del docente...</div>`;
+    try {
+      const p = new URLSearchParams({ gestionCodigo: '2-2026' });
+      if (st.sedeId) p.set('sedeId', String(st.sedeId));
+      if (st.career && st.career !== 'ALL') p.set('carreraCodigo', st.career);
+      const d = await apiFetchReportsJson(`/api/v1/reportes/docentes/${encodeURIComponent(docenteCi)}?${p.toString()}`);
+      st.detail = d;
+      if (!detEl) return;
+
+      const k = d.kpis || {};
+      const carga = Array.isArray(d.cargaAcademica) ? d.cargaAcademica : [];
+      detEl.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <h4 class="text-base font-black text-slate-900 dark:text-white">${escHtmlSafe(d.docenteNombre || '')}</h4>
+              <div class="text-xs text-slate-500">CI: <span class="font-mono font-bold">${escHtmlSafe(d.docenteCi || '')}</span> • ${escHtmlSafe(d.alcanceDescripcion || '')}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-800 text-xs font-black">${k.totalMaterias || 0} Materias</span>
+              <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 text-xs font-black">${k.gruposTeoricos || 0} TA / ${k.gruposPracticos || 0} PR</span>
+              <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-black">${k.totalSesionesAsistencia || 0} Asistencias</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-700">
+                <tr>
+                  <th class="py-2.5 px-3">Asignatura & Carrera</th>
+                  <th class="py-2.5 px-2 text-center">Grupo / Tipo</th>
+                  <th class="py-2.5 px-3">Docencia Compartida</th>
+                  <th class="py-2.5 px-2 text-center">Asist. / Prom.</th>
+                  <th class="py-2.5 px-2 text-center">Seg. PAC</th>
+                  <th class="py-2.5 px-3 text-right">Sesiones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${carga.map(c => `
+                  <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="py-2.5 px-3">
+                      <div class="font-mono font-bold text-[#4f39f6]">${escHtmlSafe(c.materiaCodigo)} <span class="text-[10px] text-slate-400">(${escHtmlSafe(c.carreraCodigo)})</span></div>
+                      <div class="font-bold text-slate-900 dark:text-white">${escHtmlSafe(c.materiaNombre)}</div>
+                      ${c.campus ? `<div class="text-[10px] text-slate-400">${escHtmlSafe(c.campus)}</div>` : ''}
+                    </td>
+                    <td class="py-2.5 px-2 text-center">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${c.componenteGeneral === 'TEORICA' ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700'}">${escHtmlSafe(c.comision)} • ${escHtmlSafe(c.componenteGeneral)}</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-[11px]">
+                      ${c.multiDocenteMateria
+                        ? `<span class="font-bold text-sky-700">Multi-docente</span><div class="text-[10px] text-slate-400">${escHtmlSafe((c.otrosDocentesGrupos || []).slice(0, 2).join(', '))}</div>`
+                        : `<span class="text-slate-500">${c.modoDocenciaMateria === 'MISMO_DOCENTE_TEO_PRAC' ? 'Mismo doc. Teo+Prác' : 'Docente único'}</span>`}
+                    </td>
+                    <td class="py-2.5 px-2 text-center font-mono">
+                      <strong>${c.sesionesAsistenciaCount || 0}</strong> ses.
+                      <div class="text-[10px] text-slate-400">${(c.sesionesAsistenciaCount || 0) > 0 ? (c.porcentajeAsistenciaPromedio || 0).toFixed(1) + '%' : '—'}</div>
+                    </td>
+                    <td class="py-2.5 px-2 text-center font-mono">
+                      <strong>${c.seguimientosCount || 0}</strong> seg.
+                      <div class="text-[10px] text-slate-400">${(c.seguimientosCount || 0) > 0 ? (c.cumplimientoSeguimientoPct || 0).toFixed(0) + '%' : '—'}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-right">
+                      <button type="button" onclick="window.openInspectorMateriaSesionModal({materiaCodigo:'${escHtmlSafe(c.materiaCodigo)}',comision:'${escHtmlSafe(c.comision)}',tipoClase:'${escHtmlSafe(c.tipoClase)}',docenteCi:'${escHtmlSafe(d.docenteCi || '')}'})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white font-bold text-[11px] cursor-pointer">Ver Sesiones</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      if (detEl) detEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-xs font-bold text-rose-700">${escHtmlSafe(err.message || '')}</div>`;
+    }
+  };
+
+  window.loadReporteEstudianteDetail = async function (estCodigo) {
+    const st = repWorkspaceState.estudiante;
+    const detEl = document.getElementById('rep-estudiante-detail-col');
+    if (detEl) detEl.innerHTML = `<div class="p-6 text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border">Cargando reporte transversal del estudiante...</div>`;
+    try {
+      const p = new URLSearchParams({ gestionCodigo: '2-2026' });
+      if (st.sedeId) p.set('sedeId', String(st.sedeId));
+      if (st.career && st.career !== 'ALL') p.set('carreraCodigo', st.career);
+      const e = await apiFetchReportsJson(`/api/v1/reportes/estudiantes/${encodeURIComponent(estCodigo)}?${p.toString()}`);
+      st.detail = e;
+      if (!detEl) return;
+
+      const k = e.kpis || {};
+      const mats = Array.isArray(e.materias) ? e.materias : [];
+      detEl.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <h4 class="text-base font-black text-slate-900 dark:text-white">${escHtmlSafe(e.estudianteNombre || '')}</h4>
+              <div class="text-xs text-slate-500">Código: <span class="font-mono font-bold">${escHtmlSafe(e.estudianteCodigo || '')}</span> • ${escHtmlSafe(e.alcanceDescripcion || '')}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs font-black">
+              <span class="px-2.5 py-1 rounded-xl ${(k.porcentajeGlobal || 0) >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'} font-mono">Global: ${(k.porcentajeGlobal || 0).toFixed(1)}%</span>
+              <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800">P:${k.presentes||0} F:${k.faltas||0} A:${k.atrasos||0} L:${k.licencias||0}</span>
+            </div>
+          </div>
+
+          ${mats.length === 0 ? `<div class="p-4 text-xs text-slate-400">Sin asignaturas registradas para este estudiante dentro de tu alcance.</div>` : mats.map(m => `
+            <div class="p-3.5 rounded-xl border ${m.enRiesgo ? 'border-rose-200 bg-rose-50/30 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-800'} space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-mono font-bold text-xs text-[#4f39f6]">${escHtmlSafe(m.materiaCodigo)}</span>
+                  <span class="font-black text-xs text-slate-900 dark:text-white">${escHtmlSafe(m.materiaNombre)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800">${escHtmlSafe(m.comision)} • ${escHtmlSafe(m.componenteGeneral)}</span>
+                  <div class="text-[11px] text-slate-500">Docente: ${escHtmlSafe(m.docenteNombre || '')} • P:${m.presentes} F:${m.faltas} A:${m.atrasos} L:${m.licencias}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-sm font-mono font-black ${(m.porcentajeAsistencia || 0) >= 80 ? 'text-emerald-600' : 'text-rose-600'}">${(m.porcentajeAsistencia || 0).toFixed(1)}%</div>
+                  <div class="text-[10px] ${m.enRiesgo ? 'text-rose-700 font-bold' : 'text-emerald-600'}">${m.enRiesgo ? `⚠️ Riesgo (${m.faltasConsecutivas} faltas seg.)` : '✓ Habilitado'}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${(m.sesionesDetalle || []).slice(0, 12).map(sd => {
+                  const badgeCls = sd.estado === 'PRESENTE' ? 'bg-emerald-100 text-emerald-800' : (sd.estado === 'FALTA' ? 'bg-rose-100 text-rose-800' : (sd.estado === 'ATRASO' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'));
+                  return `<button type="button" onclick="window.openInspectorMateriaSesionModal({materiaCodigo:'${escHtmlSafe(m.materiaCodigo)}',asistenciaSesionId:${sd.asistenciaSesionId || 'null'},fecha:'${escHtmlSafe(sd.fecha)}',comision:'${escHtmlSafe(sd.comision)}',tipoClase:'${escHtmlSafe(sd.tipoClase)}'})" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold ${badgeCls} hover:opacity-80 cursor-pointer" title="${escHtmlSafe(sd.tema || sd.estado)}">${escHtmlSafe(sd.fecha)} (${escHtmlSafe(sd.estado.slice(0,1))})</button>`;
+                }).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (err) {
+      if (detEl) detEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-xs font-bold text-rose-700">${escHtmlSafe(err.message || '')}</div>`;
+    }
+  };
+
+  window.openReporteDocenteQuick = function (docenteCi) {
+    if (typeof window.closeModal === 'function') window.closeModal();
+    const view3Visible = !document.getElementById('view3')?.classList.contains('hidden');
+    if (view3Visible && typeof window.setAuditActiveTab === 'function') {
+      window.setAuditActiveTab('REPORTE_DOCENTE', true);
+      window.mountReportesDocenteWorkspace('audit-panel-reporte-docente', { sedeId: auditViewState.sedeId, autoSelectDocenteCi: docenteCi });
+      return;
+    }
+    if (typeof window.switchView === 'function') window.switchView('view2');
+    if (typeof window.setSupervisionActiveTab === 'function') {
+      window.setSupervisionActiveTab('REPORTE_DOCENTE', { autoSelectDocenteCi: docenteCi });
+    }
+  };
+
+  window.openReporteEstudianteQuick = function (estCodigo) {
+    if (typeof window.closeModal === 'function') window.closeModal();
+    const view3Visible = !document.getElementById('view3')?.classList.contains('hidden');
+    if (view3Visible && typeof window.setAuditActiveTab === 'function') {
+      window.setAuditActiveTab('REPORTE_ESTUDIANTE', true);
+      window.mountReportesEstudianteWorkspace('audit-panel-reporte-estudiante', { sedeId: auditViewState.sedeId, autoSelectEstCodigo: estCodigo });
+      return;
+    }
+    if (typeof window.switchView === 'function') window.switchView('view2');
+    if (typeof window.setSupervisionActiveTab === 'function') {
+      window.setSupervisionActiveTab('REPORTE_ESTUDIANTE', { autoSelectEstCodigo: estCodigo });
+    }
   };
 
   // Initial check on load: run checkInitialAuth immediately to restore view/session without delay

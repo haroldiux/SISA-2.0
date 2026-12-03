@@ -28,6 +28,7 @@ public class ScuPacRequest extends ScuPacDto {
             this.setCargaHorariaTotal(dto.getCargaHorariaTotal());
             this.setSesionesSemanales(dto.getSesionesSemanales());
             this.setHorasTeoricasPracticas(dto.getHorasTeoricasPracticas());
+            this.setDocenteCi(dto.getDocenteCi());
             this.setNombreDocente(dto.getNombreDocente());
             this.setEmailDocente(dto.getEmailDocente());
             this.setFormacionDocente(dto.getFormacionDocente());

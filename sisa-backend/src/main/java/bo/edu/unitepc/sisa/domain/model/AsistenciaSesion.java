@@ -53,6 +53,18 @@ public class AsistenciaSesion {
     @Column(name = "registrado_por", nullable = false, length = 100)
     private String registradoPor;
 
+    @Column(name = "docente_ci", length = 30)
+    private String docenteCi;
+
+    @Column(name = "docente_nombre", length = 150)
+    private String docenteNombre;
+
+    @Column(name = "carrera_codigo", length = 30)
+    private String carreraCodigo;
+
+    @Column(name = "sesion_matriz7_id")
+    private Long sesionMatriz7Id;
+
     @Column(name = "creado_en", nullable = false)
     private OffsetDateTime creadoEn = OffsetDateTime.now();
 

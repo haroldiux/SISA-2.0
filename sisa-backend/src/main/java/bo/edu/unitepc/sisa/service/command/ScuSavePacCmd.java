@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -43,13 +44,49 @@ public class ScuSavePacCmd {
 
     @Transactional
     public ScuPacResponse execute(ScuPacRequest request) {
-        AsignacionDocente asignacion = this.asignacionRepository.findById(request.getAsignacionId())
-                .orElseThrow(() -> new ScuException("ASIGNACION_NOT_FOUND", "Asignación no encontrada", HttpStatus.NOT_FOUND));
+        String normalizedPacType = normalizePacType(request.getPacType());
 
-        Pac pac = this.pacRepository.findByAsignacionId(asignacion.getId())
-                .orElse(new Pac());
+        AsignacionDocente asignacion = null;
+        if (request.getAsignacionId() != null) {
+            Optional<AsignacionDocente> asigOpt = this.asignacionRepository.findById(request.getAsignacionId());
+            if (asigOpt.isPresent()) {
+                asignacion = asigOpt.get();
+            } else if (!hasText(request.getCodigoAsignatura())) {
+                throw new ScuException("ASIGNACION_NOT_FOUND", "Asignación no encontrada", HttpStatus.NOT_FOUND);
+            }
+        } else if (!hasText(request.getCodigoAsignatura())) {
+            throw new ScuException("ASIGNACION_NOT_FOUND", "Asignación o código de asignatura requerido", HttpStatus.NOT_FOUND);
+        }
 
+        String matCode = hasText(request.getCodigoAsignatura())
+                ? request.getCodigoAsignatura().trim().toUpperCase()
+                : (asignacion != null && asignacion.getAsignatura() != null ? asignacion.getAsignatura().getCodigo().toUpperCase() : null);
+        String docCi = hasText(request.getDocenteCi())
+                ? request.getDocenteCi().trim()
+                : (asignacion != null && asignacion.getDocente() != null ? asignacion.getDocente().getCi() : null);
+        String carCode = hasText(request.getCarrera())
+                ? request.getCarrera().trim().toUpperCase()
+                : (asignacion != null && asignacion.getCarrera() != null ? asignacion.getCarrera().getCodigo().toUpperCase() : null);
+
+        Optional<Pac> existingOpt = Optional.empty();
+        if (asignacion != null) {
+            existingOpt = this.pacRepository.findFirstByAsignacionIdAndPacTypeIgnoreCase(asignacion.getId(), normalizedPacType);
+            if (existingOpt.isEmpty() && "TEORICO".equals(normalizedPacType)) {
+                existingOpt = this.pacRepository.findByAsignacionId(asignacion.getId())
+                        .filter(p -> !"PRACTICO".equalsIgnoreCase(p.getPacType()));
+            }
+        }
+        if (existingOpt.isEmpty() && hasText(matCode) && hasText(docCi)) {
+            existingOpt = this.pacRepository.findFirstByMateriaCodigoIgnoreCaseAndDocenteCiIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(
+                    matCode, docCi, normalizedPacType);
+        }
+
+        Pac pac = existingOpt.orElse(new Pac());
         pac.setAsignacion(asignacion);
+        pac.setPacType(normalizedPacType);
+        if (hasText(matCode)) pac.setMateriaCodigo(matCode);
+        if (hasText(docCi)) pac.setDocenteCi(docCi);
+        if (hasText(carCode)) pac.setCarreraCodigo(carCode);
         if (pac.getEstado() == null || EstadoPlanificacion.OBSERVADO.equals(pac.getEstado())) {
             pac.setEstado(EstadoPlanificacion.BORRADOR);
         }
@@ -59,6 +96,8 @@ public class ScuSavePacCmd {
         pac.setNormasCurso(request.getNormasCurso());
         pac.setActualizadoEn(OffsetDateTime.now());
 
+        TipoSesion defaultTipoSesion = "PRACTICO".equals(normalizedPacType) ? TipoSesion.PRACTICA : TipoSesion.TEORICA;
+
         // Update Sesiones Matriz 7
         pac.getSesiones().clear();
         if (request.getMatriz7() != null) {
@@ -67,7 +106,7 @@ public class ScuSavePacCmd {
                 s.setSemana(sDto.getSemana() != null ? sDto.getSemana() : 1);
                 s.setNroSesion(sDto.getNroSesion() != null ? sDto.getNroSesion() : 1);
                 s.setFechaProgramada(sDto.getFechaProgramada() != null ? sDto.getFechaProgramada() : LocalDate.now());
-                s.setTipoSesion(sDto.getTipoSesion() != null ? sDto.getTipoSesion() : TipoSesion.TEORICA);
+                s.setTipoSesion(sDto.getTipoSesion() != null ? sDto.getTipoSesion() : defaultTipoSesion);
                 s.setUnidadTematica(sDto.getUnidadTematica() != null ? sDto.getUnidadTematica() : "");
                 s.setContenidoEspecifico(sDto.getContenidoEspecifico() != null ? sDto.getContenidoEspecifico() : "");
                 s.setSaberConceptual(sDto.getSaberConceptual() != null ? sDto.getSaberConceptual() : "");
@@ -83,6 +122,17 @@ public class ScuSavePacCmd {
 
         Pac saved = this.pacRepository.save(pac);
         return this._mapToResponse(saved);
+    }
+
+    private static String normalizePacType(String raw) {
+        if (raw == null || raw.isBlank()) return "TEORICO";
+        String u = raw.trim().toUpperCase();
+        if (u.contains("PRAC")) return "PRACTICO";
+        return "TEORICO";
+    }
+
+    private static boolean hasText(String s) {
+        return s != null && !s.trim().isEmpty();
     }
 
     private ScuPacResponse _mapToResponse(Pac p) {
@@ -107,7 +157,7 @@ public class ScuSavePacCmd {
 
         return ScuPacResponse.builder()
                 .id(p.getId())
-                .asignacionId(p.getAsignacion().getId())
+                .asignacionId(p.getAsignacion() != null ? p.getAsignacion().getId() : null)
                 .estado(p.getEstado())
                 .seccionesIdentificacion(p.getSeccionesIdentificacion())
                 .estrategiasMetodologicas(p.getEstrategiasMetodologicas())
