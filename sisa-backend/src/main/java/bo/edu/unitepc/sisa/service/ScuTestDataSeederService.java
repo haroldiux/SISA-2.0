@@ -415,7 +415,7 @@ public class ScuTestDataSeederService {
         }
 
         // 3 CARSIS targets (VERDE, AMARILLO, ROJO + ESCALACION) + 2 CARMED multi-docente Teo/Pra + cross-branch audits
-        auditoriasCreadas += seedCrossBranchAudits(allSeaCarreras, seaMatById, gruposByMatId, allSeaGrupos);
+        auditoriasCreadas += seedCrossBranchAudits(gestionCod, allSeaCarreras, seaMatById, gruposByMatId, allSeaGrupos);
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("status", "seeded");
@@ -642,6 +642,7 @@ public class ScuTestDataSeederService {
     }
 
     private int seedCrossBranchAudits(
+            String gestionCod,
             List<SeaCarrera> seaCarreras,
             Map<String, SeaMateria> seaMatById,
             Map<String, List<SeaGrupo>> gruposByMatId,
@@ -650,6 +651,41 @@ public class ScuTestDataSeederService {
         Set<String> coveredSedes = new HashSet<>();
         coveredSedes.add("CBB");
         coveredSedes.add("CBA");
+
+        if (this.grupoCatalogService != null) {
+            for (String secCode : List.of("LPZ", "EAL", "CBJ", "STC", "IVI")) {
+                Optional<Sede> optSede = this.sedeRepository.findByCodigo(secCode);
+                if (optSede.isEmpty()) continue;
+                Sede sede = optSede.get();
+                try {
+                    ScuGrupoCatalogService.ReportScope scScope = this.grupoCatalogService.resolveReportScope(sede.getId(), null);
+                    List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> secGroups =
+                            this.grupoCatalogService.loadGroupsForScope(scScope, null, gestionCod);
+                    if (secGroups != null && !secGroups.isEmpty()) {
+                        ScuGrupoCatalogService.GrupoDocenteCatalogItem g = secGroups.get(0);
+                        SeedSubjectTarget target = toTargetFromCatalog(
+                                List.of(g),
+                                hasText(g.carreraCodigo()) ? g.carreraCodigo() : "CARMED",
+                                "Carrera Sede " + secCode,
+                                false);
+                        this.auditoriaInSituSeaRepository.save(buildAuditoriaSea(
+                                target, sede,
+                                created % 2 == 0 ? "CONFORME" : "OBSERVADO",
+                                created % 2 == 0 ? "PUNTUAL" : "ATRASO_LEVE",
+                                true, created % 2 == 0, true,
+                                "Auditoría in situ de prueba multisede en " + (hasText(g.campus()) ? g.campus() : sede.getNombre()),
+                                null, OffsetDateTime.now().minusDays(created + 1L)));
+                        coveredSedes.add(secCode);
+                        created++;
+                    }
+                } catch (Exception ex) {
+                    log.debug("Skipping cross-branch catalog seed for {}: {}", secCode, ex.getMessage());
+                }
+            }
+            if (created > 0) {
+                return created;
+            }
+        }
 
         Map<String, SeaCarrera> byId = new HashMap<>();
         for (SeaCarrera sc : seaCarreras) {
