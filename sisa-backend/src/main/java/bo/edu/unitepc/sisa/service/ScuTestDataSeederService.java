@@ -653,6 +653,7 @@ public class ScuTestDataSeederService {
         coveredSedes.add("CBA");
 
         if (this.grupoCatalogService != null) {
+            List<Map.Entry<Sede, SeedSubjectTarget>> prefetched = new ArrayList<>();
             for (String secCode : List.of("LPZ", "EAL", "CBJ", "STC", "IVI")) {
                 Optional<Sede> optSede = this.sedeRepository.findByCodigo(secCode);
                 if (optSede.isEmpty()) continue;
@@ -668,19 +669,23 @@ public class ScuTestDataSeederService {
                                 hasText(g.carreraCodigo()) ? g.carreraCodigo() : "CARMED",
                                 "Carrera Sede " + secCode,
                                 false);
-                        this.auditoriaInSituSeaRepository.save(buildAuditoriaSea(
-                                target, sede,
-                                created % 2 == 0 ? "CONFORME" : "OBSERVADO",
-                                created % 2 == 0 ? "PUNTUAL" : "ATRASO_LEVE",
-                                true, created % 2 == 0, true,
-                                "Auditoría in situ de prueba multisede en " + (hasText(g.campus()) ? g.campus() : sede.getNombre()),
-                                null, OffsetDateTime.now().minusDays(created + 1L)));
-                        coveredSedes.add(secCode);
-                        created++;
+                        prefetched.add(Map.entry(sede, target));
                     }
                 } catch (Exception ex) {
                     log.debug("Skipping cross-branch catalog seed for {}: {}", secCode, ex.getMessage());
                 }
+            }
+            for (Map.Entry<Sede, SeedSubjectTarget> entry : prefetched) {
+                Sede sede = entry.getKey();
+                SeedSubjectTarget target = entry.getValue();
+                this.auditoriaInSituSeaRepository.save(buildAuditoriaSea(
+                        target, sede,
+                        created % 2 == 0 ? "CONFORME" : "OBSERVADO",
+                        created % 2 == 0 ? "PUNTUAL" : "ATRASO_LEVE",
+                        true, created % 2 == 0, true,
+                        "Auditoría in situ de prueba multisede en " + (hasText(target.campus) ? target.campus : sede.getNombre()),
+                        null, OffsetDateTime.now().minusDays(created + 1L)));
+                created++;
             }
             if (created > 0) {
                 return created;
@@ -847,16 +852,16 @@ public class ScuTestDataSeederService {
             LocalDate fecha, TipoSesion tipo, String comision, EstadoCumplimientoTema estado) {
         SeguimientoClase s = new SeguimientoClase();
         s.setSesionMatriz7(sm);
-        s.setMateriaCodigo(materiaCodigo);
-        s.setCarreraCodigo(carreraCodigo);
-        s.setDocenteCi(docCi);
+        s.setMateriaCodigo(trunc(materiaCodigo, 30));
+        s.setCarreraCodigo(trunc(hasText(carreraCodigo) ? carreraCodigo : "CARSIS", 30));
+        s.setDocenteCi(trunc(hasText(docCi) ? docCi : "DOC-SEED", 30));
         s.setFechaEjecucion(fecha);
         s.setTipoClase(tipo);
-        s.setComision(comision);
-        s.setTemaOficial(sm.getContenidoEspecifico());
-        s.setTemaEjecutado(estado == EstadoCumplimientoTema.NO_CUMPLIDO
+        s.setComision(trunc(hasText(comision) ? comision : "TA-01", 20));
+        s.setTemaOficial(trunc(sm.getContenidoEspecifico(), 500));
+        s.setTemaEjecutado(trunc(estado == EstadoCumplimientoTema.NO_CUMPLIDO
                 ? "Sesión reprogramada por contingencia académica"
-                : sm.getContenidoEspecifico());
+                : sm.getContenidoEspecifico(), 500));
         s.setRecursosPlanificados(List.of("Pizarra", "Guía didáctica", "Instrumento evaluativo"));
         s.setRecursosUtilizados(estado == EstadoCumplimientoTema.NO_CUMPLIDO
                 ? List.of()
@@ -886,18 +891,18 @@ public class ScuTestDataSeederService {
             String tipoClase, String comision, String docCi, String docNombre,
             String carCod, String carNom, Long m7Id, int sesionIdx, List<SeedStudent> cohort) {
         AsistenciaSesion ses = new AsistenciaSesion();
-        ses.setMateriaCodigo(matCod);
-        ses.setMateriaNombre(matNom);
-        ses.setGestionCodigo(gestionCod);
+        ses.setMateriaCodigo(trunc(matCod, 30));
+        ses.setMateriaNombre(trunc(hasText(matNom) ? matNom : matCod, 250));
+        ses.setGestionCodigo(trunc(gestionCod, 20));
         ses.setFecha(fecha);
-        ses.setTipoClase(tipoClase);
-        ses.setComision(comision);
-        ses.setDocenteCi(docCi);
-        ses.setDocenteNombre(docNombre);
-        ses.setCarreraCodigo(carCod);
+        ses.setTipoClase(trunc(tipoClase, 20));
+        ses.setComision(trunc(hasText(comision) ? comision : "TA-01", 20));
+        ses.setDocenteCi(trunc(hasText(docCi) ? docCi : "DOC-SEED", 30));
+        ses.setDocenteNombre(trunc(hasText(docNombre) ? docNombre : "Docente Titular", 200));
+        ses.setCarreraCodigo(trunc(hasText(carCod) ? carCod : "CARSIS", 30));
         ses.setSesionMatriz7Id(m7Id);
-        ses.setTema("Sesión " + (sesionIdx + 1) + " • " + matNom + " (" + tipoClase + ")");
-        ses.setRegistradoPor(docCi);
+        ses.setTema(trunc("Sesión " + (sesionIdx + 1) + " • " + matNom + " (" + tipoClase + ")", 500));
+        ses.setRegistradoPor(trunc(hasText(docCi) ? docCi : "seeder", 100));
         ses.setObservaciones("Registro de prueba generado por seeder BD.");
         ses.setSeedTag(SEED_TAG);
 
@@ -906,8 +911,8 @@ public class ScuTestDataSeederService {
             AsistenciaEstudiante est = new AsistenciaEstudiante();
             est.setEstudianteCodigo(st.codigo);
             est.setEstudianteNombre(st.nombre);
-            est.setCarreraCodigo(carCod);
-            est.setCarreraNombre(carNom);
+            est.setCarreraCodigo(trunc(hasText(carCod) ? carCod : "CARSIS", 30));
+            est.setCarreraNombre(trunc(hasText(carNom) ? carNom : "Carrera", 250));
             EstadoAsistencia mark;
             if (i == 1) {
                 mark = EstadoAsistencia.FALTA; // EST-SEED-002 always absent -> 100% triggers critical consecutive alert!
@@ -928,19 +933,19 @@ public class ScuTestDataSeederService {
             SeedSubjectTarget t, Long sedeId, String gestionCod, String tipoAccion, String severidad,
             String motivo, String detalle, boolean escalado, String estado) {
         SeguimientoAccionCarrera a = new SeguimientoAccionCarrera();
-        a.setCarreraCodigo(t.carreraCodigo);
-        a.setMateriaCodigo(t.materiaCodigo);
-        a.setMateriaNombre(t.materiaNombre);
-        a.setDocenteCi(t.teoricoCi);
-        a.setDocenteNombre(t.teoricoNombre);
+        a.setCarreraCodigo(trunc(t.carreraCodigo, 30));
+        a.setMateriaCodigo(trunc(t.materiaCodigo, 30));
+        a.setMateriaNombre(trunc(t.materiaNombre, 200));
+        a.setDocenteCi(trunc(t.teoricoCi, 30));
+        a.setDocenteNombre(trunc(t.teoricoNombre, 200));
         a.setSedeId(sedeId);
-        a.setGestionCodigo(gestionCod);
-        a.setTipoAccion(tipoAccion);
-        a.setSeveridad(severidad);
-        a.setMotivoResumen(motivo);
+        a.setGestionCodigo(trunc(gestionCod, 20));
+        a.setTipoAccion(trunc(tipoAccion, 60));
+        a.setSeveridad(trunc(severidad, 30));
+        a.setMotivoResumen(trunc(motivo, 250));
         a.setDetalle(detalle);
         a.setEscaladoDirAcademica(escalado);
-        a.setEstado(estado);
+        a.setEstado(trunc(estado, 30));
         a.setFechaCompromiso(LocalDate.now().plusDays(7));
         a.setRegistradoPorUsername("seeder");
         a.setRegistradoPorNombre("Seeder Pruebas SISA");
@@ -953,16 +958,16 @@ public class ScuTestDataSeederService {
             SeedSubjectTarget t, String gestionCod, SeedStudent st,
             String tipoAlerta, String tipoAccion, String detalle, String estado) {
         SeguimientoAccionEstudiante a = new SeguimientoAccionEstudiante();
-        a.setMateriaCodigo(t.materiaCodigo);
-        a.setMateriaNombre(t.materiaNombre);
-        a.setCarreraCodigo(t.carreraCodigo);
-        a.setGestionCodigo(gestionCod);
+        a.setMateriaCodigo(trunc(t.materiaCodigo, 30));
+        a.setMateriaNombre(trunc(t.materiaNombre, 200));
+        a.setCarreraCodigo(trunc(t.carreraCodigo, 30));
+        a.setGestionCodigo(trunc(gestionCod, 20));
         a.setEstudianteCodigo(st.codigo);
         a.setEstudianteNombre(st.nombre);
-        a.setTipoAlerta(tipoAlerta);
-        a.setTipoAccion(tipoAccion);
+        a.setTipoAlerta(trunc(tipoAlerta, 30));
+        a.setTipoAccion(trunc(tipoAccion, 60));
         a.setDetalle(detalle);
-        a.setEstado(estado);
+        a.setEstado(trunc(estado, 30));
         a.setRegistradoPorUsername("seeder");
         a.setRegistradoPorNombre("Seeder Pruebas SISA");
         a.setRegistradoPorRol("ROLE_ADMIN");
@@ -976,24 +981,24 @@ public class ScuTestDataSeederService {
             Long accionCarreraId, OffsetDateTime fechaHora) {
         AuditoriaInSituSea a = new AuditoriaInSituSea();
         a.setSedeId(sede.getId());
-        a.setSedeCodigo(sede.getCodigo());
-        a.setCampus(t.campus);
-        a.setAula(t.teoricoAula);
-        a.setSeaGrupoId(t.teoricoGrupoId);
-        a.setCodigoGrupo(t.teoricoGrupo);
+        a.setSedeCodigo(trunc(sede.getCodigo(), 20));
+        a.setCampus(trunc(hasText(t.campus) ? t.campus : "Campus " + sede.getCodigo(), 100));
+        a.setAula(trunc(hasText(t.teoricoAula) ? t.teoricoAula : "Aula SEA", 80));
+        a.setSeaGrupoId(trunc(t.teoricoGrupoId, 64));
+        a.setCodigoGrupo(trunc(hasText(t.teoricoGrupo) ? t.teoricoGrupo : "TA-01", 30));
         a.setTipoClase("TEORICA");
-        a.setCarreraCodigo(t.carreraCodigo);
-        a.setMateriaCodigo(t.materiaCodigo);
-        a.setMateriaNombre(t.materiaNombre);
-        a.setDocenteCi(t.teoricoCi);
-        a.setDocenteNombre(t.teoricoNombre);
-        a.setHorarioClase(t.teoricoHorario);
+        a.setCarreraCodigo(trunc(t.carreraCodigo, 30));
+        a.setMateriaCodigo(trunc(t.materiaCodigo, 40));
+        a.setMateriaNombre(trunc(hasText(t.materiaNombre) ? t.materiaNombre : t.materiaCodigo, 200));
+        a.setDocenteCi(trunc(hasText(t.teoricoCi) ? t.teoricoCi : "DOC-SEED", 30));
+        a.setDocenteNombre(trunc(hasText(t.teoricoNombre) ? t.teoricoNombre : "Docente SEA", 200));
+        a.setHorarioClase(trunc(hasText(t.teoricoHorario) ? t.teoricoHorario : "08:00-10:15", 80));
         a.setAccionCarreraId(accionCarreraId);
         a.setAuditorUsername("seeder");
         a.setAuditorNombre("Auditoría Prueba SISA");
         a.setFechaHoraAuditoria(fechaHora);
         a.setDocentePresente(!"AUSENTE".equals(puntualidad));
-        a.setPuntualidad(puntualidad);
+        a.setPuntualidad(trunc(puntualidad, 30));
         a.setCumpleSaberes(saberes);
         a.setCumpleSecuencia(secuencia);
         a.setCumpleInstrumentos(instrumentos);
@@ -1002,11 +1007,16 @@ public class ScuTestDataSeederService {
         a.setRecursosVerificados(List.of("Pizarra acrílica", "Proyector multimedia"));
         a.setEstudiantesPresentes(24);
         a.setEstudiantesInscritos(28);
-        a.setResultado(resultado);
+        a.setResultado(trunc(resultado, 30));
         a.setHallazgos(hallazgos);
-        a.setHashFirmaDigital(sha256(t.materiaCodigo + "|" + fechaHora + "|" + SEED_TAG));
+        a.setHashFirmaDigital(sha256(sede.getCodigo() + "|" + t.materiaCodigo + "|" + fechaHora + "|" + SEED_TAG));
         a.setSeedTag(SEED_TAG);
         return a;
+    }
+
+    private static String trunc(String s, int maxLen) {
+        if (s == null) return null;
+        return s.length() <= maxLen ? s : s.substring(0, maxLen);
     }
 
     private List<SeedStudent> buildStudentCohort() {
