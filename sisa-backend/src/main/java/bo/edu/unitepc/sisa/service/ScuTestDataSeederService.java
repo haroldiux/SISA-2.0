@@ -52,6 +52,9 @@ public class ScuTestDataSeederService {
     @PersistenceContext
     private EntityManager entityManager;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ScuGrupoCatalogService grupoCatalogService;
+
     public ScuTestDataSeederService(
             SedeRepository sedeRepository,
             CampusRepository campusRepository,
@@ -176,7 +179,8 @@ public class ScuTestDataSeederService {
             }
         }
 
-        List<SeedSubjectTarget> targets = selectSeedTargets(allSeaCarreras, allSeaMaterias, gruposByMatId, seaCarById);
+        List<SeedSubjectTarget> targets = selectSeedTargets(
+                gestionCod, allSeaCarreras, allSeaMaterias, gruposByMatId, seaCarById);
         if (targets.isEmpty()) {
             targets = createFallbackLocalTargets();
         }
@@ -410,8 +414,8 @@ public class ScuTestDataSeederService {
             accionesEstCreadas++;
         }
 
-        // Seed 1 spot-audit per secondary official Sede where SEA groups exist (for National Board comparison)
-        auditoriasCreadas += seedCrossBranchAudits(allSeaCarreras, seaMatById, gruposByMatId);
+        // 3 CARSIS targets (VERDE, AMARILLO, ROJO + ESCALACION) + 2 CARMED multi-docente Teo/Pra + cross-branch audits
+        auditoriasCreadas += seedCrossBranchAudits(allSeaCarreras, seaMatById, gruposByMatId, allSeaGrupos);
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("status", "seeded");
@@ -429,6 +433,7 @@ public class ScuTestDataSeederService {
     }
 
     private List<SeedSubjectTarget> selectSeedTargets(
+            String gestionCod,
             List<SeaCarrera> seaCarreras,
             List<SeaMateria> allMats,
             Map<String, List<SeaGrupo>> gruposByMatId,
@@ -437,7 +442,51 @@ public class ScuTestDataSeederService {
         List<SeedSubjectTarget> selected = new ArrayList<>();
         Set<String> seenCodes = new HashSet<>();
 
-        // Prioritize Cochabamba CARSIS (up to 3 subjects: Verde, Amarillo, Rojo) + CARMED (multi-teacher + dual Teo/Pra)
+        if (this.grupoCatalogService != null) {
+            List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> carsisCatalog = safeCatalogList("CARSIS", gestionCod);
+            Map<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> byMatCarsis = new LinkedHashMap<>();
+            for (ScuGrupoCatalogService.GrupoDocenteCatalogItem item : carsisCatalog) {
+                if (hasText(item.materiaCodigo())) {
+                    byMatCarsis.computeIfAbsent(item.materiaCodigo().trim().toUpperCase(), k -> new ArrayList<>()).add(item);
+                }
+            }
+            for (Map.Entry<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> e : byMatCarsis.entrySet()) {
+                if (selected.size() >= 3) break;
+                if (seenCodes.add(e.getKey())) {
+                    selected.add(toTargetFromCatalog(e.getValue(), "CARSIS", "Licenciatura en Ingeniería de Sistemas", false));
+                }
+            }
+
+            List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> carmedCatalog = safeCatalogList("CARMED", gestionCod);
+            Map<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> byMatCarmed = new LinkedHashMap<>();
+            for (ScuGrupoCatalogService.GrupoDocenteCatalogItem item : carmedCatalog) {
+                if (hasText(item.materiaCodigo())) {
+                    byMatCarmed.computeIfAbsent(item.materiaCodigo().trim().toUpperCase(), k -> new ArrayList<>()).add(item);
+                }
+            }
+            List<Map.Entry<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>>> sortedCarmed = new ArrayList<>(byMatCarmed.entrySet());
+            sortedCarmed.sort((a, b) -> {
+                boolean aDual = isDualCatalogGroup(a.getValue());
+                boolean bDual = isDualCatalogGroup(b.getValue());
+                if (aDual != bDual) return aDual ? -1 : 1;
+                boolean aMulti = a.getValue().stream().anyMatch(ScuGrupoCatalogService.GrupoDocenteCatalogItem::multiDocenteMateria);
+                boolean bMulti = b.getValue().stream().anyMatch(ScuGrupoCatalogService.GrupoDocenteCatalogItem::multiDocenteMateria);
+                return Boolean.compare(bMulti, aMulti);
+            });
+            int medAdded = 0;
+            for (Map.Entry<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> e : sortedCarmed) {
+                if (medAdded >= 2) break;
+                if (seenCodes.add(e.getKey())) {
+                    selected.add(toTargetFromCatalog(e.getValue(), "CARMED", "Licenciatura en Medicina", true));
+                    medAdded++;
+                }
+            }
+            if (!selected.isEmpty()) {
+                return selected;
+            }
+        }
+
+        // Local SeaMateria / SeaGrupo fallback (e.g. unit tests without catalog service)
         List<SeaMateria> carsisMats = new ArrayList<>();
         List<SeaMateria> carmedMultiMats = new ArrayList<>();
         List<SeaMateria> otherMats = new ArrayList<>();
@@ -448,15 +497,14 @@ public class ScuTestDataSeederService {
             if (grps.isEmpty()) continue;
             SeaCarrera sc = m.getCarreraId() != null ? seaCarById.get(m.getCarreraId()) : null;
             String carCod = sc != null && hasText(sc.getCodigo()) ? sc.getCodigo().trim().toUpperCase() : "";
-            String sedeCod = sc != null && hasText(sc.getSedeCodigo()) ? sc.getSedeCodigo().trim().toUpperCase() : "CBA";
+            String sedeCod = resolveSedeKeyFromCampus(grps.get(0).getCampus(), sc);
 
             boolean hasTeo = grps.stream().anyMatch(g -> !isPractice(g.getTipoClase(), g.getCodigoGrupo()));
             boolean hasPra = grps.stream().anyMatch(g -> isPractice(g.getTipoClase(), g.getCodigoGrupo()));
 
-            if (("CARSIS".equals(carCod) || "SIS".equals(carCod)) && ("CBA".equals(sedeCod) || "CBB".equals(sedeCod))) {
-                if (hasTeo && hasPra) carsisMats.add(0, m);
-                else carsisMats.add(m);
-            } else if ("CARMED".equals(carCod) && ("CBA".equals(sedeCod) || "CBB".equals(sedeCod)) && hasTeo && hasPra) {
+            if (("CARSIS".equals(carCod) || "SIS".equals(carCod)) && "CBB".equals(sedeCod)) {
+                carsisMats.add(m);
+            } else if ("CARMED".equals(carCod) && "CBB".equals(sedeCod) && hasTeo && hasPra) {
                 long distinctCis = grps.stream().map(SeaGrupo::getDocenteCi).filter(ScuTestDataSeederService::hasText).distinct().count();
                 if (distinctCis > 1) carmedMultiMats.add(0, m);
                 else carmedMultiMats.add(m);
@@ -465,14 +513,12 @@ public class ScuTestDataSeederService {
             }
         }
 
-        // 3 CARSIS targets (profiles 0=VERDE, 1=AMARILLO, 2=ROJO)
         for (SeaMateria m : carsisMats) {
             if (selected.size() >= 3) break;
             if (seenCodes.add(m.getCodigo().trim().toUpperCase())) {
                 selected.add(toTarget(m, seaCarById.get(m.getCarreraId()), gruposByMatId.get(m.getId()), false));
             }
         }
-        // Up to 2 CARMED multi-docente Teo/Pra targets
         int medAdded = 0;
         for (SeaMateria m : carmedMultiMats) {
             if (medAdded >= 2) break;
@@ -481,7 +527,6 @@ public class ScuTestDataSeederService {
                 medAdded++;
             }
         }
-        // Plus up to 2 subjects from other careers/sedes
         int otherAdded = 0;
         for (SeaMateria m : otherMats) {
             if (otherAdded >= 2) break;
@@ -493,14 +538,69 @@ public class ScuTestDataSeederService {
         return selected;
     }
 
+    private List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> safeCatalogList(String carCode, String gestionCod) {
+        try {
+            Long cbbId = this.sedeRepository.findByCodigo("CBB").map(Sede::getId).orElse(1L);
+            ScuGrupoCatalogService.ReportScope scope = this.grupoCatalogService.resolveReportScope(cbbId, carCode);
+            List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> list =
+                    this.grupoCatalogService.loadGroupsForScope(scope, carCode, gestionCod);
+            return list != null ? list : Collections.emptyList();
+        } catch (Exception ex) {
+            log.warn("Seeder fallback skipping catalog query for {}: {}", carCode, ex.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    private static boolean isDualCatalogGroup(List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> list) {
+        boolean hasTeo = list.stream().anyMatch(i -> !"PRACTICA".equalsIgnoreCase(i.tipoClase()));
+        boolean hasPra = list.stream().anyMatch(i -> "PRACTICA".equalsIgnoreCase(i.tipoClase()));
+        return hasTeo && hasPra;
+    }
+
+    private SeedSubjectTarget toTargetFromCatalog(
+            List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> items,
+            String fallbackCarCod, String fallbackCarNom, boolean forceDual) {
+        ScuGrupoCatalogService.GrupoDocenteCatalogItem teo = items.stream()
+                .filter(i -> !"PRACTICA".equalsIgnoreCase(i.tipoClase()))
+                .findFirst().orElse(items.get(0));
+        ScuGrupoCatalogService.GrupoDocenteCatalogItem pra = items.stream()
+                .filter(i -> "PRACTICA".equalsIgnoreCase(i.tipoClase()))
+                .findFirst().orElse(null);
+
+        String carCod = hasText(teo.carreraCodigo()) ? teo.carreraCodigo().trim().toUpperCase() : fallbackCarCod;
+        String campus = hasText(teo.campus()) ? teo.campus().trim() : "Campus Juan Pablo II";
+        String sedeCod = resolveSedeKeyFromCampus(campus, null);
+        return new SeedSubjectTarget(
+                teo.materiaCodigo().trim().toUpperCase(),
+                hasText(teo.materiaNombre()) ? teo.materiaNombre() : teo.materiaCodigo(),
+                teo.semestre() > 0 ? teo.semestre() : 1,
+                carCod,
+                fallbackCarNom,
+                sedeCod,
+                campus,
+                teo.syllabusCourseId(),
+                hasText(teo.comision()) ? teo.comision() : "TA-01",
+                "Aula SEA",
+                hasText(teo.horario()) ? teo.horario() : "Lun/Mie 08:00-10:15",
+                hasText(teo.docenteCi()) ? teo.docenteCi() : "DOC-SEED-1",
+                hasText(teo.docenteNombre()) ? teo.docenteNombre() : "Docente Titular",
+                pra != null ? pra.syllabusCourseId() : null,
+                pra != null ? pra.comision() : (forceDual ? "PA-01" : null),
+                pra != null && hasText(pra.docenteCi()) ? pra.docenteCi() : (forceDual ? "DOC-SEED-PRA" : null),
+                pra != null && hasText(pra.docenteNombre()) ? pra.docenteNombre() : (forceDual ? "Docente Práctica Prueba" : null),
+                forceDual
+        );
+    }
+
     private SeedSubjectTarget toTarget(SeaMateria m, SeaCarrera sc, List<SeaGrupo> grps, boolean forceDual) {
         SeaGrupo teo = grps.stream().filter(g -> !isPractice(g.getTipoClase(), g.getCodigoGrupo())).findFirst().orElse(grps.get(0));
-        SeaGrupo pra = grps.stream().filter(g -> isPractice(g.getTipoClase(), g.getCodigoGrupo())).findFirst().orElse(null);
-        boolean dual = forceDual || (pra != null && teo != null);
+        SeaGrupo pra = forceDual
+                ? grps.stream().filter(g -> isPractice(g.getTipoClase(), g.getCodigoGrupo())).findFirst().orElse(null)
+                : null;
 
         String carCod = sc != null && hasText(sc.getCodigo()) ? sc.getCodigo().trim().toUpperCase() : "CARSIS";
         String carNom = sc != null && hasText(sc.getNombre()) ? sc.getNombre() : "Ingeniería de Sistemas";
-        String sedeCod = sc != null && hasText(sc.getSedeCodigo()) ? sc.getSedeCodigo().trim().toUpperCase() : "CBB";
+        String sedeCod = resolveSedeKeyFromCampus(teo.getCampus(), sc);
 
         return new SeedSubjectTarget(
                 m.getCodigo().trim().toUpperCase(),
@@ -520,7 +620,7 @@ public class ScuTestDataSeederService {
                 pra != null ? pra.getCodigoGrupo() : null,
                 pra != null ? pra.getDocenteCi() : null,
                 pra != null ? pra.getDocenteNombre() : null,
-                dual
+                forceDual
         );
     }
 
@@ -544,7 +644,8 @@ public class ScuTestDataSeederService {
     private int seedCrossBranchAudits(
             List<SeaCarrera> seaCarreras,
             Map<String, SeaMateria> seaMatById,
-            Map<String, List<SeaGrupo>> gruposByMatId) {
+            Map<String, List<SeaGrupo>> gruposByMatId,
+            List<SeaGrupo> allSeaGrupos) {
         int created = 0;
         Set<String> coveredSedes = new HashSet<>();
         coveredSedes.add("CBB");
@@ -555,17 +656,15 @@ public class ScuTestDataSeederService {
             if (sc.getId() != null) byId.put(sc.getId(), sc);
         }
 
-        for (Map.Entry<String, List<SeaGrupo>> e : gruposByMatId.entrySet()) {
-            SeaMateria mat = seaMatById.get(e.getKey());
-            if (mat == null || mat.getCarreraId() == null) continue;
-            SeaCarrera sc = byId.get(mat.getCarreraId());
-            if (sc == null || !hasText(sc.getSedeCodigo())) continue;
-            String sCode = normalizeSedeKey(sc.getSedeCodigo());
-            if (coveredSedes.contains(sCode)) continue;
+        for (SeaGrupo g : allSeaGrupos) {
+            SeaMateria mat = g.getMateriaId() != null ? seaMatById.get(g.getMateriaId()) : null;
+            if (mat == null) continue;
+            SeaCarrera sc = mat.getCarreraId() != null ? byId.get(mat.getCarreraId()) : null;
+            String sCode = resolveSedeKeyFromCampus(g.getCampus(), sc);
+            if (!hasText(sCode) || coveredSedes.contains(sCode)) continue;
 
-            SeaGrupo g = e.getValue().get(0);
             Sede sede = resolveSedeByCode(sCode);
-            SeedSubjectTarget target = toTarget(mat, sc, e.getValue(), false);
+            SeedSubjectTarget target = toTarget(mat, sc, List.of(g), false);
             this.auditoriaInSituSeaRepository.save(buildAuditoriaSea(
                     target, sede,
                     created % 2 == 0 ? "CONFORME" : "OBSERVADO",
@@ -578,6 +677,23 @@ public class ScuTestDataSeederService {
             if (created >= 4) break;
         }
         return created;
+    }
+
+    private static String resolveSedeKeyFromCampus(String campusName, SeaCarrera sc) {
+        if (sc != null && hasText(sc.getSedeCodigo())) {
+            return normalizeSedeKey(sc.getSedeCodigo());
+        }
+        if (!hasText(campusName)) return "CBB";
+        String up = campusName.trim().toUpperCase();
+        if (up.contains("MIRAFLORES") || up.contains("LA PAZ")) return "LPZ";
+        if (up.contains("CANDELARIA") || up.contains("CLINICA") || up.contains("PARA") || up.contains("VILLA ADELA") || up.contains("EL ALTO")) return "EAL";
+        if (up.contains("AMISTAD") || up.contains("COBIJA")) return "CBJ";
+        if (up.contains("CACHUELA") || up.contains("MAMORE") || up.contains("GUAYARAMER")) return "GUA";
+        if (up.contains("MAYO") || up.contains("IVIRGARZAMA")) return "IVI";
+        if (up.contains("PANTANAL") || up.contains("TUYUYU") || up.contains("QUIJARRO")) return "PTO";
+        if (up.contains("PROGRESO") || up.contains("SANTA CRUZ")) return "STC";
+        if (up.contains("CARANAVI")) return "CVI";
+        return "CBB";
     }
 
     private ProgramaAnalitico buildProgramaAnalitico(AsignacionDocente asigDoc, SeedSubjectTarget t, EstadoPlanificacion estado) {

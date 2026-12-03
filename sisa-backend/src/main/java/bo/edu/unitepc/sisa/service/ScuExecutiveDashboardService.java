@@ -119,17 +119,31 @@ public class ScuExecutiveDashboardService {
         Set<String> docentesEnScope = new LinkedHashSet<>();
         int gruposEnScope = 0;
 
-        for (SeaMateria m : snap.materiasById.values()) {
-            SeaCarrera sc = m.getCarreraId() != null ? snap.carrerasById.get(m.getCarreraId()) : null;
-            if (!matchesScope(sc, sedeFilterKey, careerFilter)) continue;
-            if (m.getCodigo() != null) {
-                materiasEnScope.add(m.getCodigo().trim().toUpperCase());
+        for (SeaCarrera sc : snap.carrerasById.values()) {
+            if (careerFilter != null && (sc.getCodigo() == null || !careerFilter.contains(sc.getCodigo().trim().toUpperCase()))) {
+                continue;
+            }
+            if (sedeFilterKey != null && hasText(sc.getSedeCodigo()) && !sedeFilterKey.equals(normalizeSedeKey(sc.getSedeCodigo()))) {
+                continue;
+            }
+            if (sedeFilterKey != null && !hasText(sc.getSedeCodigo())) {
+                // Resolved below from groups by campus
+                continue;
+            }
+            for (SeaMateria m : snap.materiasById.values()) {
+                if (Objects.equals(sc.getId(), m.getCarreraId()) && m.getCodigo() != null) {
+                    materiasEnScope.add(m.getCodigo().trim().toUpperCase());
+                }
             }
         }
         for (SeaGrupo g : snap.allGrupos) {
             SeaMateria m = g.getMateriaId() != null ? snap.materiasById.get(g.getMateriaId()) : null;
             SeaCarrera sc = (m != null && m.getCarreraId() != null) ? snap.carrerasById.get(m.getCarreraId()) : null;
-            if (!matchesScope(sc, sedeFilterKey, careerFilter)) continue;
+            String gSedeKey = resolveGrupoSedeKey(g, sc, snap);
+            if (sedeFilterKey != null && !sedeFilterKey.equals(gSedeKey)) continue;
+            if (careerFilter != null && (sc == null || sc.getCodigo() == null || !careerFilter.contains(sc.getCodigo().trim().toUpperCase()))) {
+                continue;
+            }
             gruposEnScope++;
             if (hasText(g.getDocenteCi())) {
                 docentesEnScope.add(g.getDocenteCi().trim().toUpperCase());
@@ -277,10 +291,22 @@ public class ScuExecutiveDashboardService {
         List<AuditoriaInSituSea> allAudits = this.auditoriaInSituSeaRepository.findAllByOrderByFechaHoraAuditoriaDesc();
 
         Map<String, SeaCarrera> sedeCareers = new LinkedHashMap<>();
+        Map<String, List<SeaGrupo>> gruposByCarInSede = new LinkedHashMap<>();
+
         for (SeaCarrera sc : snap.carrerasById.values()) {
-            if (sc.getSedeCodigo() != null && sedeKey.equals(normalizeSedeKey(sc.getSedeCodigo()))) {
+            if (sc.getSedeCodigo() != null && sedeKey.equals(normalizeSedeKey(sc.getSedeCodigo())) && hasText(sc.getCodigo())) {
                 sedeCareers.put(sc.getCodigo().trim().toUpperCase(), sc);
             }
+        }
+        for (SeaGrupo g : snap.allGrupos) {
+            SeaMateria m = g.getMateriaId() != null ? snap.materiasById.get(g.getMateriaId()) : null;
+            SeaCarrera sc = (m != null && m.getCarreraId() != null) ? snap.carrerasById.get(m.getCarreraId()) : null;
+            if (sc == null || !hasText(sc.getCodigo())) continue;
+            String gSedeKey = resolveGrupoSedeKey(g, sc, snap);
+            if (!sedeKey.equals(gSedeKey)) continue;
+            String cCod = sc.getCodigo().trim().toUpperCase();
+            sedeCareers.putIfAbsent(cCod, sc);
+            gruposByCarInSede.computeIfAbsent(cCod, k -> new ArrayList<>()).add(g);
         }
 
         Set<String> allCareerCodes = new LinkedHashSet<>(sedeCareers.keySet());
@@ -321,19 +347,11 @@ public class ScuExecutiveDashboardService {
             Set<String> carCampuses = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
             int gruposCount = 0;
 
-            if (seaCar != null) {
-                for (SeaMateria m : snap.materiasById.values()) {
-                    if (Objects.equals(seaCar.getId(), m.getCarreraId()) && m.getCodigo() != null) {
-                        matCodes.add(m.getCodigo().trim().toUpperCase());
-                    }
-                }
-            }
-            for (SeaGrupo g : snap.allGrupos) {
+            List<SeaGrupo> sedeCarGrupos = gruposByCarInSede.getOrDefault(carCode, Collections.emptyList());
+            for (SeaGrupo g : sedeCarGrupos) {
                 SeaMateria m = g.getMateriaId() != null ? snap.materiasById.get(g.getMateriaId()) : null;
-                if (m == null || (seaCar != null && !Objects.equals(seaCar.getId(), m.getCarreraId()))) {
-                    if (seaCar != null || m == null || m.getCodigo() == null || !matCodes.contains(m.getCodigo().toUpperCase())) {
-                        continue;
-                    }
+                if (m != null && hasText(m.getCodigo())) {
+                    matCodes.add(m.getCodigo().trim().toUpperCase());
                 }
                 gruposCount++;
                 if (hasText(g.getDocenteCi())) {
@@ -346,12 +364,20 @@ public class ScuExecutiveDashboardService {
                     sedeCampusNames.add(g.getCampus().trim());
                 }
             }
+            if (seaCar != null && sedeCarGrupos.isEmpty()) {
+                for (SeaMateria m : snap.materiasById.values()) {
+                    if (Objects.equals(seaCar.getId(), m.getCarreraId()) && hasText(m.getCodigo())) {
+                        matCodes.add(m.getCodigo().trim().toUpperCase());
+                    }
+                }
+            }
 
             long pacsAprob = 0;
             long pacsTot = 0;
             for (Pac p : allPacs) {
                 String pCar = resolvePacCareerCode(p);
                 String pMat = resolvePacMateriaCode(p);
+                if (!matchesPacScope(p, sedeKey, null, snap)) continue;
                 if ((hasText(pCar) && aliases.contains(pCar)) || (hasText(pMat) && matCodes.contains(pMat))) {
                     pacsTot++;
                     if (p.getEstado() == EstadoPlanificacion.APROBADO) pacsAprob++;
@@ -364,6 +390,7 @@ public class ScuExecutiveDashboardService {
             for (SeguimientoClase sc : allSegs) {
                 String sCar = sc.getCarreraCodigo() != null ? sc.getCarreraCodigo().trim().toUpperCase() : "";
                 String sMat = sc.getMateriaCodigo() != null ? sc.getMateriaCodigo().trim().toUpperCase() : "";
+                if (!matchesRecordScope(sCar, sMat, sedeKey, null, snap)) continue;
                 if (aliases.contains(sCar) || matCodes.contains(sMat)) {
                     segTot++;
                     segScoreSum += sc.getCumplimientoScore() != null ? sc.getCumplimientoScore().doubleValue() * 100.0 : 100.0;
@@ -547,8 +574,15 @@ public class ScuExecutiveDashboardService {
             for (SeaGrupo g : snap.allGrupos) {
                 SeaMateria m = g.getMateriaId() != null ? snap.materiasById.get(g.getMateriaId()) : null;
                 SeaCarrera sc = (m != null && m.getCarreraId() != null) ? snap.carrerasById.get(m.getCarreraId()) : null;
-                if (sc == null || sc.getSedeCodigo() == null || !sKey.equals(normalizeSedeKey(sc.getSedeCodigo()))) {
+                String gSedeKey = resolveGrupoSedeKey(g, sc, snap);
+                if (!sKey.equals(gSedeKey)) {
                     continue;
+                }
+                if (sc != null && hasText(sc.getCodigo())) {
+                    carCodes.add(sc.getCodigo().trim().toUpperCase());
+                }
+                if (m != null && hasText(m.getCodigo())) {
+                    matCodes.add(m.getCodigo().trim().toUpperCase());
                 }
                 grupos++;
                 if (hasText(g.getDocenteCi())) {
@@ -781,6 +815,12 @@ public class ScuExecutiveDashboardService {
     }
 
     private CatalogSnapshot loadCatalogSnapshot() {
+        Map<String, String> sedeKeyByCampusName = new HashMap<>();
+        for (Campus c : this.campusRepository.findAll()) {
+            if (hasText(c.getNombre()) && c.getSede() != null && hasText(c.getSede().getCodigo())) {
+                sedeKeyByCampusName.putIfAbsent(c.getNombre().trim().toUpperCase(), normalizeSedeKey(c.getSede().getCodigo()));
+            }
+        }
         Map<String, SeaCarrera> carrerasById = new LinkedHashMap<>();
         for (SeaCarrera sc : this.seaCarreraRepository.findAll()) {
             if (sc.getId() != null) carrerasById.put(sc.getId(), sc);
@@ -790,29 +830,52 @@ public class ScuExecutiveDashboardService {
         for (SeaMateria m : this.seaMateriaRepository.findAll()) {
             if (m.getId() != null) materiasById.put(m.getId(), m);
             SeaCarrera sc = m.getCarreraId() != null ? carrerasById.get(m.getCarreraId()) : null;
-            if (m.getCodigo() != null && sc != null && sc.getSedeCodigo() != null) {
+            if (m.getCodigo() != null && sc != null && hasText(sc.getSedeCodigo())) {
                 sedeKeyByMatCode.putIfAbsent(m.getCodigo().trim().toUpperCase(), normalizeSedeKey(sc.getSedeCodigo()));
+            }
+        }
+        List<SeaGrupo> allGrupos = this.seaGrupoRepository.findAll();
+        for (SeaGrupo g : allGrupos) {
+            SeaMateria m = g.getMateriaId() != null ? materiasById.get(g.getMateriaId()) : null;
+            SeaCarrera sc = (m != null && m.getCarreraId() != null) ? carrerasById.get(m.getCarreraId()) : null;
+            String gSedeKey = resolveSedeFromCampusOrCareer(g.getCampus(), sc, sedeKeyByCampusName);
+            if (hasText(gSedeKey) && m != null && hasText(m.getCodigo())) {
+                sedeKeyByMatCode.putIfAbsent(m.getCodigo().trim().toUpperCase(), gSedeKey);
             }
         }
         Map<String, String> sedeKeyByCareerCode = new HashMap<>();
         for (SeaCarrera sc : carrerasById.values()) {
-            if (sc.getCodigo() != null && sc.getSedeCodigo() != null) {
+            if (sc.getCodigo() != null && hasText(sc.getSedeCodigo())) {
                 sedeKeyByCareerCode.putIfAbsent(sc.getCodigo().trim().toUpperCase(), normalizeSedeKey(sc.getSedeCodigo()));
             }
         }
-        return new CatalogSnapshot(carrerasById, materiasById, this.seaGrupoRepository.findAll(), sedeKeyByMatCode, sedeKeyByCareerCode);
+        return new CatalogSnapshot(carrerasById, materiasById, allGrupos, sedeKeyByMatCode, sedeKeyByCareerCode, sedeKeyByCampusName);
     }
 
-    private boolean matchesScope(SeaCarrera sc, String sedeKey, Set<String> careerFilter) {
-        if (sedeKey != null) {
-            if (sc == null || sc.getSedeCodigo() == null || !sedeKey.equals(normalizeSedeKey(sc.getSedeCodigo()))) {
-                return false;
+    private String resolveGrupoSedeKey(SeaGrupo g, SeaCarrera sc, CatalogSnapshot snap) {
+        return resolveSedeFromCampusOrCareer(g != null ? g.getCampus() : null, sc, snap != null ? snap.sedeKeyByCampusName : Collections.emptyMap());
+    }
+
+    private static String resolveSedeFromCampusOrCareer(String campusName, SeaCarrera sc, Map<String, String> dbCampusMap) {
+        if (hasText(campusName)) {
+            String up = campusName.trim().toUpperCase();
+            if (dbCampusMap != null && dbCampusMap.containsKey(up)) {
+                return dbCampusMap.get(up);
             }
+            if (up.contains("MIRAFLORES") || up.contains("LA PAZ")) return "LPZ";
+            if (up.contains("CANDELARIA") || up.contains("CLINICA") || up.contains("PARA") || up.contains("VILLA ADELA") || up.contains("EL ALTO")) return "EAL";
+            if (up.contains("AMISTAD") || up.contains("COBIJA")) return "CBJ";
+            if (up.contains("CACHUELA") || up.contains("MAMORE") || up.contains("GUAYARAMER")) return "GUA";
+            if (up.contains("MAYO") || up.contains("IVIRGARZAMA")) return "IVI";
+            if (up.contains("PANTANAL") || up.contains("TUYUYU") || up.contains("QUIJARRO")) return "PTO";
+            if (up.contains("PROGRESO") || up.contains("SANTA CRUZ")) return "STC";
+            if (up.contains("CARANAVI")) return "CVI";
+            if (up.contains("JUAN PABLO") || up.contains("COLONIAL") || up.contains("FLORIDA") || up.contains("ARTS") || up.contains("ZAMBRANA")) return "CBB";
         }
-        if (careerFilter != null) {
-            return sc != null && sc.getCodigo() != null && careerFilter.contains(sc.getCodigo().trim().toUpperCase());
+        if (sc != null && hasText(sc.getSedeCodigo())) {
+            return normalizeSedeKey(sc.getSedeCodigo());
         }
-        return true;
+        return "";
     }
 
     private boolean matchesPacScope(Pac p, String sedeKey, Set<String> careerFilter, CatalogSnapshot snap) {
@@ -835,7 +898,7 @@ public class ScuExecutiveDashboardService {
         if (sedeKey != null) {
             String resolvedSede = hasText(matCode) ? snap.sedeKeyByMatCode.get(matCode) : null;
             if (resolvedSede == null && hasText(carCode)) resolvedSede = snap.sedeKeyByCareerCode.get(carCode);
-            return resolvedSede == null || sedeKey.equals(resolvedSede);
+            return resolvedSede != null && sedeKey.equals(resolvedSede);
         }
         return true;
     }
@@ -930,6 +993,7 @@ public class ScuExecutiveDashboardService {
             Map<String, SeaMateria> materiasById,
             List<SeaGrupo> allGrupos,
             Map<String, String> sedeKeyByMatCode,
-            Map<String, String> sedeKeyByCareerCode) {
+            Map<String, String> sedeKeyByCareerCode,
+            Map<String, String> sedeKeyByCampusName) {
     }
 }
