@@ -531,6 +531,112 @@
       if (window.lucide) window.lucide.createIcons();
     };
 
+    window.__SISA_NAV_HISTORY__ = window.__SISA_NAV_HISTORY__ || [];
+    window.__SISA_CURRENT_NAV__ = window.__SISA_CURRENT_NAV__ || null;
+    window.__SISA_NAV_RESTORING__ = false;
+
+    const NAV_VIEW_LABELS = {
+      'view-dashboard': 'Dashboard',
+      'view1': 'Carpeta Docente',
+      'view2': 'Seguimiento Curricular',
+      'view3': 'Auditoría In Situ',
+      'view4': 'Panel Regional',
+      'view5': 'Panel Nacional',
+      'view6': 'Usuarios y Accesos',
+      'view7': 'Parámetros del Sistema'
+    };
+
+    const NAV_SUBTAB_LABELS = {
+      'TODOS': 'Malla y Documentos',
+      'ANALITICO': 'Prog. Analítico',
+      'PAC': 'PAC Teórico',
+      'PRACTICO': 'PAC Práctico',
+      'CLASES': 'Planes de Clase',
+      'SEMAFORO': 'Semáforo de Avance',
+      'HUB_CARGA': 'Centro de Carga',
+      'ASISTENCIA_SUPERVISION': 'Control de Asistencia',
+      'REPORTE_DOCENTE': 'Reporte Docente',
+      'REPORTE_ESTUDIANTE': 'Reporte Estudiante',
+      'ACCIONES_CARRERA': 'Acciones y Reincidencias'
+    };
+
+    window._updateSisaBackButton = function() {
+      const btn = document.getElementById('btn-topbar-nav-back');
+      const lbl = document.getElementById('btn-topbar-nav-back-label');
+      if (!btn) return;
+      const hist = window.__SISA_NAV_HISTORY__ || [];
+      if (hist.length === 0) {
+        btn.classList.add('hidden');
+        btn.classList.remove('inline-flex');
+        return;
+      }
+      const prev = hist[hist.length - 1];
+      const viewLabel = NAV_VIEW_LABELS[prev.viewId] || 'Anterior';
+      const subLabel = (prev.viewId === 'view2' && prev.subTab && NAV_SUBTAB_LABELS[prev.subTab])
+        ? ` · ${NAV_SUBTAB_LABELS[prev.subTab]}`
+        : '';
+      if (lbl) lbl.textContent = `Volver a ${viewLabel}${subLabel}`;
+      btn.title = `Volver a ${viewLabel}${subLabel}`;
+      btn.classList.remove('hidden');
+      btn.classList.add('inline-flex');
+    };
+
+    window._recordSisaNavState = function(viewId, subTab) {
+      if (window.__SISA_NAV_RESTORING__ || !viewId) return;
+      const loginEl = document.getElementById('view-login');
+      if (loginEl && !loginEl.classList.contains('hidden')) return;
+
+      const next = { viewId, subTab: (viewId === 'view2') ? (subTab || 'TODOS') : null };
+      const curr = window.__SISA_CURRENT_NAV__;
+      if (curr && curr.viewId === next.viewId && curr.subTab === next.subTab) {
+        window._updateSisaBackButton();
+        return;
+      }
+      if (curr) {
+        window.__SISA_NAV_HISTORY__.push(curr);
+        if (window.__SISA_NAV_HISTORY__.length > 25) {
+          window.__SISA_NAV_HISTORY__.shift();
+        }
+        try {
+          if (window.history && typeof window.history.pushState === 'function') {
+            window.history.pushState({ sisaNav: next }, '', window.location.pathname + window.location.search);
+          }
+        } catch (e) {}
+      }
+      window.__SISA_CURRENT_NAV__ = next;
+      window._updateSisaBackButton();
+    };
+
+    window.sisaNavigateBack = function() {
+      const hist = window.__SISA_NAV_HISTORY__ || [];
+      if (hist.length === 0) return;
+      const prev = hist.pop();
+      window.__SISA_NAV_RESTORING__ = true;
+      try {
+        window.__SISA_CURRENT_NAV__ = prev;
+        if (typeof window.switchView === 'function') {
+          window.switchView(prev.viewId);
+        }
+        if (prev.viewId === 'view2' && prev.subTab && typeof window.setSupervisionActiveTab === 'function') {
+          window.setSupervisionActiveTab(prev.subTab);
+        }
+      } finally {
+        window.__SISA_NAV_RESTORING__ = false;
+        window._updateSisaBackButton();
+      }
+    };
+
+    if (!window.__SISA_POPSTATE_BOUND__) {
+      window.__SISA_POPSTATE_BOUND__ = true;
+      window.addEventListener('popstate', function() {
+        const loginEl = document.getElementById('view-login');
+        if (loginEl && !loginEl.classList.contains('hidden')) return;
+        if (window.__SISA_NAV_HISTORY__ && window.__SISA_NAV_HISTORY__.length > 0) {
+          window.sisaNavigateBack();
+        }
+      });
+    }
+
     window.switchView = function(viewId) {
       if (!viewId) viewId = 'view-dashboard';
 
@@ -548,6 +654,9 @@
       const target = document.getElementById(viewId);
       if (target) target.classList.remove('hidden');
       try { localStorage.setItem('sisa_active_view_id', viewId); } catch(e) {}
+      if (typeof window._recordSisaNavState === 'function') {
+        window._recordSisaNavState(viewId, viewId === 'view2' ? (window.__SUPERVISION_DOC_TAB__ || 'TODOS') : null);
+      }
 
       // 2. Update Global Sidebar Nav active highlight
       document.querySelectorAll('.global-nav-btn').forEach(btn => {
@@ -10659,7 +10768,7 @@ document.addEventListener('change', (e) => {
                   <th class="p-3.5 whitespace-nowrap">Docente / Grupo</th>
                   <th class="p-3.5 text-center whitespace-nowrap">Modalidad</th>
                   <th class="p-3.5 w-[310px] min-w-[280px] max-w-[330px]">Información de la Planificación</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[130px]">Dictamen</th>
+                  <th class="p-3.5 text-center whitespace-nowrap min-w-[130px]">Estado</th>
                   <th class="p-3.5 text-center whitespace-nowrap min-w-[95px]">Asignación</th>
                   <th class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Acciones</th>
                 </tr>
@@ -10919,7 +11028,7 @@ document.addEventListener('change', (e) => {
                         `)))}
                       </td>
 
-                      <!-- Dictamen del documento -->
+                      <!-- Estado del documento -->
                       <td class="p-3.5 text-center whitespace-nowrap min-w-[130px]">
                         ${estadoPill}
                       </td>
@@ -10940,7 +11049,7 @@ document.addEventListener('change', (e) => {
                       <!-- Acciones (Botones compactos exactos) -->
                       <td class="p-3.5 text-right">
                         <div class="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1" role="group" aria-label="Acciones de planificación">
-                          <button type="button" onclick="window.openPacReviewModal('${item.code}', ${sem.number})" class="p-1 rounded text-slate-500 hover:text-[#4f39f6] hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Auditar Expediente y Emitir Dictamen Curricular">
+                          <button type="button" onclick="window.openPacReviewModal('${item.code}', ${sem.number})" class="p-1 rounded text-slate-500 hover:text-[#4f39f6] hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Revisar expediente y actualizar estado">
                             <i data-lucide="file-check-2" class="w-4 h-4"></i>
                           </button>
                           <button type="button" onclick="window.openTeacherFolderFromSupervision('${item.code}', '${teacher.ci}', null, '${(item.courseName || '').replace(/'/g, "\\'")}')" class="p-1 rounded text-slate-500 hover:text-[#4f39f6] hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Ver Carpeta Docente en Sistema">
@@ -11097,7 +11206,7 @@ document.addEventListener('change', (e) => {
                 <th style="padding: 5px 8px; text-align:center;">PAC Teórico</th>
                 <th style="padding: 5px 8px; text-align:center;">PAC Práctico</th>
                 <th style="padding: 5px 8px; text-align:center;">Planes Clase</th>
-                <th style="padding: 5px 8px; text-align:center; white-space:nowrap;">Dictamen</th>
+                <th style="padding: 5px 8px; text-align:center; white-space:nowrap;">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -11150,12 +11259,12 @@ document.addEventListener('change', (e) => {
           <div style="border: 1px solid #a7f3d0; border-radius: 6px; padding: 8px 12px; background: #ecfdf5;">
             <span style="color: #047857; font-size: 10px; text-transform: uppercase; font-weight: bold;">Aprobadas</span>
             <div style="font-size: 16px; font-weight: 900; color: #059669; font-family: monospace;">${data.globalApproved}</div>
-            <span style="color: #047857; font-size: 9px;">Con Dictamen Favorable</span>
+            <span style="color: #047857; font-size: 9px;">Aprobado</span>
           </div>
           <div style="border: 1px solid #fed7aa; border-radius: 6px; padding: 8px 12px; background: #fff7ed;">
             <span style="color: #c2410c; font-size: 10px; text-transform: uppercase; font-weight: bold;">En Revisión</span>
             <div style="font-size: 16px; font-weight: 900; color: #ea580c; font-family: monospace;">${data.globalPending}</div>
-            <span style="color: #c2410c; font-size: 9px;">En Proceso de Dictamen</span>
+            <span style="color: #c2410c; font-size: 9px;">En Revisión</span>
           </div>
           <div style="border: 1px solid #fecdd3; border-radius: 6px; padding: 8px 12px; background: #fff1f2;">
             <span style="color: #be123c; font-size: 10px; text-transform: uppercase; font-weight: bold;">Con Observaciones</span>
@@ -11215,7 +11324,7 @@ document.addEventListener('change', (e) => {
               <span class="p-2 rounded-lg bg-[#4f39f6] text-white"><i data-lucide="printer" class="w-4 h-4"></i></span>
               <div>
                 <strong class="text-xs text-slate-900 dark:text-white block">Vista Previa de Informe de Supervisión Curricular</strong>
-                <span class="text-[11px] text-slate-500">Malla completa de 8 semestres con dictamen oficial para acreditación</span>
+                <span class="text-[11px] text-slate-500">Malla completa de 8 semestres con estado oficial para acreditación</span>
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -11313,12 +11422,24 @@ document.addEventListener('change', (e) => {
 
   window.setSupervisionActiveTab = function(tab, extraOpts = {}) {
     window.__SUPERVISION_DOC_TAB__ = tab || 'TODOS';
+    if (typeof window._recordSisaNavState === 'function') {
+      window._recordSisaNavState('view2', window.__SUPERVISION_DOC_TAB__);
+    }
     const isSemaforo = (tab === 'SEMAFORO');
     const isHub = (tab === 'HUB_CARGA');
     const isAsistencia = (tab === 'ASISTENCIA_SUPERVISION');
     const isAcciones = (tab === 'ACCIONES_CARRERA');
     const isRepDoc = (tab === 'REPORTE_DOCENTE');
     const isRepEst = (tab === 'REPORTE_ESTUDIANTE');
+    const isMallaView = !(isSemaforo || isHub || isAsistencia || isAcciones || isRepDoc || isRepEst);
+
+    const activeCls = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[#4f39f6] text-white shadow-xs transition-colors cursor-pointer';
+    const inactiveCls = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer';
+
+    const mainMallaBtn = document.getElementById('supervision-main-tab-malla');
+    if (mainMallaBtn) {
+      mainMallaBtn.className = isMallaView ? activeCls : inactiveCls;
+    }
 
     ['todos', 'analitico', 'pac', 'practico', 'clases', 'semaforo', 'hub-carga', 'asistencia', 'acciones', 'reporte-docente', 'reporte-estudiante'].forEach(t => {
       const btn = document.getElementById('supervision-tab-' + t);
@@ -11329,13 +11450,56 @@ document.addEventListener('change', (e) => {
                         (t === 'reporte-docente' && isRepDoc) ||
                         (t === 'reporte-estudiante' && isRepEst) ||
                         (t.toUpperCase() === (tab || 'TODOS').toUpperCase());
-        if (isMatch) {
-          btn.className = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[#4f39f6] text-white shadow-xs transition-colors cursor-pointer';
-        } else {
-          btn.className = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer';
-        }
+        btn.className = isMatch ? activeCls : inactiveCls;
       }
     });
+
+    const mallaSubfilters = document.getElementById('supervision-malla-subfilters');
+    if (mallaSubfilters) {
+      mallaSubfilters.classList.toggle('hidden', !isMallaView);
+    }
+
+    const HELP_GUIDE = {
+      MALLA: [
+        'Malla y Documentos:',
+        'Revise las asignaturas por semestre, filtre por documento oficial o grupo y apruebe u observe las planificaciones docentes.'
+      ],
+      HUB_CARGA: [
+        'Centro de Carga & Linter:',
+        'Suba en lote o por materia los Programas Analíticos (.docx), PAC y Cronograma de 20 Semanas (.xlsx) con validación estructural.'
+      ],
+      SEMAFORO: [
+        'Semáforo de Avance:',
+        'Compare el porcentaje planificado frente a las clases ejecutadas en aula hasta la semana de corte para detectar desfases tempranos.'
+      ],
+      ASISTENCIA_SUPERVISION: [
+        'Control de Asistencia:',
+        'Supervise el cumplimiento docente en el llamado de lista, las alertas por retrasos y los estudiantes por debajo del 80% de asistencia.'
+      ],
+      REPORTE_DOCENTE: [
+        'Reporte Docente:',
+        'Consulte el consolidado de todas las materias y grupos teóricos o prácticos dictados por cada docente, junto con su cumplimiento.'
+      ],
+      REPORTE_ESTUDIANTE: [
+        'Reporte Estudiante:',
+        'Busque a un estudiante para revisar su historial transversal de asistencia, faltas consecutivas y estado en todas sus asignaturas.'
+      ],
+      ACCIONES_CARRERA: [
+        'Acciones y Reincidencias:',
+        'Gestione compromisos correctivos con docentes y haga seguimiento a los casos escalados a Dirección Académica.'
+      ]
+    };
+    const helpKey = isHub ? 'HUB_CARGA'
+      : (isSemaforo ? 'SEMAFORO'
+        : (isAsistencia ? 'ASISTENCIA_SUPERVISION'
+          : (isRepDoc ? 'REPORTE_DOCENTE'
+            : (isRepEst ? 'REPORTE_ESTUDIANTE'
+              : (isAcciones ? 'ACCIONES_CARRERA' : 'MALLA')))));
+    const helpPair = HELP_GUIDE[helpKey] || HELP_GUIDE.MALLA;
+    const helpTitleEl = document.getElementById('supervision-help-title');
+    const helpDescEl = document.getElementById('supervision-help-desc');
+    if (helpTitleEl) helpTitleEl.textContent = helpPair[0];
+    if (helpDescEl) helpDescEl.textContent = helpPair[1];
 
     const kpiRibbon = document.getElementById('semaforo-kpi-ribbon');
     const stdMetrics = document.getElementById('supervision-metrics-standard');
@@ -12794,7 +12958,7 @@ document.addEventListener('change', (e) => {
       }
       if (obsDocsSection) obsDocsSection.classList.add('hidden');
       if (reqAsterisk) reqAsterisk.classList.add('hidden');
-      if (hintEl) hintEl.textContent = 'Opcional para dictamen favorable. Obligatorio (mínimo 10 caracteres) para observaciones.';
+      if (hintEl) hintEl.textContent = 'Opcional para aprobación. Obligatorio (mínimo 10 caracteres) para observaciones.';
     } else {
       if (btnApprove) {
         btnApprove.className = 'p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-bold text-xs flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer';
@@ -12876,7 +13040,7 @@ document.addEventListener('change', (e) => {
     const originalHtml = submitBtn ? submitBtn.innerHTML : '';
     if (submitBtn) {
       submitBtn.setAttribute('disabled', 'true');
-      submitBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Emitiendo Dictamen...';
+      submitBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Guardando Revisión...';
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -12975,12 +13139,12 @@ document.addEventListener('change', (e) => {
       }
       if (typeof window.showToast === 'function') {
         window.showToast(decision === 'APROBADO'
-          ? `✅ Dictamen oficial emitido: Expediente de ${courseCode} APROBADO y visado en BD.`
-          : `⚠️ Dictamen oficial emitido: Expediente de ${courseCode} marcado como OBSERVADO en BD.`);
+          ? `✅ Revisión guardada: Expediente de ${courseCode} marcado como APROBADO.`
+          : `⚠️ Revisión guardada: Expediente de ${courseCode} marcado como OBSERVADO.`);
       }
     } else {
       if (typeof window.showToast === 'function') {
-        window.showToast(`❌ No se pudo registrar el dictamen para ${courseCode}. Verifica que el PAC exista en BD o tengas permisos.`);
+        window.showToast(`❌ No se pudo guardar la revisión para ${courseCode}. Verifica que el PAC exista en BD o tengas permisos.`);
       }
     }
 
@@ -19392,14 +19556,19 @@ document.addEventListener('change', (e) => {
     }
 
     listEl.innerHTML = visible.map(it => {
-      const esEsc = Boolean(it.escaladoDirAcademica || it.estado === 'ESCALADO');
+      const isCumplido = (it.estado === 'CUMPLIDO');
+      const esEsc = Boolean(!isCumplido && (it.escaladoDirAcademica || it.estado === 'ESCALADO'));
       const statusBadge = esEsc
         ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-rose-600 text-white">🚨 ESCALADO A DIR. ACADÉMICA</span>'
-        : (it.estado === 'CUMPLIDO'
+        : (isCumplido
           ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">✓ CUMPLIDO</span>'
           : (it.estado === 'EN_SEGUIMIENTO'
             ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">EN SEGUIMIENTO</span>'
             : '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">PENDIENTE</span>'));
+
+      const priorEscalationBadge = (isCumplido && it.escaladoDirAcademica)
+        ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Escalado previamente</span>'
+        : '';
 
       const fechaTxt = it.creadoEn ? new Date(it.creadoEn).toLocaleDateString('es-BO') : '';
       return `
@@ -19407,6 +19576,7 @@ document.addEventListener('change', (e) => {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               ${statusBadge}
+              ${priorEscalationBadge}
               <span class="px-2 py-0.5 rounded font-mono font-bold bg-indigo-50 dark:bg-indigo-950 text-[#4f39f6]">${escHtmlSafe(it.materiaCodigo)}</span>
               <span class="font-black text-slate-900 dark:text-white">${escHtmlSafe(it.materiaNombre || it.materiaCodigo)}</span>
               <span class="text-slate-400">• Docente: <strong class="text-slate-700 dark:text-slate-300">${escHtmlSafe(it.docenteNombre || it.docenteCi || 'Docente Titular')}</strong></span>
@@ -19420,8 +19590,8 @@ document.addEventListener('change', (e) => {
             <span class="text-[10px] text-slate-400">Registrado por: ${escHtmlSafe(it.registradoPorNombre || it.registradoPorUsername || 'Dirección de Carrera')} ${it.fechaCompromiso ? '• Compromiso: ' + escHtmlSafe(it.fechaCompromiso) : ''}</span>
             <div class="flex flex-wrap items-center gap-1.5">
               ${it.estado === 'PENDIENTE' ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'EN_SEGUIMIENTO', false)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 text-[10px] font-bold cursor-pointer">En Seguimiento</button>` : ''}
-              ${it.estado !== 'CUMPLIDO' ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'CUMPLIDO', false)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer">✓ Marcar Cumplido</button>` : ''}
-              ${!esEsc ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'ESCALADO', true)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer">🚨 Escalar Reincidencia</button>` : ''}
+              ${!isCumplido ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'CUMPLIDO', false)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer">✓ Marcar Cumplido</button>` : ''}
+              ${(!isCumplido && !esEsc) ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'ESCALADO', true)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer">🚨 Escalar Reincidencia</button>` : ''}
             </div>
           </div>
         </div>
@@ -19579,9 +19749,19 @@ document.addEventListener('change', (e) => {
   window.updateAccionCarreraEstado = async function(id, nuevoEstado, escalar) {
     let respuesta = null;
     if (nuevoEstado === 'CUMPLIDO') {
-      respuesta = 'Acción verificada y cumplida según Dirección de Carrera.';
+      const note = window.prompt(
+        'Ingrese una nota o evidencia breve de cierre para marcar la acción como cumplida:',
+        'Acción verificada y cumplida según Dirección de Carrera.'
+      );
+      if (note === null) return;
+      respuesta = note.trim() || 'Acción verificada y cumplida según Dirección de Carrera.';
     } else if (escalar) {
-      respuesta = 'Escalado a Dirección Académica para auditoría en aula por reincidencia.';
+      const note = window.prompt(
+        'Ingrese el motivo de escalamiento por reincidencia a Dirección Académica:',
+        'Escalado a Dirección Académica para auditoría en aula por reincidencia.'
+      );
+      if (note === null) return;
+      respuesta = note.trim() || 'Escalado a Dirección Académica para auditoría en aula por reincidencia.';
     }
     try {
       const token = localStorage.getItem('scu_access_token');

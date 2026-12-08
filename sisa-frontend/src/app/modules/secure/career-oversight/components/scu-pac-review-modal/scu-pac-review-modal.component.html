@@ -1,5 +1,5 @@
 <p-dialog
-  header="Dictamen y Revisión de Plan Académico Curricular (PAC)"
+  header="Revisión y Estado de Plan Académico Curricular (PAC)"
   [(visible)]="visible"
   [modal]="true"
   [style]="{ width: '600px' }"
@@ -26,7 +26,7 @@
           {{ charCount }} / 10 mín.
         </span>
       </div>
-      <p class="text-xs text-color-secondary mb-1">Obligatorio si el dictamen es "OBSERVAR CON CORRECCIONES" (mínimo 10 caracteres)</p>
+      <p class="text-xs text-color-secondary mb-1">Obligatorio si el estado es "OBSERVAR CON CORRECCIONES" (mínimo 10 caracteres)</p>
       <textarea
         pInputTextarea
         [(ngModel)]="observaciones"
