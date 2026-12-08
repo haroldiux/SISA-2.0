@@ -2,6 +2,8 @@ package bo.edu.unitepc.sisa.infrastructure.office;
 
 import bo.edu.unitepc.sisa.api.request.ScuMomentoPedagogicoDto;
 import bo.edu.unitepc.sisa.api.request.ScuPlanClaseDto;
+import bo.edu.unitepc.sisa.api.request.ScuTemaAnaliticoDto;
+import bo.edu.unitepc.sisa.api.request.ScuUnidadAprendizajeDto;
 import bo.edu.unitepc.sisa.domain.model.*;
 import bo.edu.unitepc.sisa.exception.ScuOfficeTemplateNotFoundException;
 import org.apache.poi.ss.usermodel.Cell;
@@ -450,6 +452,14 @@ public class OfficeTemplateService {
     }
 
     public byte[] exportProgramaDocx(ProgramaAnalitico programa, Long carreraId, Map<String, String> meta) throws Exception {
+        return exportProgramaDocx(programa, carreraId, meta, null);
+    }
+
+    public byte[] exportProgramaDocx(
+            ProgramaAnalitico programa,
+            Long carreraId,
+            Map<String, String> meta,
+            List<ScuUnidadAprendizajeDto> unitDtos) throws Exception {
         try (InputStream is = this.loadTemplate("template_programa_analitico.docx");
              DocxTemplateCloner cloner = new DocxTemplateCloner(is)) {
 
@@ -477,11 +487,6 @@ public class OfficeTemplateService {
                 codigoAsig = asig.getAsignatura().getCodigo();
             }
 
-            String docenteNombre = meta != null && meta.get("docente") != null ? meta.get("docente") : "";
-            if (docenteNombre.isEmpty() && asig != null && asig.getDocente() != null) {
-                docenteNombre = asig.getDocente().getNombreCompleto();
-            }
-
             String semestre = meta != null && meta.get("semestre") != null ? meta.get("semestre") : "";
             if (semestre.isEmpty() && asig != null && asig.getAsignatura() != null && asig.getAsignatura().getSemestre() != null) {
                 semestre = asig.getAsignatura().getSemestre() + "º";
@@ -495,7 +500,11 @@ public class OfficeTemplateService {
             int nHp = 4;
             try { nHt = Integer.parseInt(ht.replaceAll("\\D", "")); } catch (Exception ignored) {}
             try { nHp = Integer.parseInt(hp.replaceAll("\\D", "")); } catch (Exception ignored) {}
-            String hs = String.valueOf((nHt + nHp) * 20);
+            String hsMeta = meta != null ? meta.get("horasSemestre") : null;
+            String hsDigits = hsMeta != null ? hsMeta.replaceAll("\\D", "") : "";
+            String hs = !hsDigits.isEmpty() ? hsDigits : String.valueOf((nHt + nHp) * 20);
+            String hojasMeta = meta != null ? meta.get("hojas") : null;
+            String hojas = (hojasMeta != null && !hojasMeta.isBlank()) ? hojasMeta.trim() : "3";
 
             // 0. Update section header (doc.getHeaderList())
             if (carreraNombre != null && !carreraNombre.isBlank()) {
@@ -530,10 +539,10 @@ public class OfficeTemplateService {
                 this._setDocxCellText(cells, 4, String.valueOf(nHt));
                 this._setDocxCellText(cells, 5, String.valueOf(nHp));
                 this._setDocxCellText(cells, 6, hs);
-                this._setDocxCellText(cells, 7, "3");
+                this._setDocxCellText(cells, 7, hojas);
             }
 
-            // 2. Clear old hardcoded paragraphs after the header table
+            // 2. Clear old template body paragraphs after the header table
             if (headerTable != null) {
                 int totalElements = doc.getBodyElements().size();
                 int tablePos = -1;
@@ -550,67 +559,122 @@ public class OfficeTemplateService {
                 }
             }
 
-            // 3. Inject Actual Course Content (or blank structure if empty)
-            String carac = (programa != null && programa.getCaracterizacion() != null)
-                    ? programa.getCaracterizacion().trim()
-                    : "";
-            String macro = (programa != null && programa.getMacroCompetencia() != null)
-                    ? programa.getMacroCompetencia().trim()
-                    : "";
-            String evalSis = (programa != null && programa.getSistemaEvaluacion() != null)
-                    ? programa.getSistemaEvaluacion().trim()
-                    : "";
-
-            this._addDocxSectionHeading(doc, "1. CARACTERIZACIÓN DE LA ASIGNATURA");
-            this._addDocxBodyParagraph(doc, carac);
-
-            this._addDocxSectionHeading(doc, "2. MACRO COMPETENCIA / COMPETENCIA GLOBAL");
-            this._addDocxBodyParagraph(doc, macro);
-
-            this._addDocxSectionHeading(doc, "3. SISTEMA DE EVALUACIÓN");
-            this._addDocxBodyParagraph(doc, evalSis);
-
-            this._addDocxSectionHeading(doc, "4. UNIDADES DE APRENDIZAJE");
-            boolean hasUnits = programa != null && programa.getUnidades() != null && !programa.getUnidades().isEmpty();
-            if (hasUnits) {
-                int uNum = 1;
+            // 3. Render official UNITEPC Programa Analitico body (Units -> Topics -> Contents, then Bibliography)
+            List<ScuUnidadAprendizajeDto> effectiveUnits = new java.util.ArrayList<>();
+            if (unitDtos != null && !unitDtos.isEmpty()) {
+                effectiveUnits.addAll(unitDtos);
+            } else if (programa != null && programa.getUnidades() != null && !programa.getUnidades().isEmpty()) {
+                int idx = 1;
                 for (UnidadAprendizaje u : programa.getUnidades()) {
-                    String title = u.getTitulo() != null && !u.getTitulo().isBlank()
-                            ? u.getTitulo()
-                            : "UNIDAD " + uNum + ": Contenido Temático";
-                    this._addDocxSubHeading(doc, "UNIDAD " + uNum + ": " + title);
-                    if (u.getSaberesConceptuales() != null && !u.getSaberesConceptuales().isBlank()) {
-                        this._addDocxBullet(doc, "Saberes Conceptuales: " + u.getSaberesConceptuales());
-                    }
-                    if (u.getSaberesProcedimentales() != null && !u.getSaberesProcedimentales().isBlank()) {
-                        this._addDocxBullet(doc, "Saberes Procedimentales: " + u.getSaberesProcedimentales());
-                    }
-                    if (u.getSaberesActitudinales() != null && !u.getSaberesActitudinales().isBlank()) {
-                        this._addDocxBullet(doc, "Saberes Actitudinales: " + u.getSaberesActitudinales());
-                    }
-                    if (u.getCriteriosDesempeno() != null && !u.getCriteriosDesempeno().isBlank()) {
-                        this._addDocxBullet(doc, "Criterios de Desempeño: " + u.getCriteriosDesempeno());
-                    }
-                    uNum++;
-                }
-            } else {
-                for (int uNum = 1; uNum <= 4; uNum++) {
-                    this._addDocxSubHeading(doc, "UNIDAD " + uNum + ": ");
-                    this._addDocxBullet(doc, "Saberes Conceptuales: ");
-                    this._addDocxBullet(doc, "Saberes Procedimentales: ");
-                    this._addDocxBullet(doc, "Saberes Actitudinales: ");
-                    this._addDocxBullet(doc, "Criterios de Desempeño: ");
+                    effectiveUnits.add(new ScuUnidadAprendizajeDto(
+                            u.getId(),
+                            u.getNumeroUnidad() != null ? u.getNumeroUnidad() : idx,
+                            u.getTitulo(),
+                            u.getSaberesConceptuales(),
+                            u.getSaberesProcedimentales(),
+                            u.getSaberesActitudinales(),
+                            u.getCriteriosDesempeno(),
+                            u.getHorasAcademicas()));
+                    idx++;
                 }
             }
 
-            this._addDocxSectionHeading(doc, "5. BIBLIOGRAFÍA OFICIAL");
-            boolean hasBib = programa != null && programa.getBibliografia() != null && !programa.getBibliografia().isEmpty();
-            if (hasBib) {
+            int globalTemaSeq = 1;
+            if (!effectiveUnits.isEmpty()) {
+                int uIdx = 1;
+                for (ScuUnidadAprendizajeDto u : effectiveUnits) {
+                    int uNum = u.getNumeroUnidad() != null ? u.getNumeroUnidad() : uIdx;
+                    String rawTitle = u.getTitulo() != null ? u.getTitulo().trim() : "";
+                    String unitHeading;
+                    if (rawTitle.matches("(?i)^UNIDAD(\\s+DE\\s+APRENDIZAJE)?\\s+.*")) {
+                        unitHeading = rawTitle;
+                    } else if (!rawTitle.isEmpty()) {
+                        unitHeading = "UNIDAD " + uNum + ": " + rawTitle;
+                    } else {
+                        unitHeading = "UNIDAD " + uNum + ": Contenido Temático";
+                    }
+                    this._addDocxSectionHeading(doc, unitHeading);
+
+                    List<ScuTemaAnaliticoDto> temas = u.getTemas();
+                    if (temas != null && !temas.isEmpty()) {
+                        for (ScuTemaAnaliticoDto t : temas) {
+                            int tNum = (t.getNumeroTema() != null && t.getNumeroTema() > 0)
+                                    ? t.getNumeroTema()
+                                    : globalTemaSeq;
+                            globalTemaSeq = Math.max(globalTemaSeq + 1, tNum + 1);
+                            String tTitle = t.getTitulo() != null ? t.getTitulo().trim() : "";
+                            String topicHeading = tTitle.matches("(?i)^Tema\\s+\\d+.*")
+                                    ? tTitle
+                                    : ("Tema " + tNum + ": " + tTitle);
+                            this._addDocxSubHeading(doc, topicHeading);
+
+                            if (t.getContenido() != null && !t.getContenido().isBlank()) {
+                                for (String rawLine : t.getContenido().split("\\r?\\n")) {
+                                    String cleanLine = rawLine.trim().replaceFirst("^[•\\-*]+\\s*", "");
+                                    if (!cleanLine.isEmpty()) {
+                                        this._addDocxBullet(doc, cleanLine);
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if (u.getSaberesConceptuales() != null && !u.getSaberesConceptuales().isBlank()) {
+                            this._addDocxBullet(doc, "Saberes Conceptuales: " + u.getSaberesConceptuales().trim());
+                        }
+                        if (u.getSaberesProcedimentales() != null && !u.getSaberesProcedimentales().isBlank()) {
+                            this._addDocxBullet(doc, "Saberes Procedimentales: " + u.getSaberesProcedimentales().trim());
+                        }
+                        if (u.getSaberesActitudinales() != null && !u.getSaberesActitudinales().isBlank()) {
+                            this._addDocxBullet(doc, "Saberes Actitudinales: " + u.getSaberesActitudinales().trim());
+                        }
+                        if (u.getCriteriosDesempeno() != null && !u.getCriteriosDesempeno().isBlank()) {
+                            this._addDocxBullet(doc, "Criterios de Desempeño: " + u.getCriteriosDesempeno().trim());
+                        }
+                    }
+                    uIdx++;
+                }
+            } else {
+                for (int uNum = 1; uNum <= 4; uNum++) {
+                    this._addDocxSectionHeading(doc, "UNIDAD " + uNum + ": ");
+                    this._addDocxSubHeading(doc, "Tema " + uNum + ": ");
+                }
+            }
+
+            List<Bibliografia> basicas = new java.util.ArrayList<>();
+            List<Bibliografia> complementarias = new java.util.ArrayList<>();
+            if (programa != null && programa.getBibliografia() != null) {
                 for (Bibliografia b : programa.getBibliografia()) {
+                    if ("COMPLEMENTARIA".equalsIgnoreCase(b.getTipo())) {
+                        complementarias.add(b);
+                    } else {
+                        basicas.add(b);
+                    }
+                }
+            }
+
+            this._addDocxSectionHeading(doc, "BIBLIOGRAFÍA. –");
+            if (!basicas.isEmpty()) {
+                for (Bibliografia b : basicas) {
                     String cita = b.getCitaApa() != null && !b.getCitaApa().isBlank()
-                            ? b.getCitaApa()
+                            ? b.getCitaApa().trim()
                             : (b.getAutor() != null ? b.getAutor() + " (" + b.getAnio() + "). " + b.getTitulo() : b.getTitulo());
-                    this._addDocxBullet(doc, cita != null ? cita : "Referencia bibliográfica institucional.");
+                    if (cita != null && !cita.isBlank()) {
+                        this._addDocxBullet(doc, cita);
+                    }
+                }
+            } else {
+                this._addDocxBodyParagraph(doc, "");
+            }
+
+            this._addDocxSectionHeading(doc, "BIBLIOGRAFÍA COMPLEMENTARIA. –");
+            if (!complementarias.isEmpty()) {
+                for (Bibliografia b : complementarias) {
+                    String cita = b.getCitaApa() != null && !b.getCitaApa().isBlank()
+                            ? b.getCitaApa().trim()
+                            : (b.getAutor() != null ? b.getAutor() + " (" + b.getAnio() + "). " + b.getTitulo() : b.getTitulo());
+                    if (cita != null && !cita.isBlank()) {
+                        this._addDocxBullet(doc, cita);
+                    }
                 }
             } else {
                 this._addDocxBodyParagraph(doc, "");

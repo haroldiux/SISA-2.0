@@ -1,5 +1,6 @@
 package bo.edu.unitepc.sisa.service.command;
 
+import bo.edu.unitepc.sisa.api.request.ScuUnidadAprendizajeDto;
 import bo.edu.unitepc.sisa.domain.model.ProgramaAnalitico;
 import bo.edu.unitepc.sisa.domain.repository.ProgramaAnaliticoRepository;
 import bo.edu.unitepc.sisa.exception.ScuException;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -63,8 +65,17 @@ public class ScuExportProgramaDocxCmd {
 
     @Transactional(readOnly = true)
     public byte[] executeFromModel(ProgramaAnalitico programa, Long carreraId, Map<String, String> meta) {
+        return executeFromModel(programa, carreraId, meta, null);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] executeFromModel(
+            ProgramaAnalitico programa,
+            Long carreraId,
+            Map<String, String> meta,
+            List<ScuUnidadAprendizajeDto> unitDtos) {
         try {
-            return this.officeTemplateService.exportProgramaDocx(programa, carreraId, meta);
+            return this.officeTemplateService.exportProgramaDocx(programa, carreraId, meta, unitDtos);
         } catch (Exception e) {
             throw new ScuException("OFFICE_EXPORT_ERROR", "Error al generar documento Word del Programa Analítico: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR, e);
         }

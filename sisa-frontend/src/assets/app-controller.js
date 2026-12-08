@@ -1732,7 +1732,7 @@
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Título de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.unidadTematica || s.titulo || '')}</textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Actividad de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.contenidoEspecifico || s.actividad || '')}</textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Desempeño procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberProcedimental || s.criterioDesempeno || '')}</textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.instrumentoEvaluacion || s.instrumento || 'Rúbrica de Práctica')}</textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.instrumentoEvaluacion || s.instrumento || 'Rúbrica de Práctica')}</textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Evidencias..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.evidenciaAprendizaje || s.evidencias || 'Guía o reporte evaluado')}</textarea></td>
           <td class="py-2 px-1 text-center align-top no-print">
             <button type="button" onclick="this.closest('tr').remove(); window.scheduleAutoSave();" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg transition-colors cursor-pointer" title="Eliminar fila">
@@ -1752,6 +1752,7 @@
       const data = materiasData[activeMateriaKey];
       const requiredPac = (data && data.components && data.components.requiredPac) ? data.components.requiredPac : ['GRAL'];
       const hasMultiple = Array.isArray(requiredPac) && requiredPac.length > 1;
+      const hasPracticeComp = hasMultiple || Boolean(data?.components?.hasPractice) || Boolean(data?.horasPracticas && parseInt(String(data.horasPracticas).replace(/\D/g, ''), 10) > 0);
 
       const currentType = cronType || window.activeCronogramaType || (hasMultiple ? requiredPac[0] : requiredPac[0] || 'GRAL');
       window.activeCronogramaType = currentType;
@@ -1759,7 +1760,7 @@
 
       const container = document.getElementById('cronograma-type-switcher-container');
       if (container) {
-        if (hasMultiple) {
+        if (hasPracticeComp) {
           container.innerHTML = `
             <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between flex-wrap gap-2 shadow-xs">
               <div class="flex items-center gap-2">
@@ -1770,7 +1771,7 @@
                   <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Cronograma Teórico (Aula - 20 Sem)
                 </button>
                 <button type="button" onclick="window.switchActiveCronogramaType('PRACTICO')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${currentType === 'PRACTICO' ? 'bg-teal-600 text-white shadow-sm ring-2 ring-teal-500/30 font-extrabold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/60'}">
-                  <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> Cronograma Práctico (Laboratorio / Simulación)
+                  <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> Cronograma Práctico (Práctica / Laboratorio)
                 </button>
               </div>
               <div class="flex items-center gap-2 text-[11px]">
@@ -2793,6 +2794,8 @@
       const hp = (data.horasPracticas || '4').trim();
       const cr = (data.creditos || '12').trim();
 
+      const hsLive = document.getElementById('analitico-hs-input')?.value?.replace(/\D/g, '') || '';
+      const hojasLive = (document.getElementById('analitico-hojas-input')?.value || '').trim();
       const metaParams = new URLSearchParams();
       if (courseCode) metaParams.append('codigo', courseCode);
       if (courseName) metaParams.append('asignatura', courseName);
@@ -2802,6 +2805,8 @@
       if (ht) metaParams.append('horasTeoricas', ht);
       if (hp) metaParams.append('horasPracticas', hp);
       if (cr) metaParams.append('creditos', cr);
+      if (hsLive) metaParams.append('horasSemestre', hsLive);
+      if (hojasLive) metaParams.append('hojas', hojasLive);
       const queryString = metaParams.toString() ? `?${metaParams.toString()}` : '';
 
       // Check for saved local data belonging to active subject
@@ -2822,25 +2827,45 @@
             }
           } catch (e) {}
         }
-        if (!progBody) {
-          progBody = {
-            codigoAsignatura: courseCode,
-            nombreAsignatura: courseName,
-            semestre: semesterStr,
-            creditos: parseInt(cr, 10) || 12,
-            horasTeoricas: parseInt(ht, 10) || 2,
-            horasPracticas: parseInt(hp, 10) || 4,
-            caracterizacion: '',
-            macroCompetencia: '',
-            sistemaEvaluacion: '',
-            unidades: [],
-            bibliografia: []
-          };
-        } else {
-          progBody.codigoAsignatura = courseCode;
-          progBody.nombreAsignatura = courseName;
-          if (careerName) progBody.carrera = careerName;
+        const liveUnits = (typeof activeAnaliticoUnidades !== 'undefined' && Array.isArray(activeAnaliticoUnidades) && activeAnaliticoUnidades.length > 0)
+          ? JSON.parse(JSON.stringify(activeAnaliticoUnidades))
+          : (progBody && Array.isArray(progBody.unidades) ? progBody.unidades : []);
+        const bibBasicaEl = document.getElementById('analitico-biblio-basica-input');
+        const bibCompEl = document.getElementById('analitico-biblio-comp-input');
+        let liveBib = [];
+        if (bibBasicaEl || bibCompEl) {
+          (bibBasicaEl ? bibBasicaEl.value : '').split('\n').map(s => s.trim()).filter(Boolean).forEach(line => {
+            liveBib.push({ tipo: 'BASICA', citaApa: line, autor: 'UNITEPC', anio: 2026, titulo: line });
+          });
+          (bibCompEl ? bibCompEl.value : '').split('\n').map(s => s.trim()).filter(Boolean).forEach(line => {
+            liveBib.push({ tipo: 'COMPLEMENTARIA', citaApa: line, autor: 'UNITEPC', anio: 2026, titulo: line });
+          });
         }
+        if (liveBib.length === 0 && progBody && Array.isArray(progBody.bibliografia)) {
+          liveBib = progBody.bibliografia;
+        }
+        const liveCod = (document.getElementById('analitico-codigo-input')?.value || courseCode || '').trim();
+        const liveNom = (document.getElementById('analitico-asig-input')?.value || courseName || '').trim();
+        const liveSem = (document.getElementById('analitico-semestre-input')?.value || semesterStr || '').trim();
+        const liveCred = parseInt(document.getElementById('analitico-creditos-input')?.value || cr, 10) || 12;
+        const liveHt = parseInt((document.getElementById('analitico-ht-input')?.value || ht).replace(/\D/g, ''), 10) || 2;
+        const liveHp = parseInt((document.getElementById('analitico-hp-input')?.value || hp).replace(/\D/g, ''), 10) || 4;
+        const liveHs = parseInt(hsLive, 10) || ((liveHt + liveHp) * 20);
+        progBody = {
+          asignacionId: asigId,
+          codigoAsignatura: liveCod,
+          nombreAsignatura: liveNom,
+          semestre: liveSem,
+          creditos: liveCred,
+          horasTeoricas: liveHt,
+          horasPracticas: liveHp,
+          horasSemestre: liveHs,
+          caracterizacion: document.getElementById('programa-caracterizacion')?.value || progBody?.caracterizacion || '',
+          macroCompetencia: document.getElementById('programa-macrocompetencia')?.value || progBody?.macroCompetencia || '',
+          sistemaEvaluacion: document.getElementById('programa-sistema-evaluacion')?.value || progBody?.sistemaEvaluacion || '',
+          unidades: liveUnits,
+          bibliografia: liveBib
+        };
         const url = `/api/v1/office/export/programa-analitico${queryString}`;
         window.downloadAuthenticatedFile(url, `Programa_Analitico_${safeCode}.docx`, { method: 'POST', body: progBody });
       } else if (type === 'pac_gral_xlsx') {
@@ -4685,6 +4710,7 @@
       if (window.activeCronogramaType === 'PRACTICO') {
         const tbody = document.getElementById('cronograma-practico-table-body');
         if (!tbody) return;
+        tbody.querySelectorAll('tr').forEach(r => { if (r.querySelector('td[colspan]')) r.remove(); });
         const currentRows = tbody.querySelectorAll('tr').length;
         const nextSem = Math.min(20, currentRows + 1);
         const tr = document.createElement('tr');
@@ -4695,7 +4721,7 @@
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Título de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Actividad de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Desempeño procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">Rúbrica de Práctica</textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">Rúbrica de Práctica</textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Evidencias..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">Guía de laboratorio evaluada</textarea></td>
           <td class="py-2 px-1 text-center align-top no-print">
             <button type="button" onclick="this.closest('tr').remove(); window.scheduleAutoSave();" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg transition-colors cursor-pointer" title="Eliminar fila">
@@ -4712,6 +4738,7 @@
       } else {
         const tbody = document.getElementById('cronograma-table-body');
         if (!tbody) return;
+        tbody.querySelectorAll('tr').forEach(r => { if (r.querySelector('td[colspan]')) r.remove(); });
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
         tr.innerHTML = `
@@ -4723,7 +4750,7 @@
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Actitudinal..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
           <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Criterio de Desempeño..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none"></textarea></td>
           <td class="py-2 px-1 text-center align-top no-print">
             <button type="button" onclick="this.closest('tr').remove(); window.scheduleAutoSave();" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg transition-colors cursor-pointer" title="Eliminar fila">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -5068,8 +5095,8 @@
           'plan-est-aprendizaje', 'plan-est-recursos', 'plan-eval-form-act',
           'plan-eval-form-inst', 'plan-eval-form-evid', 'plan-eval-sum-act',
           'plan-eval-sum-inst', 'plan-eval-sum-evid', 'plan-sec-intro',
-          'plan-sec-intro-dur', 'plan-sec-resultados', 'plan-sec-resultados-dur',
-          'plan-sec-contenidos', 'plan-sec-contenidos-dur', 'plan-sec-desarrollo',
+          'plan-sec-intro-dur', 'plan-sec-resultados',
+          'plan-sec-contenidos', 'plan-sec-desarrollo',
           'plan-sec-desarrollo-dur', 'plan-sec-cierre', 'plan-sec-cierre-dur',
           'plan-obs-input',
           'plan-grupo-input', 'plan-prac-ambiente', 'plan-prac-estudiantes',
@@ -5136,10 +5163,8 @@
         setVal('plan-sec-intro-dur', mIntro && mIntro.duracionMin !== undefined ? mIntro.duracionMin : 25);
 
         setVal('plan-sec-resultados', mRes ? (mRes.actividadesDocente || '') : (p.objetivoSesion ? p.objetivoSesion + (p.logrosEsperados ? '\nLogros:\n' + p.logrosEsperados : '') : ''));
-        setVal('plan-sec-resultados-dur', mRes && mRes.duracionMin !== undefined ? mRes.duracionMin : 0);
 
         setVal('plan-sec-contenidos', mCont ? (mCont.actividadesDocente || '') : (p.saberConceptual || ''));
-        setVal('plan-sec-contenidos-dur', mCont && mCont.duracionMin !== undefined ? mCont.duracionMin : 0);
 
         setVal('plan-sec-cuerpo', mDes ? (mDes.actividadesDocente || '') : '');
         setVal('plan-sec-cuerpo-dur', mDes && mDes.duracionMin !== undefined ? mDes.duracionMin : 100);
@@ -5150,13 +5175,14 @@
         setVal('plan-sec-intro', '');
         setVal('plan-sec-intro-dur', 25);
         setVal('plan-sec-resultados', '');
-        setVal('plan-sec-resultados-dur', 0);
         setVal('plan-sec-contenidos', '');
-        setVal('plan-sec-contenidos-dur', 0);
         setVal('plan-sec-cuerpo', '');
         setVal('plan-sec-cuerpo-dur', 100);
         setVal('plan-sec-cierre', '');
         setVal('plan-sec-cierre-dur', 55);
+      }
+      if (typeof window.updateSecuenciaTotals === 'function') {
+        window.updateSecuenciaTotals();
       }
 
       // Parámetros de Práctica y 4 Fases Metodológicas (Tasks 5.3 & 5.4)
@@ -5289,11 +5315,9 @@
         return el ? (parseInt(el.value, 10) || 0) : 0;
       };
       const intro = getNum('plan-sec-intro-dur');
-      const res = getNum('plan-sec-resultados-dur');
-      const cont = getNum('plan-sec-contenidos-dur');
       const cuerpo = getNum('plan-sec-cuerpo-dur');
       const cierre = getNum('plan-sec-cierre-dur');
-      const total = intro + res + cont + cuerpo + cierre;
+      const total = intro + cuerpo + cierre;
 
       const badge = document.getElementById('plan-sec-total-badge');
       if (badge) {
@@ -5340,12 +5364,12 @@
       let mRes = p.momentos.find(m => m.tipoMomento === 'RESULTADOS_LOGROS' || m.tipoMomento === 'RESULTADOS');
       if (!mRes) { mRes = { tipoMomento: 'RESULTADOS_LOGROS' }; p.momentos.push(mRes); }
       mRes.actividadesDocente = gv('plan-sec-resultados');
-      mRes.duracionMin = gn('plan-sec-resultados-dur');
+      mRes.duracionMin = 0;
 
       let mCont = p.momentos.find(m => m.tipoMomento === 'CONTENIDOS' || m.tipoMomento === 'CONTENIDOS_CLASE');
       if (!mCont) { mCont = { tipoMomento: 'CONTENIDOS' }; p.momentos.push(mCont); }
       mCont.actividadesDocente = gv('plan-sec-contenidos');
-      mCont.duracionMin = gn('plan-sec-contenidos-dur');
+      mCont.duracionMin = 0;
 
       let mDes = p.momentos.find(m => m.tipoMomento === 'DESARROLLO' || m.tipoMomento === 'CUERPO');
       if (!mDes) { mDes = { tipoMomento: 'CUERPO' }; p.momentos.push(mDes); }
@@ -5834,9 +5858,6 @@ window.renderAnaliticoUnidades = function() {
         <i data-lucide="layers" class="w-4 h-4"></i>
         <span>Desglose de Unidades y Temas Analíticos (${countText})</span>
       </div>
-      <button onclick="window.addAnaliticoUnidad()" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
-        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar Unidad
-      </button>
     </div>
   `;
 
@@ -5844,10 +5865,7 @@ window.renderAnaliticoUnidades = function() {
   if (activeAnaliticoUnidades.length === 0) {
     bodyHtml = `
       <div class="p-8 text-center border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl my-4">
-        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium mb-3">No hay unidades cargadas en este Programa Analítico.</p>
-        <button onclick="window.addAnaliticoUnidad()" type="button" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer">
-          + Agregar Primera Unidad
-        </button>
+        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">No hay unidades cargadas en este Programa Analítico. Importa el documento oficial (.docx) desde el botón superior.</p>
       </div>
     `;
   } else {
@@ -6634,7 +6652,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
             {
               tipoMomento: 'RESULTADOS_LOGROS',
               nombreMomento: '2. RESULTADOS DE APRENDIZAJE / LOGROS ESPERADOS',
-              duracionMin: 10,
+              duracionMin: 0,
               actividadesDocente: `Presentación de los resultados de aprendizaje y logros esperados en ${temaTitle}`,
               actividadesEstudiante: 'Comprensión de expectativas y metas formativas de la clase',
               indicadorEvaluacion: 'Claridad en los objetivos curriculares'
@@ -6642,7 +6660,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
             {
               tipoMomento: 'CONTENIDOS',
               nombreMomento: '3. CONTENIDOS DE LA CLASE',
-              duracionMin: 15,
+              duracionMin: 0,
               actividadesDocente: `Esquematización del mapa conceptual y saberes teóricos de ${temaTitle}`,
               actividadesEstudiante: 'Estructuración visual y asimilación del temario temático',
               indicadorEvaluacion: 'Apropiación del esquema temático y conceptos clave'
@@ -6650,7 +6668,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
             {
               tipoMomento: 'CUERPO',
               nombreMomento: '4. CUERPO DE CONTENIDOS',
-              duracionMin: 40,
+              duracionMin: 60,
               actividadesDocente: `Construcción y desarrollo activo de contenidos, demostración práctica y modelado de ${temaTitle}`,
               actividadesEstudiante: 'Construcción activa del aprendizaje, resolución de problemas y ejercicios guiados',
               indicadorEvaluacion: 'Dominio operativo y conceptual de los temas desarrollados'
@@ -6658,7 +6676,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
             {
               tipoMomento: 'CONCLUSION',
               nombreMomento: '5. CONCLUSIÓN O CIERRE',
-              duracionMin: 10,
+              duracionMin: 15,
               actividadesDocente: 'Síntesis plenaria, retroalimentación formativa y evaluación formativa de cierre',
               actividadesEstudiante: 'Conclusiones individuales, resolución de dudas y autoevaluación',
               indicadorEvaluacion: 'Síntesis integral y transferencia de lo aprendido'
@@ -6714,7 +6732,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
           {
             tipoMomento: 'RESULTADOS_LOGROS',
             nombreMomento: '2. RESULTADOS DE APRENDIZAJE / LOGROS ESPERADOS',
-            duracionMin: 10,
+            duracionMin: 0,
             actividadesDocente: `Presentación de resultados y metas de ${unitTitle}`,
             actividadesEstudiante: 'Comprensión de expectativas',
             indicadorEvaluacion: 'Claridad en metas curriculares'
@@ -6722,7 +6740,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
           {
             tipoMomento: 'CONTENIDOS',
             nombreMomento: '3. CONTENIDOS DE LA CLASE',
-            duracionMin: 15,
+            duracionMin: 0,
             actividadesDocente: `Presentación del mapa temático de la sesión`,
             actividadesEstudiante: 'Estructuración visual de contenidos',
             indicadorEvaluacion: 'Apropiación de esquema conceptual'
@@ -6730,7 +6748,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
           {
             tipoMomento: 'CUERPO',
             nombreMomento: '4. CUERPO DE CONTENIDOS',
-            duracionMin: 40,
+            duracionMin: 60,
             actividadesDocente: `Construcción y desarrollo activo de contenidos de ${unitTitle}`,
             actividadesEstudiante: 'Construcción activa del aprendizaje y resolución guiada',
             indicadorEvaluacion: 'Dominio operativo y conceptual'
@@ -6738,7 +6756,7 @@ window.generateDefaultPlanesList = function(mKey, isPractical) {
           {
             tipoMomento: 'CONCLUSION',
             nombreMomento: '5. CONCLUSIÓN O CIERRE',
-            duracionMin: 10,
+            duracionMin: 15,
             actividadesDocente: 'Síntesis plenaria y evaluación formativa de cierre',
             actividadesEstudiante: 'Conclusiones y autoevaluación',
             indicadorEvaluacion: 'Síntesis y transferencia del aprendizaje'
@@ -7194,7 +7212,7 @@ window.populatePacDom = function(data) {
         <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberProcedimental || '')}</textarea></td>
         <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Actitudinal..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberActitudinal || '')}</textarea></td>
         <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Criterio de Desempeño..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.criterioDesempeno || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(displayInstrumento)}</textarea></td>
+        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(displayInstrumento)}</textarea></td>
       `;
       tbody.appendChild(tr);
     });

@@ -249,6 +249,8 @@ public class ScuOfficeController {
             @RequestParam(value = "creditos", required = false) String creditos,
             @RequestParam(value = "horasTeoricas", required = false) String horasTeoricas,
             @RequestParam(value = "horasPracticas", required = false) String horasPracticas,
+            @RequestParam(value = "horasSemestre", required = false) String horasSemestre,
+            @RequestParam(value = "hojas", required = false) String hojas,
             @RequestBody(required = false) ScuProgramaAnaliticoRequest request) {
 
         Map<String, String> meta = new HashMap<>();
@@ -260,6 +262,8 @@ public class ScuOfficeController {
         if (creditos != null && !creditos.isBlank()) meta.put("creditos", creditos.trim());
         if (horasTeoricas != null && !horasTeoricas.isBlank()) meta.put("horasTeoricas", horasTeoricas.trim());
         if (horasPracticas != null && !horasPracticas.isBlank()) meta.put("horasPracticas", horasPracticas.trim());
+        if (horasSemestre != null && !horasSemestre.isBlank()) meta.put("horasSemestre", horasSemestre.trim());
+        if (hojas != null && !hojas.isBlank()) meta.put("hojas", hojas.trim());
 
         byte[] content;
         if (request != null) {
@@ -269,6 +273,7 @@ public class ScuOfficeController {
             if (request.getCreditos() != null && !meta.containsKey("creditos")) meta.put("creditos", String.valueOf(request.getCreditos()));
             if (request.getHorasTeoricas() != null && !meta.containsKey("horasTeoricas")) meta.put("horasTeoricas", String.valueOf(request.getHorasTeoricas()));
             if (request.getHorasPracticas() != null && !meta.containsKey("horasPracticas")) meta.put("horasPracticas", String.valueOf(request.getHorasPracticas()));
+            if (request.getHorasSemestre() != null && !meta.containsKey("horasSemestre")) meta.put("horasSemestre", String.valueOf(request.getHorasSemestre()));
 
             ProgramaAnalitico p = new ProgramaAnalitico();
             p.setCaracterizacion(request.getCaracterizacion());
@@ -297,7 +302,7 @@ public class ScuOfficeController {
                     p.getBibliografia().add(b);
                 }
             }
-            content = this.exportProgramaCmd.executeFromModel(p, carreraId, meta);
+            content = this.exportProgramaCmd.executeFromModel(p, carreraId, meta, request.getUnidades());
         } else {
             content = this.exportProgramaCmd.execute(asignacionId != null ? asignacionId : 0L, carreraId, meta);
         }
