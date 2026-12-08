@@ -552,7 +552,7 @@ public class ScuAuditoriaLiveService {
         if (req.accionCarreraId() != null && this.accionCarreraRepository != null) {
             this.accionCarreraRepository.findById(req.accionCarreraId()).ifPresent(ac -> {
                 String existing = hasText(ac.getRespuestaSeguimiento()) ? ac.getRespuestaSeguimiento() + "\n" : "";
-                String note = "[Auditoría In Situ " + resolvedResultado + " por " + actor.nombreCompleto() + "]: "
+                String note = "[Auditoría en Aula " + resolvedResultado + " por " + actor.nombreCompleto() + "]: "
                         + (hasText(req.hallazgos()) ? req.hallazgos().trim() : "Inspección registrada en aula.");
                 ac.setRespuestaSeguimiento(existing + note);
                 if ("CONFORME".equals(resolvedResultado)) {

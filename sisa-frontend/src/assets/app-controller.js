@@ -603,6 +603,18 @@
             }
           }
         }
+        const hasLoadedSubjects = typeof materiasData !== 'undefined' && materiasData && Object.keys(materiasData).length > 0;
+        if (!window.__ACTIVE_DOCENTE__ || !hasLoadedSubjects) {
+          const activeRole = currentUser && currentUser.role ? currentUser.role : 'ROLE_DOCENTE';
+          const fallbackCi = (activeRole === 'ROLE_DOCENTE' && currentUser && (currentUser.ci || currentUser.username))
+            ? String(currentUser.ci || currentUser.username).trim()
+            : (localStorage.getItem('sisa_active_docente_ci') || '');
+          if (fallbackCi && typeof window.selectDocenteFromApi === 'function') {
+            window.selectDocenteFromApi(fallbackCi, true, auditCourse);
+          } else if (typeof window.loadDocentesFromApi === 'function') {
+            window.loadDocentesFromApi();
+          }
+        }
       }
 
       if (viewId === 'view-dashboard') {
@@ -7520,31 +7532,46 @@ document.addEventListener('change', (e) => {
   window.__ACTIVE_DOCENTE__ = null;
 
   window.loadDocentesFromApi = async function() {
+    const renderEmptyDocenteWorkspace = (msg) => {
+      const summaryBadge = document.getElementById('docente-summary-badge');
+      if (summaryBadge) summaryBadge.textContent = '0 Materias • 0h';
+      const cardsGrid = document.getElementById('doc-materia-cards-grid');
+      if (cardsGrid) {
+        cardsGrid.innerHTML = `<div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400 font-semibold">${msg}</div>`;
+      }
+      const bannerTitle = document.getElementById('banner-materia-title');
+      if (bannerTitle) bannerTitle.textContent = msg;
+      const bannerCarrera = document.getElementById('banner-carrera-tag');
+      if (bannerCarrera) bannerCarrera.textContent = 'SIN CÁTEDRAS';
+      const bannerGrupo = document.getElementById('banner-grupo-tag');
+      if (bannerGrupo) bannerGrupo.textContent = 'Sin asignaciones activas en el periodo';
+    };
+
     try {
       const res = await fetch('/api/v1/catalogo-academico/docentes?branchOfficeId=ea4fb26e-11a9-452f-9bae-4962de2dd931');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const docentes = await res.json();
       window.__API_DOCENTES__ = Array.isArray(docentes) ? docentes : [];
 
+      const sortedDocentes = [...window.__API_DOCENTES__]
+        .filter(d => d && (d.ci || d.nombreCompleto))
+        .sort((a, b) => String(a.nombreCompleto || '').localeCompare(String(b.nombreCompleto || ''), 'es'));
+
+      const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+      let defaultCi = (currentUser && currentUser.role === 'ROLE_DOCENTE' && (currentUser.ci || currentUser.username))
+        ? (currentUser.ci || currentUser.username)
+        : localStorage.getItem('sisa_active_docente_ci');
+
+      if (currentUser && currentUser.role === 'ROLE_DOCENTE' && defaultCi && !sortedDocentes.some(d => String(d.ci) === String(defaultCi))) {
+        sortedDocentes.unshift({
+          ci: defaultCi,
+          nombreCompleto: currentUser.nombreCompleto || currentUser.username
+        });
+      }
+
       const selector = document.getElementById('docente-api-selector');
       if (selector) {
         selector.innerHTML = '';
-
-        const sortedDocentes = [...window.__API_DOCENTES__]
-          .filter(d => d && (d.ci || d.nombreCompleto))
-          .sort((a, b) => String(a.nombreCompleto || '').localeCompare(String(b.nombreCompleto || ''), 'es'));
-
-        const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
-        let defaultCi = (currentUser && currentUser.role === 'ROLE_DOCENTE' && (currentUser.ci || currentUser.username))
-          ? (currentUser.ci || currentUser.username)
-          : localStorage.getItem('sisa_active_docente_ci');
-
-        if (currentUser && currentUser.role === 'ROLE_DOCENTE' && defaultCi && !sortedDocentes.some(d => String(d.ci) === String(defaultCi))) {
-          sortedDocentes.unshift({
-            ci: defaultCi,
-            nombreCompleto: currentUser.nombreCompleto || currentUser.username
-          });
-        }
 
         if (sortedDocentes.length === 0) {
           const opt = document.createElement('option');
@@ -7583,19 +7610,25 @@ document.addEventListener('change', (e) => {
             window.selectDocenteFromApi(ci, false);
           }
         });
+      }
 
-        const hasMatch = defaultCi && sortedDocentes.some(d => String(d.ci) === String(defaultCi));
-        if (!hasMatch) {
-          defaultCi = sortedDocentes.length > 0 ? sortedDocentes[0].ci : '';
+      const hasMatch = defaultCi && sortedDocentes.some(d => String(d.ci) === String(defaultCi));
+      if (!hasMatch) {
+        defaultCi = sortedDocentes.length > 0 ? sortedDocentes[0].ci : '';
+      }
+      if (defaultCi) {
+        if (selector) selector.value = defaultCi;
+        const savedAuditCourse = localStorage.getItem('sisa_supervision_audit_course');
+        const loadedDoc = await window.selectDocenteFromApi(defaultCi, true, savedAuditCourse);
+        if (!loadedDoc || (!loadedDoc.grupos?.length && !(typeof materiasData !== 'undefined' && Object.keys(materiasData).length > 0))) {
+          renderEmptyDocenteWorkspace('Sin materias asignadas para el docente seleccionado en la gestión activa.');
         }
-        if (defaultCi) {
-          selector.value = defaultCi;
-          const savedAuditCourse = localStorage.getItem('sisa_supervision_audit_course');
-          window.selectDocenteFromApi(defaultCi, true, savedAuditCourse);
-        }
+      } else {
+        renderEmptyDocenteWorkspace('Sin docentes o materias sincronizadas desde SEA para esta sede.');
       }
     } catch (err) {
       console.warn('Could not load docentes from API:', err);
+      renderEmptyDocenteWorkspace('No se pudieron cargar las materias desde SEA. Intenta recargar la vista.');
     }
   };
 
@@ -8030,7 +8063,19 @@ document.addEventListener('change', (e) => {
 
     // Synthesize & GROUP BY MATERIA / ASIGNATURA (Course-Centric)
     let rawList = (groups && groups.length > 0) ? groups : (courses || []);
-    if (rawList.length === 0) return;
+    if (rawList.length === 0) {
+      const summaryBadgeEl = document.getElementById('docente-summary-badge');
+      if (summaryBadgeEl) summaryBadgeEl.textContent = '0 Materias • 0h';
+      if (cardsGrid) {
+        cardsGrid.innerHTML = '<div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400 font-semibold">No se encontraron asignaturas asignadas para este docente en la gestión activa.</div>';
+      }
+      if (sidebarContainer) {
+        sidebarContainer.innerHTML = '<div class="px-2 py-3 text-[11px] text-slate-400">Sin asignaturas asignadas</div>';
+      }
+      const bTitle = document.getElementById('banner-materia-title');
+      if (bTitle) bTitle.textContent = 'Sin cátedras asignadas';
+      return;
+    }
 
     // 1. Helper to extract parallel index (e.g. TA-01 -> "01", TA-02 -> "02")
     const getParallelIndex = (grpName) => {
@@ -10047,8 +10092,14 @@ document.addEventListener('change', (e) => {
       const savedReview = localStorage.getItem('sisa_supervision_status_' + course.code);
       let status = 'PENDIENTE';
 
-      // Attach PAC metadata if available
-      const pacRecord = (window.__PAC_CACHE__ && window.__PAC_CACHE__[course.code]) || (pacList && pacList.find(p => p.codigoAsignatura === course.code));
+      // Attach PAC metadata if available (normalize codes so "SIS-113" matches "SIS - 113")
+      const normPacCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const targetCourseCodeNorm = normPacCode(course.code);
+      const pacCacheVals = window.__PAC_CACHE__ ? Object.values(window.__PAC_CACHE__) : [];
+      const pacRecord =
+        (window.__PAC_CACHE__ && window.__PAC_CACHE__[course.code]) ||
+        pacCacheVals.find(p => normPacCode(p?.codigoAsignatura) === targetCourseCodeNorm) ||
+        (pacList && pacList.find(p => p.codigoAsignatura === course.code || normPacCode(p?.codigoAsignatura) === targetCourseCodeNorm));
       if (pacRecord) {
         course.pacId = pacRecord.id;
         course.observacionesRevision = pacRecord.observacionesRevision;
@@ -10140,59 +10191,100 @@ document.addEventListener('change', (e) => {
       let realPlanesPracCount = 0;
 
       try {
+        const normMatch = (val) => {
+          if (!val) return '';
+          return String(val)
+            .toUpperCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\bIII\b/g, '3')
+            .replace(/\bII\b/g, '2')
+            .replace(/\bIV\b/g, '4')
+            .replace(/\bV\b/g, '5')
+            .replace(/\bI\b/g, '1')
+            .replace(/[^A-Z0-9]/g, '');
+        };
         const cCode = String(course.code || '').trim().toUpperCase();
         const cClean = cCode.replace(/[^A-Z0-9]/g, '_');
         const cHyphen = cCode.replace(/_/g, '-');
+        const cCodeNorm = normMatch(cCode);
         const cName = String(course.courseName || '').trim().toUpperCase();
         const cNameClean = cName.replace(/[^A-Z0-9]/g, '_');
+        const cNameNorm = normMatch(cName);
+        const matchesPayload = (p) => {
+          if (!p || typeof p !== 'object') return false;
+          const pCodeNorm = normMatch(p.codigoAsignatura || p.codigo || '');
+          const pNameNorm = normMatch(p.nombreAsignatura || p.asignatura || p.nombre || '');
+          return (cCodeNorm.length >= 3 && pCodeNorm && pCodeNorm === cCodeNorm) ||
+                 (cNameNorm.length >= 4 && pNameNorm && pNameNorm === cNameNorm);
+        };
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (!k) continue;
+          if (!k || !k.startsWith('sisa_saved_')) continue;
           const kUpper = k.toUpperCase();
-          const matchesCourse = (cCode && kUpper.includes(cCode)) || 
-                                (cClean && kUpper.includes(cClean)) || 
-                                (cHyphen && kUpper.includes(cHyphen)) ||
-                                (cName && kUpper.includes(cName)) ||
-                                (cNameClean && kUpper.includes(cNameClean)) ||
-                                (course.groups && course.groups.some(g => g.materiaId && kUpper.includes(String(g.materiaId).toUpperCase())));
-          if (k.startsWith('sisa_saved_programa_analitico_') && matchesCourse) {
+          const kNorm = normMatch(k);
+          const matchesKey = (cCode && kUpper.includes(cCode)) ||
+                             (cClean && kUpper.includes(cClean)) ||
+                             (cHyphen && kUpper.includes(cHyphen)) ||
+                             (cCodeNorm.length >= 3 && kNorm.includes(cCodeNorm)) ||
+                             (cName && kUpper.includes(cName)) ||
+                             (cNameClean && kUpper.includes(cNameClean)) ||
+                             (cNameNorm.length >= 4 && kNorm.includes(cNameNorm)) ||
+                             (course.groups && course.groups.some(g => g.materiaId && kUpper.includes(String(g.materiaId).toUpperCase())));
+          if (k.startsWith('sisa_saved_programa_analitico_')) {
             try {
               const p = JSON.parse(localStorage.getItem(k));
-              if (p && p.unidades && Array.isArray(p.unidades) && p.unidades.length > 0) {
+              if (!(matchesKey || matchesPayload(p))) continue;
+              const unidades = (p && Array.isArray(p.unidades) && p.unidades.length > 0)
+                ? p.unidades
+                : (p && Array.isArray(p.unidadesTematicas) ? p.unidadesTematicas : []);
+              if (unidades.length > 0) {
                 hasRealProg = true;
-                realUnitsCount = Math.max(realUnitsCount, p.unidades.length);
+                realUnitsCount = Math.max(realUnitsCount, unidades.length);
               }
             } catch (e) {}
           }
-          if ((k.startsWith('sisa_saved_pac_gral_') || k.startsWith('sisa_saved_pac_')) && !k.includes('_prac_') && matchesCourse) {
+          if ((k.startsWith('sisa_saved_pac_gral_') || k.startsWith('sisa_saved_pac_')) && !k.includes('_prac_')) {
             try {
               const p = JSON.parse(localStorage.getItem(k));
-              if (p && p.sesiones && Array.isArray(p.sesiones) && p.sesiones.length > 0) {
+              if (!(matchesKey || matchesPayload(p))) continue;
+              const pacRows = (p && Array.isArray(p.matriz7) && p.matriz7.length > 0)
+                ? p.matriz7
+                : ((p && Array.isArray(p.sesiones) && p.sesiones.length > 0) ? p.sesiones : (p && Array.isArray(p.cronograma) ? p.cronograma : []));
+              if (pacRows.length > 0) {
                 hasRealPacTeo = true;
-                realPacTeoWeeks = Math.max(realPacTeoWeeks, p.sesiones.length);
+                const uniqueWeeks = new Set(pacRows.map(r => r?.semana ?? r?.nroSemana).filter(v => v !== undefined && v !== null && String(v).trim() !== ''));
+                const weekCount = uniqueWeeks.size > 0 ? Math.max(uniqueWeeks.size, pacRows.length >= 20 ? 20 : uniqueWeeks.size) : pacRows.length;
+                realPacTeoWeeks = Math.max(realPacTeoWeeks, weekCount);
               }
             } catch (e) {}
           }
-          if (k.startsWith('sisa_saved_pac_prac_') && matchesCourse) {
+          if (k.startsWith('sisa_saved_pac_prac_')) {
             try {
               const p = JSON.parse(localStorage.getItem(k));
-              if (p && p.sesiones && Array.isArray(p.sesiones) && p.sesiones.length > 0) {
+              if (!(matchesKey || matchesPayload(p))) continue;
+              const pracRows = (p && Array.isArray(p.pacPracticas) && p.pacPracticas.length > 0)
+                ? p.pacPracticas
+                : ((p && Array.isArray(p.matriz7) && p.matriz7.length > 0) ? p.matriz7 : (p && Array.isArray(p.sesiones) ? p.sesiones : []));
+              if (pracRows.length > 0) {
                 hasRealPacPrac = true;
-                realPacPracGuias = Math.max(realPacPracGuias, p.sesiones.length);
+                realPacPracGuias = Math.max(realPacPracGuias, pracRows.length);
               }
             } catch (e) {}
           }
-          if (k.startsWith('sisa_saved_planes_prac_') && matchesCourse) {
+          if (k.startsWith('sisa_saved_planes_prac_')) {
             try {
               const p = JSON.parse(localStorage.getItem(k));
+              if (!(matchesKey || matchesPayload(p))) continue;
               if (Array.isArray(p)) realPlanesPracCount = Math.max(realPlanesPracCount, p.length);
               else if (p && p.planes && Array.isArray(p.planes)) realPlanesPracCount = Math.max(realPlanesPracCount, p.planes.length);
               else if (p && p.sesiones && Array.isArray(p.sesiones)) realPlanesPracCount = Math.max(realPlanesPracCount, p.sesiones.length);
             } catch (e) {}
           }
-          if ((k.startsWith('sisa_saved_planes_teorico_') || (k.startsWith('sisa_saved_planes_') && !k.includes('_prac_'))) && matchesCourse) {
+          if (k.startsWith('sisa_saved_planes_teorico_') || (k.startsWith('sisa_saved_planes_') && !k.includes('_prac_'))) {
             try {
               const p = JSON.parse(localStorage.getItem(k));
+              if (!(matchesKey || matchesPayload(p))) continue;
               if (Array.isArray(p)) realPlanesTeoCount = Math.max(realPlanesTeoCount, p.length);
               else if (p && p.planes && Array.isArray(p.planes)) realPlanesTeoCount = Math.max(realPlanesTeoCount, p.planes.length);
               else if (p && p.sesiones && Array.isArray(p.sesiones)) realPlanesTeoCount = Math.max(realPlanesTeoCount, p.sesiones.length);
@@ -13332,7 +13424,7 @@ document.addEventListener('change', (e) => {
             <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.reincidenciasEscaladas > 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">SUPERVISIÓN</span>
             <div>
               <div class="font-bold text-[var(--sp-ink)]">${d.reincidenciasEscaladas || 0} casos escalados a Dirección Académica</div>
-              <div class="text-[var(--sp-ink-3)] mt-0.5">${d.auditoriasRealizadas || 0} auditorías in situ y ${d.asistenciaSesionesCount || 0} sesiones de asistencia registradas.</div>
+              <div class="text-[var(--sp-ink-3)] mt-0.5">${d.auditoriasRealizadas || 0} auditorías en aula y ${d.asistenciaSesionesCount || 0} sesiones de asistencia registradas.</div>
             </div>
           </div>`);
         newsList.innerHTML = items.join('');
@@ -13516,7 +13608,7 @@ document.addEventListener('change', (e) => {
       const feedEl = document.getElementById('nacional-auditorias-feed');
       if (feedEl) {
         if (feed.length === 0) {
-          feedEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">No existen auditorías in situ registradas todavía en la base de datos.</div>`;
+          feedEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">No existen auditorías en aula registradas todavía en la base de datos.</div>`;
         } else {
           feedEl.innerHTML = feed.map(a => {
             const ok = String(a.resultado || '').toUpperCase() === 'CONFORME';
@@ -13625,18 +13717,30 @@ document.addEventListener('change', (e) => {
   };
 
   window.ejecutarDbTestSeeder = async function() {
-    if (!confirm('¿Generar en PostgreSQL datos de prueba aislados (SISA_TEST_SEED) sobre asignaturas reales del SEA? Podrás eliminarlos limpiamente luego.')) return;
+    const docInput = document.getElementById('admin-seeder-docente-input');
+    const docenteQuery = (docInput && docInput.value ? docInput.value.trim() : '') || 'Harold Rojas';
+    if (!confirm(`¿Generar en PostgreSQL datos de prueba aislados (SISA_TEST_SEED) priorizando al docente "${docenteQuery}" para validar Docente, Director de Carrera, Director Académico y Vicerrector? Podrás eliminarlos limpiamente luego.`)) return;
     const statusEl = document.getElementById('admin-seeder-status-text');
-    if (statusEl) statusEl.textContent = 'Sembrando datos de prueba en PostgreSQL...';
+    if (statusEl) statusEl.textContent = `Sembrando datos de prueba para ${docenteQuery} en PostgreSQL...`;
     try {
-      const res = await fetch('/api/v1/admin/seeder/ejecutar', { method: 'POST', headers: _dashAuthHeaders() });
+      const url = `/api/v1/admin/seeder/ejecutar?docente=${encodeURIComponent(docenteQuery)}`;
+      const res = await fetch(url, { method: 'POST', headers: _dashAuthHeaders() });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (window.showToast) window.showToast(`❌ Error ejecutando Seeder BD (${res.status}): ${json.message || ''}`);
         return;
       }
-      if (window.showToast) window.showToast('✅ Datos de prueba sembrados en PostgreSQL (etiqueta SISA_TEST_SEED).');
+      const d = (json && json.data) ? json.data : json;
+      const dest = d && d.docenteDestacado ? d.docenteDestacado : null;
+      const matsStr = (dest && Array.isArray(dest.materias) && dest.materias.length > 0)
+        ? dest.materias.map(m => `${m.codigo} (${m.nombre})`).join(', ')
+        : '';
+      const destMsg = dest ? ` • Docente: ${dest.docenteNombre || docenteQuery}${matsStr ? ' — ' + matsStr : ''}` : '';
+      if (window.showToast) window.showToast(`✅ Datos de prueba sembrados en PostgreSQL (SISA_TEST_SEED)${destMsg}.`);
       await window.loadSeederStatus();
+      if (statusEl && destMsg) {
+        statusEl.textContent = `${statusEl.textContent}${destMsg}`;
+      }
       if (typeof window.loadInstitutionalDashboard === 'function') window.loadInstitutionalDashboard();
     } catch (e) {
       if (window.showToast) window.showToast('❌ Error de red ejecutando Seeder BD.');
@@ -17676,6 +17780,13 @@ document.addEventListener('change', (e) => {
       const motivoInput = document.getElementById('seg-motivo-input');
       if (motivoInput) motivoInput.value = data.motivoDificultad || '';
 
+      const cbInteraccion = document.getElementById('seg-eje-interaccion');
+      const cbInternac = document.getElementById('seg-eje-internacionalizacion');
+      const cbInvestigacion = document.getElementById('seg-eje-investigacion');
+      if (cbInteraccion) cbInteraccion.checked = Boolean(data.interaccionSocial);
+      if (cbInternac) cbInternac.checked = Boolean(data.internacionalizacion);
+      if (cbInvestigacion) cbInvestigacion.checked = Boolean(data.investigacion);
+
       window.setSeguimientoCumplimiento(data.estadoCumplimiento || 'TOTALMENTE_CUMPLIDO', false);
 
       const recursos = data.recursosUtilizados || (isPractica
@@ -17714,6 +17825,9 @@ document.addEventListener('change', (e) => {
         recursosUtilizados: isPractica
           ? ['Guía de Laboratorio / Taller', 'Código Fuente / IDE', 'Proyector Multimedia']
           : ['Pizarra Acrílica', 'Diapositivas', 'Proyector Multimedia'],
+        interaccionSocial: false,
+        internacionalizacion: false,
+        investigacion: false,
         observacionesDocente: '',
         isPersisted: false
       });
@@ -17801,6 +17915,20 @@ document.addEventListener('change', (e) => {
     }
   };
 
+  window._buildEjesSeguimientoBadges = function(seg, compact = false) {
+    if (!seg) return '';
+    const defs = [
+      ['interaccionSocial', compact ? 'Int. Social' : '🤝 Interacción Social', 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'],
+      ['internacionalizacion', compact ? 'Internac.' : '🌐 Internacionalización', 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'],
+      ['investigacion', compact ? 'Investigación' : '🔬 Investigación', 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300']
+    ];
+    const items = defs.filter(([k]) => Boolean(seg[k]));
+    if (items.length === 0) return '';
+    const clsSize = compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]';
+    const badges = items.map(([, label, cls]) => `<span class="${clsSize} rounded font-bold ${cls}">${label}</span>`).join('');
+    return `<div class="flex flex-wrap gap-1 ${compact ? 'justify-center mt-0.5' : 'pt-0.5'}">${badges}</div>`;
+  };
+
   window.saveSeguimientoSesion = function() {
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
     if (!state) return;
@@ -17824,6 +17952,12 @@ document.addEventListener('change', (e) => {
 
     state.saberesCumplidos = cbSaberes ? cbSaberes.checked : true;
     state.instrumentosCumplidos = cbInstrumentos ? cbInstrumentos.checked : true;
+    const cbInteraccion = document.getElementById('seg-eje-interaccion');
+    const cbInternac = document.getElementById('seg-eje-internacionalizacion');
+    const cbInvestigacion = document.getElementById('seg-eje-investigacion');
+    state.interaccionSocial = cbInteraccion ? cbInteraccion.checked : false;
+    state.internacionalizacion = cbInternac ? cbInternac.checked : false;
+    state.investigacion = cbInvestigacion ? cbInvestigacion.checked : false;
     state.motivoDificultad = (state.estadoCumplimiento !== 'TOTALMENTE_CUMPLIDO' && motivoInput)
       ? motivoInput.value.trim()
       : '';
@@ -17872,6 +18006,9 @@ document.addEventListener('change', (e) => {
       observacionesDocente: state.observacionesDocente,
       saberesCumplidos: state.saberesCumplidos,
       instrumentosCumplidos: state.instrumentosCumplidos,
+      interaccionSocial: state.interaccionSocial,
+      internacionalizacion: state.internacionalizacion,
+      investigacion: state.investigacion,
       motivoDificultad: state.motivoDificultad
     };
 
@@ -18294,6 +18431,7 @@ document.addEventListener('change', (e) => {
                   <span class="${sabOk ? 'text-emerald-600' : 'text-rose-600'}">Sab:${sabOk ? '✓' : '✕'}</span>
                   <span class="${instOk ? 'text-indigo-600' : 'text-rose-600'}">Ins:${instOk ? '✓' : '✕'}</span>
                 </div>
+                ${typeof window._buildEjesSeguimientoBadges === 'function' ? window._buildEjesSeguimientoBadges(s, true) : ''}
               </div>
             `;
             const motivoTag = s.motivoDificultad
@@ -19443,7 +19581,7 @@ document.addEventListener('change', (e) => {
     if (nuevoEstado === 'CUMPLIDO') {
       respuesta = 'Acción verificada y cumplida según Dirección de Carrera.';
     } else if (escalar) {
-      respuesta = 'Escalado a Dirección Académica para auditoría in situ por reincidencia.';
+      respuesta = 'Escalado a Dirección Académica para auditoría en aula por reincidencia.';
     }
     try {
       const token = localStorage.getItem('scu_access_token');
@@ -20044,7 +20182,7 @@ document.addEventListener('change', (e) => {
       if (list.length === 0) {
         listEl.innerHTML = `
           <div class="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
-            Aún no se han registrado actas de auditoría in situ para esta Sede/Campus.
+            Aún no se han registrado actas de auditoría en aula para esta Sede/Campus.
           </div>
         `;
         return;
@@ -20186,7 +20324,7 @@ document.addEventListener('change', (e) => {
     const subEl = document.getElementById('audit-drawer-subtitle');
     const planBox = document.getElementById('audit-drawer-planning-box');
 
-    if (titleEl) titleEl.textContent = ctx.materiaNombre || 'Auditoría In Situ';
+    if (titleEl) titleEl.textContent = ctx.materiaNombre || 'Auditoría en Aula';
     if (subEl) {
       subEl.textContent = `${ctx.campus || ''} • Aula ${ctx.classroom || 'S/A'} • Grupo ${ctx.codigoGrupo || ''} • ${ctx.teacherName || ''}`;
     }
@@ -20339,7 +20477,7 @@ document.addEventListener('change', (e) => {
 
       const sigShort = saved && saved.hashFirmaDigital ? ` • Firma ${saved.hashFirmaDigital.slice(0, 10)}` : '';
       if (typeof window.showToast === 'function') {
-        window.showToast(`✅ Auditoría in situ registrada (${resultado})${sigShort}`);
+        window.showToast(`✅ Auditoría en aula registrada (${resultado})${sigShort}`);
       }
       window.closeAuditDrawer();
       await window.refreshAuditWorkspace();
@@ -20814,6 +20952,7 @@ document.addEventListener('change', (e) => {
             <span>Desarrollo: ${seg.secuenciaCuerpo ? '✅' : '❌'}</span>
             <span>Cierre: ${seg.secuenciaCierre ? '✅' : '❌'}</span>
           </div>
+          ${typeof window._buildEjesSeguimientoBadges === 'function' ? window._buildEjesSeguimientoBadges(seg, false) : ''}
           ${seg.motivoDificultad ? `<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">⚠️ Dificultad: ${escHtmlSafe(seg.motivoDificultad)}</div>` : ''}
           ${seg.observacionesDocente ? `<div class="text-[11px] text-slate-500">Obs.: ${escHtmlSafe(seg.observacionesDocente)}</div>` : ''}
         </div>
@@ -21255,6 +21394,37 @@ document.addEventListener('change', (e) => {
       window.setSupervisionActiveTab('REPORTE_ESTUDIANTE', { autoSelectEstCodigo: estCodigo });
     }
   };
+
+  window.applyAnaliticoHojasVisibility = function() {
+    const isHidden = localStorage.getItem('sisa_hide_analitico_hojas') === 'true';
+    const wrapper = document.getElementById('analitico-hojas-wrapper');
+    const row = document.getElementById('analitico-meta-row');
+    const btn = document.getElementById('btn-toggle-analitico-hojas');
+    if (wrapper) wrapper.classList.toggle('hidden', isHidden);
+    if (row) {
+      row.classList.toggle('grid-cols-4', isHidden);
+      row.classList.toggle('grid-cols-5', !isHidden);
+    }
+    if (btn) {
+      btn.innerHTML = isHidden
+        ? '<i data-lucide="eye" class="w-3.5 h-3.5"></i><span>Mostrar Nº Hojas</span>'
+        : '<i data-lucide="eye-off" class="w-3.5 h-3.5"></i><span>Quitar Nº Hojas</span>';
+      if (window.lucide) window.lucide.createIcons();
+    }
+  };
+
+  window.toggleAnaliticoHojasField = function(forceHidden) {
+    const currentlyHidden = localStorage.getItem('sisa_hide_analitico_hojas') === 'true';
+    const nextHidden = (typeof forceHidden === 'boolean') ? forceHidden : !currentlyHidden;
+    localStorage.setItem('sisa_hide_analitico_hojas', nextHidden ? 'true' : 'false');
+    if (nextHidden) {
+      const input = document.getElementById('analitico-hojas-input');
+      if (input) input.value = '';
+    }
+    window.applyAnaliticoHojasVisibility();
+  };
+
+  window.applyAnaliticoHojasVisibility();
 
   // Initial check on load: run checkInitialAuth immediately to restore view/session without delay
   if (typeof window.checkInitialAuth === 'function') {

@@ -42,7 +42,10 @@ public record SeguimientoClaseDto(
         OffsetDateTime actualizadoEn,
         Boolean saberesCumplidos,
         Boolean instrumentosCumplidos,
-        String motivoDificultad
+        String motivoDificultad,
+        Boolean interaccionSocial,
+        Boolean internacionalizacion,
+        Boolean investigacion
 ) {
     public SeguimientoClaseDto(
             Long id, Long sesionMatriz7Id, String materiaCodigo, String carreraCodigo,
@@ -63,7 +66,33 @@ public record SeguimientoClaseDto(
                 momentoCierreCumplido, secuenciaIntroduccion, secuenciaResultados,
                 secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
                 cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
-                creadoEn, actualizadoEn, Boolean.TRUE, Boolean.TRUE, null
+                creadoEn, actualizadoEn, Boolean.TRUE, Boolean.TRUE, null,
+                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE
+        );
+    }
+
+    public SeguimientoClaseDto(
+            Long id, Long sesionMatriz7Id, String materiaCodigo, String carreraCodigo,
+            String docenteCi, LocalDate fechaEjecucion, TipoSesion tipoClase, String comision,
+            String temaOficial, String temaEjecutado, List<String> recursosPlanificados,
+            List<String> recursosUtilizados, Boolean momentoInicioCumplido,
+            Boolean momentoDesarrolloCumplido, Boolean momentoCierreCumplido,
+            Boolean secuenciaIntroduccion, Boolean secuenciaResultados,
+            Boolean secuenciaContenidos, Boolean secuenciaCuerpo, Boolean secuenciaCierre,
+            EstadoCumplimientoTema estadoCumplimiento, BigDecimal cumplimientoScore,
+            String observacionesDocente, String planClaseEstadoActualizado,
+            OffsetDateTime creadoEn, OffsetDateTime actualizadoEn,
+            Boolean saberesCumplidos, Boolean instrumentosCumplidos, String motivoDificultad
+    ) {
+        this(
+                id, sesionMatriz7Id, materiaCodigo, carreraCodigo, docenteCi, fechaEjecucion,
+                tipoClase, comision, temaOficial, temaEjecutado, recursosPlanificados,
+                recursosUtilizados, momentoInicioCumplido, momentoDesarrolloCumplido,
+                momentoCierreCumplido, secuenciaIntroduccion, secuenciaResultados,
+                secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
+                cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
+                creadoEn, actualizadoEn, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
+                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE
         );
     }
 }

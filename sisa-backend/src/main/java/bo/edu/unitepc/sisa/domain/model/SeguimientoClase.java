@@ -106,6 +106,15 @@ public class SeguimientoClase {
     @Column(name = "instrumentos_cumplidos", nullable = false)
     private Boolean instrumentosCumplidos = Boolean.TRUE;
 
+    @Column(name = "interaccion_social", nullable = false)
+    private Boolean interaccionSocial = Boolean.FALSE;
+
+    @Column(name = "internacionalizacion", nullable = false)
+    private Boolean internacionalizacion = Boolean.FALSE;
+
+    @Column(name = "investigacion", nullable = false)
+    private Boolean investigacion = Boolean.FALSE;
+
     @Column(name = "motivo_dificultad", length = 255)
     private String motivoDificultad;
 

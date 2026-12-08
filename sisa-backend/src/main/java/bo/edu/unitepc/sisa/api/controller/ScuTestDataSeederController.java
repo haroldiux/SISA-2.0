@@ -32,9 +32,10 @@ public class ScuTestDataSeederController {
     }
 
     @PostMapping("/ejecutar")
-    public ResponseEntity<Map<String, Object>> ejecutar() {
+    public ResponseEntity<Map<String, Object>> ejecutar(
+            @RequestParam(name = "docente", required = false) String docente) {
         return ResponseEntity.ok(
-                ResourceBuilder.of(this.seederService.ejecutar())
+                ResourceBuilder.of(this.seederService.ejecutar(docente))
                         .message("Datos de prueba generados en base de datos exitosamente")
                         .build()
         );

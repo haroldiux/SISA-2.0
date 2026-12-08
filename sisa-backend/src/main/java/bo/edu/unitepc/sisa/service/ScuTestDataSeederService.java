@@ -150,11 +150,17 @@ public class ScuTestDataSeederService {
 
     @Transactional
     public Map<String, Object> ejecutar() {
+        return ejecutar("HAROLD ROJAS");
+    }
+
+    @Transactional
+    public Map<String, Object> ejecutar(String docenteQuery) {
         limpiar();
         if (this.entityManager != null) {
             this.entityManager.flush();
         }
 
+        String normalizedDocenteQuery = hasText(docenteQuery) ? docenteQuery.trim() : "HAROLD ROJAS";
         Gestion gestion = resolveOrCreateActiveGestion();
         String gestionCod = gestion.getCodigo();
 
@@ -179,8 +185,10 @@ public class ScuTestDataSeederService {
             }
         }
 
+        FeaturedTeacherSelection featured = findTeacherTargets(
+                normalizedDocenteQuery, gestionCod, allSeaCarreras, allSeaMaterias, gruposByMatId, seaCarById);
         List<SeedSubjectTarget> targets = selectSeedTargets(
-                gestionCod, allSeaCarreras, allSeaMaterias, gruposByMatId, seaCarById);
+                featured, gestionCod, allSeaCarreras, allSeaMaterias, gruposByMatId, seaCarById);
         if (targets.isEmpty()) {
             targets = createFallbackLocalTargets();
         }
@@ -249,7 +257,15 @@ public class ScuTestDataSeederService {
             pacsCreados++;
 
             int plansToCreate = (profile == 2) ? 1 : 4;
+            Set<Integer> planIndices = new LinkedHashSet<>();
             for (int pIdx = 0; pIdx < Math.min(plansToCreate, pacTeo.getSesiones().size()); pIdx++) {
+                planIndices.add(pIdx);
+            }
+            // Also create a PlanDeClase for today's scheduled session (index 12 -> semana 13) so Auditoría en Aula shows didactic moments live
+            if (profile != 2 && pacTeo.getSesiones().size() > 12) {
+                planIndices.add(12);
+            }
+            for (Integer pIdx : planIndices) {
                 SesionMatriz7 ses = pacTeo.getSesiones().get(pIdx);
                 PlanDeClase pc = buildPlanDeClase(ses, "TEORICO",
                         profile == 2 ? EstadoPlanificacion.BORRADOR : EstadoPlanificacion.APROBADO);
@@ -285,7 +301,16 @@ public class ScuTestDataSeederService {
                     continue;
                 }
                 EstadoCumplimientoTema est;
-                if (profile == 0 || profile == 3) {
+                if (idx == 0) {
+                    // Varied class follow-ups for featured teacher across multiple sessions
+                    if (sIdx == 5 || sIdx == 10) {
+                        est = EstadoCumplimientoTema.PARCIALMENTE_CUMPLIDO;
+                    } else if (sIdx == 7) {
+                        est = EstadoCumplimientoTema.NO_CUMPLIDO;
+                    } else {
+                        est = EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO;
+                    }
+                } else if (profile == 0 || profile == 3) {
                     est = (sIdx == segCount - 1 && profile == 3)
                             ? EstadoCumplimientoTema.PARCIALMENTE_CUMPLIDO
                             : EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO;
@@ -365,6 +390,15 @@ public class ScuTestDataSeederService {
             }
 
             // Career Actions & Escalations
+            if (idx == 0) {
+                this.accionCarreraRepository.save(buildAccionCarrera(
+                        t, sedeEntity.getId(), gestionCod,
+                        "EXHORTO_PREVENTIVO", "ATENCION",
+                        "Seguimiento preventivo de clase reprogramada en " + t.materiaNombre,
+                        "Verificación de reposición de sesión parcial/reprogramada con respaldo de evidencias en aula.",
+                        false, "EN_SEGUIMIENTO"));
+                accionesCarreraCreadas++;
+            }
             if (profile == 1) {
                 this.accionCarreraRepository.save(buildAccionCarrera(
                         t, sedeEntity.getId(), gestionCod,
@@ -378,7 +412,7 @@ public class ScuTestDataSeederService {
                         t, sedeEntity.getId(), gestionCod,
                         "ESCALAR_REINCIDENCIA", "REINCIDENCIA_GRAVE",
                         "Incumplimiento reiterado de secuencia didáctica y registro de lista",
-                        "Desfase crítico acumulado en " + t.materiaNombre + "; se solicita verificación in situ por Dirección Académica.",
+                        "Desfase crítico acumulado en " + t.materiaNombre + "; se solicita verificación en aula por Dirección Académica.",
                         true, "ESCALADO");
                 esc = this.accionCarreraRepository.save(esc);
                 accionesCarreraCreadas++;
@@ -417,10 +451,29 @@ public class ScuTestDataSeederService {
         // 3 CARSIS targets (VERDE, AMARILLO, ROJO + ESCALACION) + 2 CARMED multi-docente Teo/Pra + cross-branch audits
         auditoriasCreadas += seedCrossBranchAudits(gestionCod, allSeaCarreras, seaMatById, gruposByMatId, allSeaGrupos);
 
+        List<Map<String, Object>> featuredMaterias = new ArrayList<>();
+        for (SeedSubjectTarget ft : featured.targets()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("codigo", ft.materiaCodigo());
+            m.put("nombre", ft.materiaNombre());
+            m.put("carrera", ft.carreraCodigo());
+            m.put("campus", ft.campus());
+            m.put("comision", ft.teoricoGrupo());
+            featuredMaterias.add(m);
+        }
+        SeedSubjectTarget primaryFeatured = featured.targets().isEmpty() ? targets.get(0) : featured.targets().get(0);
+        Map<String, Object> docenteDestacado = new LinkedHashMap<>();
+        docenteDestacado.put("query", normalizedDocenteQuery);
+        docenteDestacado.put("encontradoEnSea", featured.foundInSea());
+        docenteDestacado.put("docenteNombre", primaryFeatured.teoricoNombre());
+        docenteDestacado.put("docenteCi", primaryFeatured.teoricoCi());
+        docenteDestacado.put("materias", featuredMaterias);
+
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("status", "seeded");
         summary.put("seedTag", SEED_TAG);
         summary.put("gestionCodigo", gestionCod);
+        summary.put("docenteDestacado", docenteDestacado);
         summary.put("materiasSembradas", targets.size());
         summary.put("pacsCreados", pacsCreados);
         summary.put("planesClaseCreados", planesCreados);
@@ -432,7 +485,90 @@ public class ScuTestDataSeederService {
         return summary;
     }
 
+    private FeaturedTeacherSelection findTeacherTargets(
+            String docenteQuery,
+            String gestionCod,
+            List<SeaCarrera> seaCarreras,
+            List<SeaMateria> allMats,
+            Map<String, List<SeaGrupo>> gruposByMatId,
+            Map<String, SeaCarrera> seaCarById) {
+
+        List<SeedSubjectTarget> found = new ArrayList<>();
+        Set<String> seenCodes = new HashSet<>();
+        boolean foundInSea = false;
+        List<String> tokens = tokenizeQuery(docenteQuery);
+
+        if (!tokens.isEmpty() && this.grupoCatalogService != null) {
+            List<String> careerCodes = new ArrayList<>();
+            careerCodes.add("CARSIS");
+            careerCodes.add("CARMED");
+            for (SeaCarrera sc : seaCarreras) {
+                if (sc != null && hasText(sc.getCodigo())) {
+                    String cc = sc.getCodigo().trim().toUpperCase();
+                    if (!careerCodes.contains(cc)) careerCodes.add(cc);
+                }
+            }
+            for (String carCod : careerCodes) {
+                if (found.size() >= 2) break;
+                List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> catalog = safeCatalogList(carCod, gestionCod);
+                Map<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> byMat = new LinkedHashMap<>();
+                for (ScuGrupoCatalogService.GrupoDocenteCatalogItem item : catalog) {
+                    if (matchesTeacherTokens(item.docenteNombre(), item.docenteCi(), tokens) && hasText(item.materiaCodigo())) {
+                        byMat.computeIfAbsent(item.materiaCodigo().trim().toUpperCase(), k -> new ArrayList<>()).add(item);
+                    }
+                }
+                for (Map.Entry<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> e : byMat.entrySet()) {
+                    if (found.size() >= 2) break;
+                    if (seenCodes.add(e.getKey())) {
+                        List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> grpItems = e.getValue();
+                        boolean dual = isDualCatalogGroup(grpItems);
+                        String carNom = seaCarreras.stream()
+                                .filter(sc -> sc != null && carCod.equalsIgnoreCase(sc.getCodigo()))
+                                .map(SeaCarrera::getNombre)
+                                .filter(ScuTestDataSeederService::hasText)
+                                .findFirst()
+                                .orElse("Carrera " + carCod);
+                        found.add(toTargetFromCatalog(grpItems, carCod, carNom, dual));
+                        foundInSea = true;
+                    }
+                }
+            }
+        }
+
+        if (!tokens.isEmpty() && found.size() < 2) {
+            for (SeaMateria m : allMats) {
+                if (found.size() >= 2) break;
+                if (m.getId() == null || !hasText(m.getCodigo())) continue;
+                String codeKey = m.getCodigo().trim().toUpperCase();
+                if (seenCodes.contains(codeKey)) continue;
+                List<SeaGrupo> grps = gruposByMatId.getOrDefault(m.getId(), Collections.emptyList());
+                List<SeaGrupo> matching = grps.stream()
+                        .filter(g -> matchesTeacherTokens(g.getDocenteNombre(), g.getDocenteCi(), tokens))
+                        .toList();
+                if (!matching.isEmpty()) {
+                    boolean hasTeo = grps.stream().anyMatch(g -> !isPractice(g.getTipoClase(), g.getCodigoGrupo()));
+                    boolean hasPra = grps.stream().anyMatch(g -> isPractice(g.getTipoClase(), g.getCodigoGrupo()));
+                    found.add(toTarget(m, seaCarById.get(m.getCarreraId()), matching, hasTeo && hasPra));
+                    seenCodes.add(codeKey);
+                    foundInSea = true;
+                }
+            }
+        }
+
+        if (found.isEmpty()) {
+            String displayName = toTitleCase(docenteQuery);
+            String fallbackCi = tokens.isEmpty() ? "DOC-HAROLD-ROJAS" : ("DOC-" + String.join("-", tokens));
+            found.add(new SeedSubjectTarget(
+                    "SIS-113", "PROGRAMACIÓN I", 1, "CARSIS", "Licenciatura en Ingeniería de Sistemas",
+                    "CBB", "Campus Juan Pablo II", null, "TA-01", "Aula 302", "Lun/Mie 08:00-10:15",
+                    fallbackCi, displayName, null, "PA-01", fallbackCi, displayName, true));
+        }
+
+        return new FeaturedTeacherSelection(found, foundInSea);
+    }
+
     private List<SeedSubjectTarget> selectSeedTargets(
+            FeaturedTeacherSelection featured,
             String gestionCod,
             List<SeaCarrera> seaCarreras,
             List<SeaMateria> allMats,
@@ -441,6 +577,13 @@ public class ScuTestDataSeederService {
 
         List<SeedSubjectTarget> selected = new ArrayList<>();
         Set<String> seenCodes = new HashSet<>();
+        if (featured != null && featured.targets() != null) {
+            for (SeedSubjectTarget ft : featured.targets()) {
+                if (seenCodes.add(ft.materiaCodigo())) {
+                    selected.add(ft);
+                }
+            }
+        }
 
         if (this.grupoCatalogService != null) {
             List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> carsisCatalog = safeCatalogList("CARSIS", gestionCod);
@@ -746,15 +889,17 @@ public class ScuTestDataSeederService {
         prog.setSistemaEvaluacion("Evaluación continua diagnóstica, formativa y sumativa por hitos institucionales.");
         prog.setSeedTag(SEED_TAG);
 
-        UnidadAprendizaje u = new UnidadAprendizaje();
-        u.setNumeroUnidad(1);
-        u.setTitulo("Unidad 1: Fundamentos de " + t.materiaNombre);
-        u.setSaberesConceptuales("Bases conceptuales y marco teórico aplicado.");
-        u.setSaberesProcedimentales("Resolución guiada de casos y prácticas aplicadas.");
-        u.setSaberesActitudinales("Responsabilidad ética, puntualidad y trabajo colaborativo.");
-        u.setCriteriosDesempeno("Demuestra dominio conceptual y aplicación práctica verificable.");
-        u.setHorasAcademicas(24);
-        prog.addUnidad(u);
+        for (int uIdx = 1; uIdx <= 4; uIdx++) {
+            UnidadAprendizaje u = new UnidadAprendizaje();
+            u.setNumeroUnidad(uIdx);
+            u.setTitulo("Unidad " + uIdx + ": Fundamentos y Aplicación de " + t.materiaNombre);
+            u.setSaberesConceptuales("Bases conceptuales y marco teórico aplicado (Unidad " + uIdx + ").");
+            u.setSaberesProcedimentales("Resolución guiada de casos y prácticas aplicadas (Unidad " + uIdx + ").");
+            u.setSaberesActitudinales("Responsabilidad ética, puntualidad y trabajo colaborativo.");
+            u.setCriteriosDesempeno("Demuestra dominio conceptual y aplicación práctica verificable.");
+            u.setHorasAcademicas(20);
+            prog.addUnidad(u);
+        }
 
         Bibliografia b = new Bibliografia();
         b.setTipo("BASICA");
@@ -878,6 +1023,10 @@ public class ScuTestDataSeederService {
         s.setSecuenciaCierre(full);
         s.setSaberesCumplidos(!none);
         s.setInstrumentosCumplidos(full);
+        int nro = (sm != null && sm.getNroSesion() != null) ? sm.getNroSesion() : 1;
+        s.setInteraccionSocial(!none && (nro % 4 == 0));
+        s.setInternacionalizacion(!none && (nro % 5 == 0));
+        s.setInvestigacion(!none && (nro % 3 == 0));
         s.setEstadoCumplimiento(estado);
         s.setCumplimientoScore(estado.getScore());
         s.setMotivoDificultad(full ? null : (none ? "Inasistencia o suspensión de jornada" : "Tiempo insuficiente para el cierre evaluativo"));
@@ -1149,6 +1298,50 @@ public class ScuTestDataSeederService {
     private static boolean hasText(String s) {
         return s != null && !s.isBlank();
     }
+
+    private static List<String> tokenizeQuery(String q) {
+        if (!hasText(q)) return List.of();
+        String norm = normalizeSearch(q);
+        List<String> out = new ArrayList<>();
+        for (String tok : norm.split("\\s+")) {
+            if (!tok.isBlank()) out.add(tok);
+        }
+        return out;
+    }
+
+    private static boolean matchesTeacherTokens(String nombre, String ci, List<String> tokens) {
+        if (tokens.isEmpty()) return false;
+        String normCi = normalizeSearch(ci);
+        if (tokens.size() == 1 && !normCi.isEmpty() && normCi.equals(tokens.get(0))) {
+            return true;
+        }
+        String normName = normalizeSearch(nombre);
+        if (normName.isEmpty()) return false;
+        for (String tok : tokens) {
+            if (!normName.contains(tok)) return false;
+        }
+        return true;
+    }
+
+    private static String normalizeSearch(String s) {
+        if (s == null) return "";
+        String nfd = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD);
+        return nfd.replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9\\s]", " ").trim();
+    }
+
+    private static String toTitleCase(String s) {
+        if (!hasText(s)) return "Harold Rojas";
+        String[] parts = s.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p.isEmpty()) continue;
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.toString();
+    }
+
+    private record FeaturedTeacherSelection(List<SeedSubjectTarget> targets, boolean foundInSea) {}
 
     private record SeedStudent(String codigo, String nombre) {}
 

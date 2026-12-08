@@ -3,6 +3,7 @@ package bo.edu.unitepc.sisa;
 import bo.edu.unitepc.sisa.api.dto.AsistenciaEstudianteResumenDto;
 import bo.edu.unitepc.sisa.api.dto.AsistenciaResumenDto;
 import bo.edu.unitepc.sisa.api.dto.ParametroConfiguracionDto;
+import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse;
 import bo.edu.unitepc.sisa.api.dto.SeguimientoAccionEstudianteDto;
 import bo.edu.unitepc.sisa.api.dto.SeguimientoClaseDto;
 import bo.edu.unitepc.sisa.api.request.GuardarAccionEstudiantilRequest;
@@ -16,6 +17,7 @@ import bo.edu.unitepc.sisa.domain.model.AsistenciaSesion;
 import bo.edu.unitepc.sisa.domain.model.SeguimientoAccionEstudiante;
 import bo.edu.unitepc.sisa.domain.model.SeguimientoClase;
 import bo.edu.unitepc.sisa.domain.model.Usuario;
+import bo.edu.unitepc.sisa.domain.repository.AsignaturaRepository;
 import bo.edu.unitepc.sisa.domain.repository.AsistenciaEstudianteRepository;
 import bo.edu.unitepc.sisa.domain.repository.AsistenciaSesionRepository;
 import bo.edu.unitepc.sisa.domain.repository.PlanDeClaseRepository;
@@ -30,6 +32,7 @@ import bo.edu.unitepc.sisa.service.ParametroConfiguracionService;
 import bo.edu.unitepc.sisa.service.ScuAccionEstudiantilService;
 import bo.edu.unitepc.sisa.service.command.ScuExportAsistenciaXlsxCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetAsistenciaResumenCmd;
+import bo.edu.unitepc.sisa.service.command.ScuGetMateriaAuditoriaCmd;
 import bo.edu.unitepc.sisa.service.command.ScuSaveSeguimientoClaseCmd;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
@@ -113,8 +116,73 @@ class ScuPart1AlertasYSeguimientoTest {
         assertNotNull(dto);
         assertTrue(dto.saberesCumplidos());
         assertFalse(dto.instrumentosCumplidos());
+        assertFalse(dto.interaccionSocial());
+        assertFalse(dto.internacionalizacion());
+        assertFalse(dto.investigacion());
         assertEquals("Falta de tiempo por nivelación", dto.motivoDificultad());
         assertEquals(EstadoCumplimientoTema.PARCIALMENTE_CUMPLIDO, dto.estadoCumplimiento());
+    }
+
+    @Test
+    void seguimientoSaveAndMateriaAuditoriaPersistCrossCuttingFocusAxes() {
+        ScuSaveSeguimientoClaseCmd saveCmd = new ScuSaveSeguimientoClaseCmd(
+                this.seguimientoClaseRepository, this.sesionMatriz7Repository, this.planDeClaseRepository);
+
+        when(this.seguimientoClaseRepository.findByMateriaCodigoAndFechaEjecucionAndTipoClaseAndComision(
+                eq("SIS-310"), any(LocalDate.class), eq(TipoSesion.TEORICA), eq("TA-01")))
+                .thenReturn(Optional.empty());
+        when(this.seguimientoClaseRepository.save(any(SeguimientoClase.class)))
+                .thenAnswer(inv -> {
+                    SeguimientoClase e = inv.getArgument(0);
+                    e.setId(105L);
+                    return e;
+                });
+
+        GuardarSeguimientoClaseRequest req = new GuardarSeguimientoClaseRequest(
+                null, "SIS-310", "CARSIS", "5188558",
+                LocalDate.now(), TipoSesion.TEORICA, "TA-01",
+                "Proyecto Integrador", "Proyecto con Comunidad",
+                List.of("Pizarra"), List.of("Pizarra"),
+                true, true, true,
+                true, true, true, true, true,
+                EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO,
+                "Articulación con investigación aplicada",
+                true, true, null,
+                true, false, true
+        );
+
+        SeguimientoClaseDto saved = saveCmd.execute(req);
+        assertTrue(saved.interaccionSocial());
+        assertFalse(saved.internacionalizacion());
+        assertTrue(saved.investigacion());
+
+        SeguimientoClase persisted = new SeguimientoClase();
+        persisted.setId(105L);
+        persisted.setMateriaCodigo("SIS-310");
+        persisted.setCarreraCodigo("CARSIS");
+        persisted.setDocenteCi("5188558");
+        persisted.setFechaEjecucion(LocalDate.now());
+        persisted.setTipoClase(TipoSesion.TEORICA);
+        persisted.setComision("TA-01");
+        persisted.setInteraccionSocial(true);
+        persisted.setInternacionalizacion(false);
+        persisted.setInvestigacion(true);
+
+        AsignaturaRepository asignaturaRepository = org.mockito.Mockito.mock(AsignaturaRepository.class);
+        when(asignaturaRepository.findByCodigo("SIS-310")).thenReturn(Optional.empty());
+        when(this.seguimientoClaseRepository.findByMateriaCodigoOrderByFechaEjecucionAsc("SIS-310"))
+                .thenReturn(List.of(persisted));
+        when(this.seguimientoClaseRepository.getRecursosHistogramaByMateria("SIS-310"))
+                .thenReturn(List.of());
+
+        ScuGetMateriaAuditoriaCmd auditoriaCmd = new ScuGetMateriaAuditoriaCmd(
+                this.seguimientoClaseRepository, asignaturaRepository, this.usuarioRepository);
+        ResumenMateriaSeguimientoResponse auditRes = auditoriaCmd.execute("SIS-310", "2-2026");
+
+        assertEquals(1, auditRes.sesiones().size());
+        assertTrue(auditRes.sesiones().get(0).interaccionSocial());
+        assertFalse(auditRes.sesiones().get(0).internacionalizacion());
+        assertTrue(auditRes.sesiones().get(0).investigacion());
     }
 
     @Test

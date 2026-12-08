@@ -335,6 +335,9 @@ public class ScuReportesService {
             segMap.put("recursosUtilizados", seguimiento.getRecursosUtilizados());
             segMap.put("motivoDificultad", seguimiento.getMotivoDificultad());
             segMap.put("observacionesDocente", seguimiento.getObservacionesDocente());
+            segMap.put("interaccionSocial", Boolean.TRUE.equals(seguimiento.getInteraccionSocial()));
+            segMap.put("internacionalizacion", Boolean.TRUE.equals(seguimiento.getInternacionalizacion()));
+            segMap.put("investigacion", Boolean.TRUE.equals(seguimiento.getInvestigacion()));
         }
 
         AsistenciaSesionDto asistenciaDto = asistencia != null ? ScuSaveAsistenciaCmd.mapToDto(asistencia) : null;

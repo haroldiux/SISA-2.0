@@ -177,7 +177,10 @@ public class ScuGetMateriaAuditoriaCmd {
                         s.getSecuenciaCierre(),
                         s.getSaberesCumplidos() != null ? s.getSaberesCumplidos() : Boolean.TRUE,
                         s.getInstrumentosCumplidos() != null ? s.getInstrumentosCumplidos() : Boolean.TRUE,
-                        s.getMotivoDificultad()
+                        s.getMotivoDificultad(),
+                        Boolean.TRUE.equals(s.getInteraccionSocial()),
+                        Boolean.TRUE.equals(s.getInternacionalizacion()),
+                        Boolean.TRUE.equals(s.getInvestigacion())
                 ))
                 .collect(Collectors.toList());
 
