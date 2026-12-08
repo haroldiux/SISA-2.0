@@ -1,0 +1,508 @@
+package bo.edu.unitepc.sisa.service;
+
+import bo.edu.unitepc.sisa.domain.enums.TipoSesion;
+import bo.edu.unitepc.sisa.domain.model.*;
+import bo.edu.unitepc.sisa.domain.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.text.Normalizer;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * Servicio de hidratación integral de Carpeta Docente (Programa Analítico, PAC Teórico,
+ * PAC Práctico, Planes de Clase Teóricos y Planes de Clase Prácticos) por materia.
+ */
+@Service
+public class ScuCarpetaDocenteService {
+
+    private final PacRepository pacRepository;
+    private final ProgramaAnaliticoRepository programaAnaliticoRepository;
+    private final PlanDeClaseRepository planDeClaseRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    public ScuCarpetaDocenteService(
+            PacRepository pacRepository,
+            ProgramaAnaliticoRepository programaAnaliticoRepository,
+            PlanDeClaseRepository planDeClaseRepository,
+            UsuarioRepository usuarioRepository) {
+        this.pacRepository = pacRepository;
+        this.programaAnaliticoRepository = programaAnaliticoRepository;
+        this.planDeClaseRepository = planDeClaseRepository;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getCarpetaByMateria(String codigo, String nombre, String docenteCi) {
+        String targetCod = norm(codigo);
+        String targetNom = norm(nombre);
+        String targetCi = docenteCi != null ? docenteCi.trim() : "";
+
+        List<Pac> matchedPacs = findMatchingPacs(targetCod, targetNom, targetCi);
+        Pac pacTeorico = pickPacByType(matchedPacs, false);
+        Pac pacPractico = pickPacByType(matchedPacs, true);
+
+        ProgramaAnalitico prog = findMatchingPrograma(targetCod, targetNom, pacTeorico, pacPractico);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        boolean found = prog != null || pacTeorico != null || pacPractico != null;
+        out.put("found", found);
+
+        String resolvedCod = firstNonBlank(
+                codigo,
+                pacTeorico != null ? resolveCodigo(pacTeorico) : null,
+                pacPractico != null ? resolveCodigo(pacPractico) : null);
+        String resolvedNom = firstNonBlank(
+                nombre,
+                pacTeorico != null ? resolveNombre(pacTeorico) : null,
+                pacPractico != null ? resolveNombre(pacPractico) : null);
+        out.put("codigoResuelto", resolvedCod);
+        out.put("nombreResuelto", resolvedNom);
+
+        Pac referencePac = pacTeorico != null ? pacTeorico : pacPractico;
+        out.put("programaAnalitico", prog != null ? mapPrograma(prog, referencePac) : null);
+        out.put("pacTeorico", pacTeorico != null ? mapPac(pacTeorico, false) : null);
+        out.put("pacPractico", pacPractico != null ? mapPac(pacPractico, true) : null);
+
+        List<PlanDeClase> allPlanes = this.planDeClaseRepository.findAll();
+        out.put("planesTeoricos", collectPlanes(allPlanes, pacTeorico, targetCod, targetNom, false));
+        out.put("planesPracticos", collectPlanes(allPlanes, pacPractico, targetCod, targetNom, true));
+        return out;
+    }
+
+    private List<Pac> findMatchingPacs(String targetCod, String targetNom, String targetCi) {
+        List<Pac> all = this.pacRepository.findAll();
+        List<Pac> matches = new ArrayList<>();
+        for (Pac p : all) {
+            String pCod = norm(resolveCodigo(p));
+            String pNom = norm(resolveNombre(p));
+            boolean matchCod = !targetCod.isEmpty() && targetCod.equals(pCod);
+            boolean matchNom = !targetNom.isEmpty() && targetNom.equals(pNom);
+            if (matchCod || matchNom) {
+                matches.add(p);
+            }
+        }
+        if (!targetCi.isEmpty() && matches.size() > 1) {
+            List<Pac> ciMatches = matches.stream()
+                    .filter(p -> targetCi.equalsIgnoreCase(resolveDocenteCi(p)))
+                    .collect(Collectors.toList());
+            if (!ciMatches.isEmpty()) {
+                return ciMatches;
+            }
+        }
+        matches.sort(Comparator.comparing(
+                Pac::getActualizadoEn, Comparator.nullsLast(Comparator.reverseOrder())));
+        return matches;
+    }
+
+    private static Pac pickPacByType(List<Pac> pacs, boolean wantPractico) {
+        for (Pac p : pacs) {
+            boolean isPrac = "PRACTICO".equalsIgnoreCase(p.getPacType());
+            if (isPrac == wantPractico) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private ProgramaAnalitico findMatchingPrograma(
+            String targetCod, String targetNom, Pac pacTeo, Pac pacPra) {
+        if (pacTeo != null && pacTeo.getAsignacion() != null) {
+            Optional<ProgramaAnalitico> opt =
+                    this.programaAnaliticoRepository.findByAsignacionId(pacTeo.getAsignacion().getId());
+            if (opt.isPresent()) return opt.get();
+        }
+        if (pacPra != null && pacPra.getAsignacion() != null) {
+            Optional<ProgramaAnalitico> opt =
+                    this.programaAnaliticoRepository.findByAsignacionId(pacPra.getAsignacion().getId());
+            if (opt.isPresent()) return opt.get();
+        }
+        for (ProgramaAnalitico pa : this.programaAnaliticoRepository.findAll()) {
+            AsignacionDocente asig = pa.getAsignacion();
+            if (asig == null || asig.getAsignatura() == null) continue;
+            String aCod = norm(asig.getAsignatura().getCodigo());
+            String aNom = norm(asig.getAsignatura().getNombre());
+            if ((!targetCod.isEmpty() && targetCod.equals(aCod))
+                    || (!targetNom.isEmpty() && targetNom.equals(aNom))) {
+                return pa;
+            }
+        }
+        return null;
+    }
+
+    private Map<String, Object> mapPrograma(ProgramaAnalitico p, Pac referencePac) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        AsignacionDocente asig = p.getAsignacion();
+        Asignatura mat = asig != null ? asig.getAsignatura() : null;
+        m.put("id", p.getId());
+        m.put("asignacionId", asig != null ? asig.getId() : null);
+        m.put("codigoAsignatura", mat != null ? mat.getCodigo() : null);
+        m.put("nombreAsignatura", mat != null ? mat.getNombre() : null);
+        m.put("semestre", mat != null ? mat.getSemestre() : null);
+        m.put("estado", p.getEstado() != null ? p.getEstado().name() : "APROBADO");
+        m.put("caracterizacion", p.getCaracterizacion());
+        m.put("macroCompetencia", p.getMacroCompetencia());
+        m.put("sistemaEvaluacion", p.getSistemaEvaluacion());
+
+        List<SesionMatriz7> refSessions = (referencePac != null && referencePac.getSesiones() != null)
+                ? referencePac.getSesiones().stream()
+                    .sorted(Comparator.comparingInt(s -> s.getSemana() != null ? s.getSemana() : 0))
+                    .collect(Collectors.toList())
+                : Collections.emptyList();
+
+        List<UnidadAprendizaje> rawUnidades = p.getUnidades() != null
+                ? p.getUnidades().stream()
+                    .sorted(Comparator.comparingInt(u -> u.getNumeroUnidad() != null ? u.getNumeroUnidad() : 0))
+                    .collect(Collectors.toList())
+                : Collections.emptyList();
+
+        int unitCount = Math.max(1, rawUnidades.size());
+        int globalTema = 1;
+        List<Map<String, Object>> uList = new ArrayList<>();
+        for (int idx = 0; idx < rawUnidades.size(); idx++) {
+            UnidadAprendizaje u = rawUnidades.get(idx);
+            int numUnit = u.getNumeroUnidad() != null ? u.getNumeroUnidad() : (idx + 1);
+            Map<String, Object> um = new LinkedHashMap<>();
+            um.put("id", u.getId());
+            um.put("numeroUnidad", numUnit);
+            um.put("titulo", u.getTitulo());
+            um.put("saberesConceptuales", u.getSaberesConceptuales());
+            um.put("saberesProcedimentales", u.getSaberesProcedimentales());
+            um.put("saberesActitudinales", u.getSaberesActitudinales());
+            um.put("criteriosDesempeno", u.getCriteriosDesempeno());
+            um.put("horasAcademicas", u.getHorasAcademicas());
+
+            List<Map<String, Object>> temas = new ArrayList<>();
+            if (!refSessions.isEmpty()) {
+                int chunkSize = Math.max(1, (int) Math.ceil((double) refSessions.size() / unitCount));
+                int start = idx * chunkSize;
+                int end = (idx == rawUnidades.size() - 1)
+                        ? refSessions.size()
+                        : Math.min(refSessions.size(), start + chunkSize);
+                for (int sIdx = start; sIdx < end; sIdx++) {
+                    SesionMatriz7 sm = refSessions.get(sIdx);
+                    Map<String, Object> tm = new LinkedHashMap<>();
+                    tm.put("numeroTema", globalTema++);
+                    tm.put("titulo", firstNonBlank(sm.getContenidoEspecifico(), "Tema Semana " + sm.getSemana()));
+                    tm.put("contenido", String.join("\n",
+                            "Conceptual: " + safe(sm.getSaberConceptual()),
+                            "Procedimental: " + safe(sm.getSaberProcedimental()),
+                            "Actitudinal: " + safe(sm.getSaberActitudinal()),
+                            "Criterio de desempeño: " + safe(sm.getCriterioDesempeno())));
+                    temas.add(tm);
+                }
+            }
+            if (temas.isEmpty()) {
+                Map<String, Object> tm1 = new LinkedHashMap<>();
+                tm1.put("numeroTema", globalTema++);
+                tm1.put("titulo", "Fundamentos Conceptuales de " + safe(u.getTitulo()));
+                tm1.put("contenido", safe(u.getSaberesConceptuales()) + "\n" + safe(u.getSaberesActitudinales()));
+                temas.add(tm1);
+
+                Map<String, Object> tm2 = new LinkedHashMap<>();
+                tm2.put("numeroTema", globalTema++);
+                tm2.put("titulo", "Aplicación Procedimental y Criterios");
+                tm2.put("contenido", safe(u.getSaberesProcedimentales()) + "\n" + safe(u.getCriteriosDesempeno()));
+                temas.add(tm2);
+            }
+            um.put("temas", temas);
+            uList.add(um);
+        }
+        m.put("unidades", uList);
+
+        List<Map<String, Object>> bibList = new ArrayList<>();
+        if (p.getBibliografia() != null) {
+            for (Bibliografia b : p.getBibliografia()) {
+                Map<String, Object> bm = new LinkedHashMap<>();
+                bm.put("id", b.getId());
+                bm.put("tipo", b.getTipo());
+                bm.put("citaApa", b.getCitaApa());
+                bm.put("autor", b.getAutor());
+                bm.put("anio", b.getAnio());
+                bm.put("titulo", b.getTitulo());
+                bm.put("editorialUrl", b.getEditorialUrl());
+                bibList.add(bm);
+            }
+        }
+        m.put("bibliografia", bibList);
+        return m;
+    }
+
+    private Map<String, Object> mapPac(Pac p, boolean isPractico) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        AsignacionDocente asig = p.getAsignacion();
+        Asignatura mat = asig != null ? asig.getAsignatura() : null;
+        Map<String, Object> sec = p.getSeccionesIdentificacion() != null
+                ? p.getSeccionesIdentificacion()
+                : Collections.emptyMap();
+
+        String codigoAsig = resolveCodigo(p);
+        String nombreAsig = resolveNombre(p);
+        String docCi = resolveDocenteCi(p);
+        String docNombre = resolveDocenteNombre(p, docCi);
+
+        m.put("id", p.getId());
+        m.put("asignacionId", asig != null ? asig.getId() : null);
+        m.put("codigoAsignatura", codigoAsig);
+        m.put("nombreAsignatura", nombreAsig);
+        m.put("carrera", strOrNull(sec.get("carrera")) != null
+                ? strOrNull(sec.get("carrera"))
+                : (asig != null && asig.getCarrera() != null ? asig.getCarrera().getNombre() : "Ingeniería de Sistemas"));
+        m.put("carreraCodigo", p.getCarreraCodigo());
+        m.put("semestre", mat != null && mat.getSemestre() != null ? mat.getSemestre() + "º" : strOrNull(sec.get("semestre")));
+        m.put("pacType", p.getPacType());
+        m.put("docenteCi", docCi);
+        m.put("nombreDocente", docNombre);
+        m.put("estado", p.getEstado() != null ? p.getEstado().name() : "APROBADO");
+        m.put("observacionesRevision", p.getObservacionesRevision());
+        m.put("seccionesIdentificacion", sec);
+        m.put("estrategiasMetodologicas", p.getEstrategiasMetodologicas());
+        m.put("recursosDidacticos", p.getRecursosDidacticos());
+        m.put("normasCurso", p.getNormasCurso());
+
+        m.put("justificacion", firstNonBlank(strOrNull(sec.get("justificacion")),
+                "Asignatura fundamental para el desarrollo de competencias profesionales en " + safe(nombreAsig) + "."));
+        m.put("propositoGeneral", firstNonBlank(strOrNull(sec.get("propositoGeneral")),
+                "Desarrollar capacidades técnicas, metodológicas y éticas en " + safe(nombreAsig) + "."));
+        m.put("competenciaGlobal", firstNonBlank(strOrNull(sec.get("competenciaGlobal")),
+                "Resuelve problemas reales integrando fundamentos y práctica de " + safe(nombreAsig) + "."));
+        m.put("unidadCompetencia", firstNonBlank(strOrNull(sec.get("unidadCompetencia")),
+                "Diseña, implementa y valida soluciones aplicadas en " + safe(nombreAsig) + "."));
+        m.put("metodologiaAula", firstNonBlank(strOrNull(sec.get("metodologiaAula")),
+                p.getEstrategiasMetodologicas() != null ? String.join("; ", p.getEstrategiasMetodologicas()) : ""));
+        m.put("sistemaEvaluacion", firstNonBlank(strOrNull(sec.get("sistemaEvaluacion")),
+                "Evaluación diagnóstica, formativa (rúbricas y listas de cotejo) y sumativa por parciales."));
+        m.put("normativaCurso", firstNonBlank(strOrNull(sec.get("normativaCurso")),
+                p.getNormasCurso() != null ? String.join("; ", p.getNormasCurso()) : ""));
+
+        List<SesionMatriz7> sesiones = p.getSesiones() != null
+                ? p.getSesiones().stream()
+                    .sorted(Comparator.comparingInt(s -> s.getSemana() != null ? s.getSemana() : 0))
+                    .collect(Collectors.toList())
+                : Collections.emptyList();
+
+        List<Map<String, Object>> matriz = new ArrayList<>();
+        List<Map<String, Object>> practicas = new ArrayList<>();
+        for (SesionMatriz7 s : sesiones) {
+            Map<String, Object> sm = new LinkedHashMap<>();
+            sm.put("id", s.getId());
+            sm.put("semana", s.getSemana());
+            sm.put("nroSesion", s.getNroSesion());
+            sm.put("fechaProgramada", s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : null);
+            sm.put("tipoSesion", s.getTipoSesion() != null ? s.getTipoSesion().name() : null);
+            sm.put("unidadTematica", s.getUnidadTematica());
+            sm.put("contenidoEspecifico", s.getContenidoEspecifico());
+            sm.put("saberConceptual", s.getSaberConceptual());
+            sm.put("saberProcedimental", s.getSaberProcedimental());
+            sm.put("saberActitudinal", s.getSaberActitudinal());
+            sm.put("criterioDesempeno", s.getCriterioDesempeno());
+            sm.put("evidenciaAprendizaje", s.getEvidenciaAprendizaje());
+            sm.put("instrumentoEvaluacion", s.getInstrumentoEvaluacion() != null ? s.getInstrumentoEvaluacion().name() : null);
+            sm.put("hitoEvaluativo", s.getHitoEvaluativo() != null ? s.getHitoEvaluativo().name() : null);
+            matriz.add(sm);
+
+            if (isPractico) {
+                Map<String, Object> pm = new LinkedHashMap<>();
+                pm.put("numero", s.getSemana());
+                pm.put("titulo", s.getContenidoEspecifico());
+                pm.put("escenario", firstNonBlank(strOrNull(sec.get("pracEscenario")), "Laboratorio / Taller Académico"));
+                pm.put("duracion", "2");
+                pm.put("desempeno", s.getCriterioDesempeno());
+                pm.put("instrumento", firstNonBlank(s.getEvidenciaAprendizaje(), "Rúbrica de Práctica"));
+                practicas.add(pm);
+            }
+        }
+        m.put("matriz7", matriz);
+        m.put("matriz7Count", matriz.size());
+
+        if (isPractico) {
+            m.put("pracEscenario", firstNonBlank(strOrNull(sec.get("pracEscenario")), "Laboratorio / Taller de " + safe(nombreAsig)));
+            m.put("pracBioseguridad", firstNonBlank(strOrNull(sec.get("pracBioseguridad")), "Cumplimiento de normas de seguridad e higiene institucional."));
+            m.put("pracEquipamiento", firstNonBlank(strOrNull(sec.get("pracEquipamiento")),
+                    p.getRecursosDidacticos() != null ? String.join(", ", p.getRecursosDidacticos()) : "Equipamiento de taller"));
+            m.put("pracFase1Prep", firstNonBlank(strOrNull(sec.get("pracFase1Prep")), "Verificación de requisitos previos, guías e insumos."));
+            m.put("pracFase2Guiada", firstNonBlank(strOrNull(sec.get("pracFase2Guiada")), "Demostración técnica y modelado guiado paso a paso."));
+            m.put("pracFase3Autonoma", firstNonBlank(strOrNull(sec.get("pracFase3Autonoma")), "Resolución autónoma de casos y registro de evidencias."));
+            m.put("pracFase4Cierre", firstNonBlank(strOrNull(sec.get("pracFase4Cierre")), "Retroalimentación, evaluación con lista de cotejo y entrega de informe."));
+            m.put("pracEvalCriterios", firstNonBlank(strOrNull(sec.get("pracEvalCriterios")), "Criterios de desempeño procedimental y análisis de resultados."));
+            m.put("pracEvalInstrumentos", firstNonBlank(strOrNull(sec.get("pracEvalInstrumentos")), "Lista de cotejo, guía de observación y rúbrica de práctica."));
+            m.put("pacPracticas", practicas);
+        }
+        return m;
+    }
+
+    private List<Map<String, Object>> collectPlanes(
+            List<PlanDeClase> allPlanes, Pac targetPac, String targetCod, String targetNom, boolean isPractico) {
+        List<PlanDeClase> matched = new ArrayList<>();
+        for (PlanDeClase pc : allPlanes) {
+            SesionMatriz7 ses = pc.getSesion();
+            if (ses == null || ses.getPac() == null) continue;
+            Pac parentPac = ses.getPac();
+            boolean pcPrac = "PRACTICO".equalsIgnoreCase(pc.getPlanType())
+                    || "PRACTICO".equalsIgnoreCase(parentPac.getPacType())
+                    || ses.getTipoSesion() == TipoSesion.PRACTICA;
+            if (pcPrac != isPractico) continue;
+
+            boolean samePac = targetPac != null && Objects.equals(targetPac.getId(), parentPac.getId());
+            boolean sameMat = (!targetCod.isEmpty() && targetCod.equals(norm(resolveCodigo(parentPac))))
+                    || (!targetNom.isEmpty() && targetNom.equals(norm(resolveNombre(parentPac))));
+            if (samePac || sameMat) {
+                matched.add(pc);
+            }
+        }
+
+        matched.sort(Comparator.comparingInt((PlanDeClase pc) ->
+                pc.getSesion() != null && pc.getSesion().getSemana() != null ? pc.getSesion().getSemana() : 0)
+                .thenComparingInt(pc ->
+                        pc.getSesion() != null && pc.getSesion().getNroSesion() != null ? pc.getSesion().getNroSesion() : 0));
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (PlanDeClase pc : matched) {
+            SesionMatriz7 s = pc.getSesion();
+            Pac parentPac = s.getPac();
+            String docCi = resolveDocenteCi(parentPac);
+            String docNom = resolveDocenteNombre(parentPac, docCi);
+            String nombreAsig = resolveNombre(parentPac);
+            String carreraNom = parentPac.getSeccionesIdentificacion() != null
+                    ? firstNonBlank(strOrNull(parentPac.getSeccionesIdentificacion().get("carrera")), "Ingeniería de Sistemas")
+                    : "Ingeniería de Sistemas";
+
+            Map<String, Object> pm = new LinkedHashMap<>();
+            pm.put("id", pc.getId());
+            pm.put("sesionId", s.getId());
+            pm.put("semana", s.getSemana());
+            pm.put("nroSesion", s.getNroSesion());
+            pm.put("planType", isPractico ? "PRACTICO" : "TEORICO");
+            pm.put("estado", pc.getEstado() != null ? pc.getEstado().name() : "APROBADO");
+            pm.put("duracionTotalMin", pc.getDuracionTotalMin());
+            pm.put("fecha", s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : "");
+            pm.put("nombreAsignatura", nombreAsig);
+            pm.put("carrera", carreraNom);
+            pm.put("nombreDocente", docNom);
+            pm.put("unidadTitulo", safe(s.getUnidadTematica()));
+            pm.put("contenidoTema", safe(s.getContenidoEspecifico()));
+            pm.put("nombreHoja", "Sem " + s.getSemana() + ": " + truncate(safe(s.getContenidoEspecifico()), 26));
+            pm.put("elementoCompetencia", "Aplica conocimientos de " + safe(s.getUnidadTematica()));
+            pm.put("objetivoSesion", safe(pc.getObjetivoSesion()));
+            pm.put("logrosEsperados", safe(s.getCriterioDesempeno()));
+            pm.put("indicadoresLogro", safe(s.getEvidenciaAprendizaje()));
+            pm.put("saberConceptual", safe(s.getSaberConceptual()));
+            pm.put("saberProcedimental", safe(s.getSaberProcedimental()));
+            pm.put("saberActitudinal", safe(s.getSaberActitudinal()));
+            pm.put("estrategiaEnsenanza", "Exposición dialogada y análisis de casos");
+            pm.put("estrategiaAprendizaje", "Resolución colaborativa y producción de evidencia");
+            pm.put("recursosEnsenanza", pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : "");
+            pm.put("evaluacionFormativaActividad", "Seguimiento en aula / taller");
+            pm.put("evaluacionFormativaInstrumento", s.getInstrumentoEvaluacion() != null ? s.getInstrumentoEvaluacion().name() : "RUBRICA");
+            pm.put("evaluacionFormativaEvidencia", safe(s.getEvidenciaAprendizaje()));
+            pm.put("evaluacionSumativaActividad", "Valoración de producto de sesión");
+            pm.put("evaluacionSumativaInstrumento", "Rúbrica analítica");
+            pm.put("evaluacionSumativaEvidencia", safe(s.getEvidenciaAprendizaje()));
+
+            if (isPractico) {
+                pm.put("tituloPractica", safe(s.getContenidoEspecifico()));
+                pm.put("fechaPractica", s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : "");
+                pm.put("duracionPractica", (pc.getDuracionTotalMin() != null ? pc.getDuracionTotalMin() : 90) + " min");
+                pm.put("ambiente", "Laboratorio / Taller Académico");
+                pm.put("docenteResponsable", docNom);
+                pm.put("objetivoAprendizaje", safe(pc.getObjetivoSesion()));
+                pm.put("resultadosBloom", safe(s.getCriterioDesempeno()));
+                pm.put("equipamiento", pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : "");
+            }
+
+            List<Map<String, Object>> momentos = new ArrayList<>();
+            if (pc.getMomentos() != null) {
+                for (MomentoPedagogico mo : pc.getMomentos()) {
+                    Map<String, Object> mm = new LinkedHashMap<>();
+                    mm.put("id", mo.getId());
+                    mm.put("tipoMomento", mo.getTipoMomento() != null ? mo.getTipoMomento().name() : null);
+                    mm.put("duracionMin", mo.getDuracionMin());
+                    mm.put("actividadesDocente", mo.getActividadesDocente());
+                    mm.put("actividadesEstudiante", mo.getActividadesEstudiante());
+                    mm.put("indicadorEvaluacion", mo.getIndicadorEvaluacion());
+                    momentos.add(mm);
+                }
+            }
+            pm.put("momentos", momentos);
+            out.add(pm);
+        }
+        return out;
+    }
+
+    private String resolveCodigo(Pac p) {
+        if (p == null) return "";
+        if (p.getAsignacion() != null && p.getAsignacion().getAsignatura() != null
+                && p.getAsignacion().getAsignatura().getCodigo() != null) {
+            return p.getAsignacion().getAsignatura().getCodigo();
+        }
+        if (p.getMateriaCodigo() != null) return p.getMateriaCodigo();
+        if (p.getSeccionesIdentificacion() != null) {
+            return safe(strOrNull(p.getSeccionesIdentificacion().get("codigo")));
+        }
+        return "";
+    }
+
+    private String resolveNombre(Pac p) {
+        if (p == null) return "";
+        if (p.getAsignacion() != null && p.getAsignacion().getAsignatura() != null
+                && p.getAsignacion().getAsignatura().getNombre() != null) {
+            return p.getAsignacion().getAsignatura().getNombre();
+        }
+        if (p.getSeccionesIdentificacion() != null) {
+            return safe(strOrNull(p.getSeccionesIdentificacion().get("asignatura")));
+        }
+        return "";
+    }
+
+    private String resolveDocenteCi(Pac p) {
+        if (p == null) return "";
+        if (p.getAsignacion() != null && p.getAsignacion().getDocente() != null
+                && p.getAsignacion().getDocente().getCi() != null) {
+            return p.getAsignacion().getDocente().getCi();
+        }
+        return safe(p.getDocenteCi());
+    }
+
+    private String resolveDocenteNombre(Pac p, String ciFallback) {
+        if (p != null && p.getAsignacion() != null && p.getAsignacion().getDocente() != null) {
+            return p.getAsignacion().getDocente().getNombreCompleto();
+        }
+        if (p != null && p.getSeccionesIdentificacion() != null) {
+            String fromSec = strOrNull(p.getSeccionesIdentificacion().get("docente"));
+            if (fromSec != null && !fromSec.isBlank()) return fromSec;
+        }
+        if (ciFallback != null && !ciFallback.isBlank()) {
+            return this.usuarioRepository.findByCi(ciFallback)
+                    .map(Usuario::getNombreCompleto)
+                    .orElse("");
+        }
+        return "";
+    }
+
+    private static String norm(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return decomposed.toUpperCase().replaceAll("[^A-Z0-9]", "");
+    }
+
+    private static String safe(String s) {
+        return s != null ? s : "";
+    }
+
+    private static String strOrNull(Object o) {
+        return o != null ? String.valueOf(o) : null;
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        for (String c : candidates) {
+            if (c != null && !c.isBlank()) return c;
+        }
+        return "";
+    }
+
+    private static String truncate(String s, int maxLen) {
+        if (s == null || s.length() <= maxLen) return s != null ? s : "";
+        return s.substring(0, maxLen) + "...";
+    }
+}

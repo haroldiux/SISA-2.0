@@ -51,6 +51,9 @@ public class ScuPacResponse {
     private Integer matriz7Count;
     @Builder.Default
     private List<ScuSesionMatriz7Dto> matriz7 = new ArrayList<>();
+    private Integer programaUnidadesCount;
+    private Integer planesTeoricosCount;
+    private Integer planesPracticosCount;
     private OffsetDateTime creadoEn;
     private OffsetDateTime actualizadoEn;
 }

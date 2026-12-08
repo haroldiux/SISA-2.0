@@ -51,6 +51,12 @@ public class ScuGetPacByCarreraCmd {
     @Autowired(required = false)
     private SeaCarreraRepository seaCarreraRepository;
 
+    @Autowired(required = false)
+    private ProgramaAnaliticoRepository programaAnaliticoRepository;
+
+    @Autowired(required = false)
+    private PlanDeClaseRepository planDeClaseRepository;
+
     public ScuGetPacByCarreraCmd(
             PacRepository pacRepository,
             CarreraRepository carreraRepository,
@@ -98,8 +104,9 @@ public class ScuGetPacByCarreraCmd {
             }
         }
 
+        DocCountsIndex countsIndex = buildDocCountsIndex();
         return uniquePacs.values().stream()
-                .map(this::mapToResponse)
+                .map(p -> mapToResponse(p, countsIndex))
                 .collect(Collectors.toList());
     }
 
@@ -133,8 +140,9 @@ public class ScuGetPacByCarreraCmd {
             }
         });
 
+        DocCountsIndex countsIndex = buildDocCountsIndex();
         return uniquePacs.values().stream()
-                .map(this::mapToResponse)
+                .map(p -> mapToResponse(p, countsIndex))
                 .collect(Collectors.toList());
     }
 
@@ -186,6 +194,10 @@ public class ScuGetPacByCarreraCmd {
     }
 
     public ScuPacResponse mapToResponse(Pac p) {
+        return mapToResponse(p, buildDocCountsIndex());
+    }
+
+    private ScuPacResponse mapToResponse(Pac p, DocCountsIndex countsIndex) {
         AsignacionDocente asig = p.getAsignacion();
         Asignatura materia = (asig != null) ? asig.getAsignatura() : null;
         Usuario docente = (asig != null) ? asig.getDocente() : null;
@@ -234,6 +246,10 @@ public class ScuGetPacByCarreraCmd {
                 .collect(Collectors.toList())
                 : Collections.emptyList();
 
+        int progUnidades = resolveProgramaUnidadesCount(countsIndex, asig, codigoAsig, nombreAsig);
+        int planesTeo = resolvePlanesCount(countsIndex, true, p.getId(), codigoAsig, nombreAsig);
+        int planesPra = resolvePlanesCount(countsIndex, false, p.getId(), codigoAsig, nombreAsig);
+
         return ScuPacResponse.builder()
                 .id(p.getId())
                 .asignacionId(asig != null ? asig.getId() : null)
@@ -256,8 +272,124 @@ public class ScuGetPacByCarreraCmd {
                 .revisadoEn(p.getRevisadoEn())
                 .matriz7Count(p.getSesiones() != null ? p.getSesiones().size() : 0)
                 .matriz7(sDtos)
+                .programaUnidadesCount(progUnidades)
+                .planesTeoricosCount(planesTeo)
+                .planesPracticosCount(planesPra)
                 .creadoEn(p.getCreadoEn())
                 .actualizadoEn(p.getActualizadoEn())
                 .build();
+    }
+
+    private DocCountsIndex buildDocCountsIndex() {
+        DocCountsIndex idx = new DocCountsIndex();
+        if (this.programaAnaliticoRepository != null) {
+            try {
+                for (ProgramaAnalitico prog : this.programaAnaliticoRepository.findAll()) {
+                    int units = prog.getUnidades() != null ? prog.getUnidades().size() : 0;
+                    AsignacionDocente paAsig = prog.getAsignacion();
+                    if (paAsig != null) {
+                        if (paAsig.getId() != null) {
+                            idx.progByAsignacion.merge(paAsig.getId(), units, Math::max);
+                        }
+                        Asignatura paMat = paAsig.getAsignatura();
+                        if (paMat != null) {
+                            String cKey = normKey(paMat.getCodigo());
+                            if (!cKey.isEmpty()) idx.progByCodigo.merge(cKey, units, Math::max);
+                            String nKey = normKey(paMat.getNombre());
+                            if (!nKey.isEmpty()) idx.progByNombre.merge(nKey, units, Math::max);
+                        }
+                    }
+                }
+            } catch (Exception ex) {
+                log.debug("No se pudieron indexar unidades de ProgramaAnalitico: {}", ex.getMessage());
+            }
+        }
+        if (this.planDeClaseRepository != null) {
+            try {
+                for (PlanDeClase pc : this.planDeClaseRepository.findAll()) {
+                    SesionMatriz7 ses = pc.getSesion();
+                    if (ses == null || ses.getPac() == null) continue;
+                    Pac parentPac = ses.getPac();
+                    boolean isPractico = "PRACTICO".equalsIgnoreCase(pc.getPlanType())
+                            || "PRACTICO".equalsIgnoreCase(parentPac.getPacType())
+                            || ses.getTipoSesion() == TipoSesion.PRACTICA;
+
+                    Map<Long, Integer> byPac = isPractico ? idx.planesPraByPac : idx.planesTeoByPac;
+                    if (parentPac.getId() != null) {
+                        byPac.merge(parentPac.getId(), 1, Integer::sum);
+                    }
+
+                    AsignacionDocente pAsig = parentPac.getAsignacion();
+                    Asignatura pMat = pAsig != null ? pAsig.getAsignatura() : null;
+                    String cRaw = pMat != null && pMat.getCodigo() != null ? pMat.getCodigo() : parentPac.getMateriaCodigo();
+                    String nRaw = pMat != null ? pMat.getNombre() : null;
+                    if ((nRaw == null || nRaw.isBlank()) && parentPac.getSeccionesIdentificacion() != null) {
+                        Object rawN = parentPac.getSeccionesIdentificacion().get("asignatura");
+                        if (rawN != null) nRaw = String.valueOf(rawN);
+                    }
+                    String cKey = normKey(cRaw);
+                    String nKey = normKey(nRaw);
+                    Map<String, Integer> byCod = isPractico ? idx.planesPraByCodigo : idx.planesTeoByCodigo;
+                    Map<String, Integer> byNom = isPractico ? idx.planesPraByNombre : idx.planesTeoByNombre;
+                    if (!cKey.isEmpty()) byCod.merge(cKey, 1, Integer::sum);
+                    if (!nKey.isEmpty()) byNom.merge(nKey, 1, Integer::sum);
+                }
+            } catch (Exception ex) {
+                log.debug("No se pudieron indexar planes de clase: {}", ex.getMessage());
+            }
+        }
+        return idx;
+    }
+
+    private int resolveProgramaUnidadesCount(DocCountsIndex idx, AsignacionDocente asig, String codigoAsig, String nombreAsig) {
+        if (asig != null && asig.getId() != null && idx.progByAsignacion.containsKey(asig.getId())) {
+            return idx.progByAsignacion.get(asig.getId());
+        }
+        String cKey = normKey(codigoAsig);
+        if (!cKey.isEmpty() && idx.progByCodigo.containsKey(cKey)) {
+            return idx.progByCodigo.get(cKey);
+        }
+        String nKey = normKey(nombreAsig);
+        if (!nKey.isEmpty() && idx.progByNombre.containsKey(nKey)) {
+            return idx.progByNombre.get(nKey);
+        }
+        return 0;
+    }
+
+    private int resolvePlanesCount(DocCountsIndex idx, boolean teorico, Long pacId, String codigoAsig, String nombreAsig) {
+        Map<Long, Integer> byPac = teorico ? idx.planesTeoByPac : idx.planesPraByPac;
+        Map<String, Integer> byCod = teorico ? idx.planesTeoByCodigo : idx.planesPraByCodigo;
+        Map<String, Integer> byNom = teorico ? idx.planesTeoByNombre : idx.planesPraByNombre;
+
+        int byPacCount = pacId != null ? byPac.getOrDefault(pacId, 0) : 0;
+        if (byPacCount > 0) return byPacCount;
+        String cKey = normKey(codigoAsig);
+        if (!cKey.isEmpty() && byCod.containsKey(cKey)) {
+            return byCod.get(cKey);
+        }
+        String nKey = normKey(nombreAsig);
+        if (!nKey.isEmpty() && byNom.containsKey(nKey)) {
+            return byNom.get(nKey);
+        }
+        return 0;
+    }
+
+    private static String normKey(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String decomposed = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        return decomposed.toUpperCase().replaceAll("[^A-Z0-9]", "");
+    }
+
+    private static final class DocCountsIndex {
+        final Map<Long, Integer> progByAsignacion = new HashMap<>();
+        final Map<String, Integer> progByCodigo = new HashMap<>();
+        final Map<String, Integer> progByNombre = new HashMap<>();
+        final Map<Long, Integer> planesTeoByPac = new HashMap<>();
+        final Map<Long, Integer> planesPraByPac = new HashMap<>();
+        final Map<String, Integer> planesTeoByCodigo = new HashMap<>();
+        final Map<String, Integer> planesPraByCodigo = new HashMap<>();
+        final Map<String, Integer> planesTeoByNombre = new HashMap<>();
+        final Map<String, Integer> planesPraByNombre = new HashMap<>();
     }
 }

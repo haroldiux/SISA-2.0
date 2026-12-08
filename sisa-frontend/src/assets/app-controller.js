@@ -6392,7 +6392,150 @@ window.loadSavedDocenteData = function(materiaKey) {
     }
   }
 
+  if (typeof window.hydrateSubjectFolderFromBackend === 'function') {
+    window.hydrateSubjectFolderFromBackend(mKey, defData);
+  }
+
   return true;
+};
+
+window.__carpetaHydrationSeq = window.__carpetaHydrationSeq || 0;
+window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
+  if (!mKey || typeof fetch !== 'function') return;
+  const reqToken = ++window.__carpetaHydrationSeq;
+  const meta = defData || ((typeof materiasData !== 'undefined' && materiasData && materiasData[mKey]) ? materiasData[mKey] : {});
+  const codigo = meta.codigo || (document.getElementById('analitico-codigo-input')?.value || '');
+  const nombre = meta.nombre || (document.getElementById('analitico-asig-input')?.value || '');
+  const curDoc = (typeof window.resolveCurrentDocente === 'function') ? window.resolveCurrentDocente() : null;
+  const docenteCi = meta.docenteCi || (curDoc && curDoc.ci ? curDoc.ci : '');
+  if (!codigo && !nombre) return;
+
+  try {
+    const params = new URLSearchParams();
+    if (codigo) params.set('codigo', codigo);
+    if (nombre) params.set('nombre', nombre);
+    if (docenteCi) params.set('docenteCi', docenteCi);
+    const headers = (typeof window.getAuthHeaders === 'function') ? window.getAuthHeaders() : {};
+    const resp = await fetch('/api/v1/planificaciones/carpeta?' + params.toString(), { headers });
+    if (!resp.ok) return;
+    const payload = await resp.json();
+    const data = payload && (payload.data || payload);
+    if (!data || !data.found) return;
+    if (activeMateriaKey !== mKey || reqToken !== window.__carpetaHydrationSeq) return;
+
+    const isEmptyJsonList = (raw, keys) => {
+      if (!raw) return true;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.length === 0;
+        if (!parsed || typeof parsed !== 'object') return true;
+        return !keys.some(k => Array.isArray(parsed[k]) && parsed[k].length > 0);
+      } catch (e) {
+        return true;
+      }
+    };
+
+    // 1. Programa Analítico
+    const existingProgRaw = localStorage.getItem('sisa_saved_programa_analitico_' + mKey);
+    if (data.programaAnalitico && Array.isArray(data.programaAnalitico.unidades) && data.programaAnalitico.unidades.length > 0) {
+      if ((!activeAnaliticoUnidades || activeAnaliticoUnidades.length === 0) && isEmptyJsonList(existingProgRaw, ['unidades', 'unidadesTematicas'])) {
+        const pa = data.programaAnalitico;
+        const hydratedProg = {
+          asignacionId: pa.asignacionId || meta.asignacionId || 1,
+          codigo: meta.codigo || pa.codigoAsignatura || codigo,
+          nombre: meta.nombre || pa.nombreAsignatura || nombre,
+          carrera: meta.carrera || '',
+          semestre: meta.semestre || (pa.semestre ? pa.semestre + 'º' : ''),
+          creditos: meta.creditos || '',
+          horasTeoricas: meta.horasTeoricas || '',
+          horasPracticas: meta.horasPracticas || '',
+          caracterizacion: pa.caracterizacion || '',
+          macroCompetencia: pa.macroCompetencia || '',
+          sistemaEvaluacion: pa.sistemaEvaluacion || '',
+          unidades: pa.unidades,
+          bibliografia: Array.isArray(pa.bibliografia) ? pa.bibliografia : []
+        };
+        localStorage.setItem('sisa_saved_programa_analitico_' + mKey, JSON.stringify(hydratedProg));
+        if (document.getElementById('programa-caracterizacion')) document.getElementById('programa-caracterizacion').value = hydratedProg.caracterizacion;
+        if (document.getElementById('programa-macrocompetencia')) document.getElementById('programa-macrocompetencia').value = hydratedProg.macroCompetencia;
+        if (document.getElementById('programa-sistema-evaluacion')) document.getElementById('programa-sistema-evaluacion').value = hydratedProg.sistemaEvaluacion;
+        activeAnaliticoUnidades = JSON.parse(JSON.stringify(hydratedProg.unidades));
+        if (typeof window.renumberAllTemasCorrelative === 'function') window.renumberAllTemasCorrelative();
+        if (typeof window.renderAnaliticoUnidades === 'function') window.renderAnaliticoUnidades();
+        if (typeof window.renderAnaliticoBibliografia === 'function') window.renderAnaliticoBibliografia(hydratedProg.bibliografia);
+      }
+    }
+
+    // 2. PAC Teórico / General
+    if (data.pacTeorico && Array.isArray(data.pacTeorico.matriz7) && data.pacTeorico.matriz7.length > 0) {
+      window.__PAC_CACHE__ = window.__PAC_CACHE__ || {};
+      window.__PAC_CACHE__[meta.codigo || mKey] = data.pacTeorico;
+      const existingPacGral = localStorage.getItem('sisa_saved_pac_gral_' + mKey) || localStorage.getItem('sisa_saved_pac_' + mKey);
+      if (isEmptyJsonList(existingPacGral, ['matriz7', 'sesiones'])) {
+        const pacObj = Object.assign({
+          carrera: meta.carrera || data.pacTeorico.carrera || '',
+          nombreAsignatura: meta.nombre || data.pacTeorico.nombreAsignatura || '',
+          codigoAsignatura: meta.codigo || data.pacTeorico.codigoAsignatura || '',
+          semestre: meta.semestre || data.pacTeorico.semestre || '',
+          creditos: meta.creditos || '',
+          horasTeoricasPracticas: (meta.horasTeoricas ? meta.horasTeoricas + 'T / ' : '') + (meta.horasPracticas ? meta.horasPracticas + 'P' : '')
+        }, data.pacTeorico);
+        localStorage.setItem('sisa_saved_pac_gral_' + mKey, JSON.stringify(pacObj));
+      }
+    }
+
+    // 3. PAC Práctico
+    if (data.pacPractico && ((Array.isArray(data.pacPractico.matriz7) && data.pacPractico.matriz7.length > 0) || (Array.isArray(data.pacPractico.pacPracticas) && data.pacPractico.pacPracticas.length > 0))) {
+      if (meta && typeof meta === 'object') {
+        meta.components = meta.components || {};
+        if (!Array.isArray(meta.components.requiredPac)) meta.components.requiredPac = ['GRAL'];
+        if (!meta.components.requiredPac.includes('PRACTICO')) meta.components.requiredPac.push('PRACTICO');
+      }
+      const existingPacPrac = localStorage.getItem('sisa_saved_pac_prac_' + mKey);
+      if (isEmptyJsonList(existingPacPrac, ['pacPracticas', 'matriz7'])) {
+        const pracObj = Object.assign({
+          carrera: meta.carrera || data.pacPractico.carrera || '',
+          nombreAsignatura: meta.nombre || data.pacPractico.nombreAsignatura || '',
+          codigoAsignatura: meta.codigo || data.pacPractico.codigoAsignatura || '',
+          semestre: meta.semestre || data.pacPractico.semestre || '',
+          creditos: meta.creditos || ''
+        }, data.pacPractico);
+        localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(pracObj));
+      }
+    }
+
+    // 4. Planes de Clase Teóricos y Prácticos
+    if (Array.isArray(data.planesTeoricos) && data.planesTeoricos.length > 0) {
+      const existingPlTeo = localStorage.getItem('sisa_saved_planes_teorico_' + mKey);
+      if (isEmptyJsonList(existingPlTeo, ['planes', 'sesiones'])) {
+        localStorage.setItem('sisa_saved_planes_teorico_' + mKey, JSON.stringify(data.planesTeoricos));
+      }
+    }
+    if (Array.isArray(data.planesPracticos) && data.planesPracticos.length > 0) {
+      const existingPlPra = localStorage.getItem('sisa_saved_planes_prac_' + mKey);
+      if (isEmptyJsonList(existingPlPra, ['planes', 'sesiones'])) {
+        localStorage.setItem('sisa_saved_planes_prac_' + mKey, JSON.stringify(data.planesPracticos));
+      }
+    }
+
+    if (typeof window.loadActivePacStateToDom === 'function') {
+      window.loadActivePacStateToDom(window.activePacType || 'GRAL');
+    }
+    if (typeof window.renderDynamicPacForm === 'function') {
+      window.renderDynamicPacForm(window.activePacType || 'GRAL');
+    }
+    if (typeof window.renderDynamicCronograma === 'function') {
+      window.renderDynamicCronograma(window.activeCronogramaType || (window.activePacType === 'PRACTICO' ? 'PRACTICO' : 'GRAL'));
+    }
+    if (typeof window.loadActivePlanStateToDom === 'function') {
+      window.loadActivePlanStateToDom(window.activePlanType || (window.activePacType === 'PRACTICO' ? 'PRACTICO' : 'TEORICO'));
+    }
+    if (typeof window.updateAutoSaveBadge === 'function') {
+      window.updateAutoSaveBadge('SAVED');
+    }
+  } catch (e) {
+    console.debug('[SISA] Error hidratando carpeta docente:', e);
+  }
 };
 
 window.generateDefaultPlanesList = function(mKey, isPractical) {
@@ -10203,12 +10346,41 @@ document.addEventListener('change', (e) => {
 
       // Attach PAC metadata if available (normalize codes so "SIS-113" matches "SIS - 113")
       const normPacCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const normPacName = (v) => String(v || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
       const targetCourseCodeNorm = normPacCode(course.code);
+      const targetCourseNameNorm = normPacName(course.courseName);
+      const seaMatCodeCandidates = new Set(
+        (course.groups || [])
+          .map(g => g?.syllabusCourseId ? normPacCode('MAT-' + String(g.syllabusCourseId).slice(0, 10)) : '')
+          .filter(Boolean)
+      );
+      const pacMatchesCourse = (p) => {
+        if (!p || typeof p !== 'object') return false;
+        const pCod = normPacCode(p.codigoAsignatura);
+        const pNom = normPacName(p.nombreAsignatura);
+        return (targetCourseCodeNorm && pCod === targetCourseCodeNorm) ||
+               (pCod && seaMatCodeCandidates.has(pCod)) ||
+               (targetCourseNameNorm.length >= 4 && pNom && pNom === targetCourseNameNorm);
+      };
       const pacCacheVals = window.__PAC_CACHE__ ? Object.values(window.__PAC_CACHE__) : [];
+      const matchingPacs = [];
+      const seenPacIds = new Set();
+      [
+        ...(window.__PAC_CACHE__ && window.__PAC_CACHE__[course.code] ? [window.__PAC_CACHE__[course.code]] : []),
+        ...pacCacheVals.filter(pacMatchesCourse),
+        ...(Array.isArray(pacList) ? pacList.filter(pacMatchesCourse) : [])
+      ].forEach(p => {
+        if (!p) return;
+        const pidKey = p.id ? 'id_' + p.id : 'c_' + (p.codigoAsignatura || '') + '_' + (p.pacType || '');
+        if (!seenPacIds.has(pidKey)) {
+          seenPacIds.add(pidKey);
+          matchingPacs.push(p);
+        }
+      });
       const pacRecord =
-        (window.__PAC_CACHE__ && window.__PAC_CACHE__[course.code]) ||
-        pacCacheVals.find(p => normPacCode(p?.codigoAsignatura) === targetCourseCodeNorm) ||
-        (pacList && pacList.find(p => p.codigoAsignatura === course.code || normPacCode(p?.codigoAsignatura) === targetCourseCodeNorm));
+        matchingPacs.find(p => String(p.pacType || '').toUpperCase() !== 'PRACTICO') ||
+        matchingPacs[0] ||
+        null;
       if (pacRecord) {
         course.pacId = pacRecord.id;
         course.observacionesRevision = pacRecord.observacionesRevision;
@@ -10402,21 +10574,51 @@ document.addEventListener('change', (e) => {
         }
       } catch (e) {}
 
-      if (pacRecord) {
-        if (pacRecord.matriz7 && Array.isArray(pacRecord.matriz7) && pacRecord.matriz7.length > 0) {
-          hasRealPacTeo = true;
-          realPacTeoWeeks = Math.max(realPacTeoWeeks, pacRecord.matriz7.length);
-        } else if (pacRecord.matriz7Count && pacRecord.matriz7Count > 0) {
-          hasRealPacTeo = true;
-          realPacTeoWeeks = Math.max(realPacTeoWeeks, pacRecord.matriz7Count);
-        }
+      if (matchingPacs.length > 0) {
+        matchingPacs.forEach(mp => {
+          const isPracMp = String(mp.pacType || '').toUpperCase() === 'PRACTICO';
+          const weeksMp = (mp.matriz7 && Array.isArray(mp.matriz7) && mp.matriz7.length > 0)
+            ? mp.matriz7.length
+            : (mp.matriz7Count || 0);
+          if (isPracMp) {
+            if (weeksMp > 0) {
+              hasRealPacPrac = true;
+              realPacPracGuias = Math.max(realPacPracGuias, weeksMp);
+            }
+          } else {
+            if (weeksMp > 0) {
+              hasRealPacTeo = true;
+              realPacTeoWeeks = Math.max(realPacTeoWeeks, weeksMp);
+            }
+          }
+          if (mp.programaUnidadesCount && mp.programaUnidadesCount > 0) {
+            hasRealProg = true;
+            realUnitsCount = Math.max(realUnitsCount, mp.programaUnidadesCount);
+          }
+          if (mp.planesTeoricosCount && mp.planesTeoricosCount > 0) {
+            realPlanesTeoCount = Math.max(realPlanesTeoCount, mp.planesTeoricosCount);
+          }
+          if (mp.planesPracticosCount && mp.planesPracticosCount > 0) {
+            realPlanesPracCount = Math.max(realPlanesPracCount, mp.planesPracticosCount);
+          }
+        });
+      }
+
+      if (hasRealPacPrac || realPlanesPracCount > 0) {
+        tienePractica = true;
+      }
+      if (hasRealPacTeo || realPlanesTeoCount > 0) {
+        tieneTeoria = true;
+      }
+      if (tieneTeoria && tienePractica) {
+        modality = 'TEORICO_PRACTICA';
       }
 
       // Resolve Granular status per official document
       let analiticoStatus = status;
       let pacTeoricoStatus = tieneTeoria ? status : 'N/A';
       let pacPracticoStatus = tienePractica ? status : 'N/A';
-      let planesCount = realPlanesCount;
+      let planesCount = realPlanesTeoCount + realPlanesPracCount;
       let planesStatus = (planesCount >= 40) ? 'COMPLETO' : ((planesCount > 0) ? 'EN_AVANCE' : 'PENDIENTE');
 
       // Check if specific observed documents were flagged by director
@@ -10460,16 +10662,6 @@ document.addEventListener('change', (e) => {
         } else {
           pacPState = 'VACIO';
         }
-      }
-
-      if (hasRealPacPrac || realPlanesPracCount > 0) {
-        tienePractica = true;
-      }
-      if (hasRealPacTeo || realPlanesTeoCount > 0) {
-        tieneTeoria = true;
-      }
-      if (tieneTeoria && tienePractica) {
-        modality = 'TEORICO_PRACTICA';
       }
 
       realPlanesCount = realPlanesTeoCount + realPlanesPracCount;

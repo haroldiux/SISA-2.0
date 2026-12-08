@@ -11,6 +11,7 @@ import bo.edu.unitepc.sisa.api.response.ScuPacResponse;
 import bo.edu.unitepc.sisa.api.response.ScuPlanClaseResponse;
 import bo.edu.unitepc.sisa.api.response.ScuProgramaAnaliticoResponse;
 import bo.edu.unitepc.sisa.builder.ResourceBuilder;
+import bo.edu.unitepc.sisa.service.ScuCarpetaDocenteService;
 import bo.edu.unitepc.sisa.service.command.*;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,7 @@ public class ScuPlanningController {
     private final ScuSavePlanClaseCmd savePlanClaseCmd;
     private final ScuGetPlanClaseCmd getPlanClaseCmd;
     private final ScuListDocenteAsignacionesCmd listDocenteAsignacionesCmd;
+    private final ScuCarpetaDocenteService carpetaDocenteService;
 
     public ScuPlanningController(
             ScuSavePacCmd savePacCmd,
@@ -53,7 +55,8 @@ public class ScuPlanningController {
             ScuGetProgramaAnaliticoCmd getProgramaCmd,
             ScuSavePlanClaseCmd savePlanClaseCmd,
             ScuGetPlanClaseCmd getPlanClaseCmd,
-            ScuListDocenteAsignacionesCmd listDocenteAsignacionesCmd) {
+            ScuListDocenteAsignacionesCmd listDocenteAsignacionesCmd,
+            ScuCarpetaDocenteService carpetaDocenteService) {
         this.savePacCmd = savePacCmd;
         this.getPacCmd = getPacCmd;
         this.getPacByCarreraCmd = getPacByCarreraCmd;
@@ -65,6 +68,20 @@ public class ScuPlanningController {
         this.savePlanClaseCmd = savePlanClaseCmd;
         this.getPlanClaseCmd = getPlanClaseCmd;
         this.listDocenteAsignacionesCmd = listDocenteAsignacionesCmd;
+        this.carpetaDocenteService = carpetaDocenteService;
+    }
+
+    @GetMapping("/carpeta")
+    public ResponseEntity<Map<String, Object>> getCarpetaDocente(
+            @RequestParam(required = false) String codigo,
+            @RequestParam(required = false) String nombre,
+            @RequestParam(required = false) String docenteCi) {
+        Map<String, Object> carpeta = this.carpetaDocenteService.getCarpetaByMateria(codigo, nombre, docenteCi);
+        return ResponseEntity.ok(
+                ResourceBuilder.of(carpeta)
+                        .message("Carpeta docente obtenida exitosamente")
+                        .build()
+        );
     }
 
     @GetMapping("/docente/asignaciones")

@@ -256,7 +256,7 @@ public class ScuTestDataSeederService {
             pacTeo = this.pacRepository.save(pacTeo);
             pacsCreados++;
 
-            int plansToCreate = (profile == 2) ? 1 : 4;
+            int plansToCreate = (idx == 0) ? pacTeo.getSesiones().size() : ((profile == 2) ? 1 : 4);
             Set<Integer> planIndices = new LinkedHashSet<>();
             for (int pIdx = 0; pIdx < Math.min(plansToCreate, pacTeo.getSesiones().size()); pIdx++) {
                 planIndices.add(pIdx);
@@ -273,13 +273,16 @@ public class ScuTestDataSeederService {
                 planesCreados++;
             }
 
-            // Practical PAC if subject has practice groups
+            // Practical PAC if subject has practice groups or is the featured QA showcase subject (idx == 0)
             Pac pacPra = null;
-            if (t.practicoGrupo != null) {
-                pacPra = buildPac(null, t, "PRACTICO", t.practicoCi, t.practicoNombre, EstadoPlanificacion.APROBADO, 20);
+            if (t.practicoGrupo != null || idx == 0) {
+                String praDocCi = hasText(t.practicoCi) ? t.practicoCi : t.teoricoCi;
+                String praDocNom = hasText(t.practicoNombre) ? t.practicoNombre : t.teoricoNombre;
+                pacPra = buildPac(null, t, "PRACTICO", praDocCi, praDocNom, EstadoPlanificacion.APROBADO, 20);
                 pacPra = this.pacRepository.save(pacPra);
                 pacsCreados++;
-                for (int pIdx = 0; pIdx < Math.min(3, pacPra.getSesiones().size()); pIdx++) {
+                int pracPlansTarget = (idx == 0) ? pacPra.getSesiones().size() : Math.min(4, pacPra.getSesiones().size());
+                for (int pIdx = 0; pIdx < pracPlansTarget; pIdx++) {
                     PlanDeClase pcPra = buildPlanDeClase(pacPra.getSesiones().get(pIdx), "PRACTICO", EstadoPlanificacion.APROBADO);
                     this.planDeClaseRepository.save(pcPra);
                     planesCreados++;
@@ -908,6 +911,14 @@ public class ScuTestDataSeederService {
         b.setTitulo("Texto Guía Oficial de " + t.materiaNombre);
         b.setCitaApa("UNITEPC (2026). Texto Guía Oficial de " + t.materiaNombre + ". Cochabamba: Editorial Académica.");
         prog.addBibliografia(b);
+
+        Bibliografia bc = new Bibliografia();
+        bc.setTipo("COMPLEMENTARIA");
+        bc.setAutor("Pressman, R. & Sommerville, I.");
+        bc.setAnio(2025);
+        bc.setTitulo("Compendio Metodológico Aplicado a " + t.materiaNombre);
+        bc.setCitaApa("Pressman, R. & Sommerville, I. (2025). Compendio Metodológico Aplicado a " + t.materiaNombre + ". McGraw-Hill Education.");
+        prog.addBibliografia(bc);
         return prog;
     }
 
@@ -928,6 +939,25 @@ public class ScuTestDataSeederService {
         sec.put("asignatura", t.materiaNombre);
         sec.put("codigo", t.materiaCodigo);
         sec.put("docente", docNombre);
+        sec.put("semestre", t.semestre + "º");
+        sec.put("justificacion", "Esta asignatura fortalece las capacidades analíticas y prácticas en " + t.materiaNombre + ".");
+        sec.put("propositoGeneral", "Formar competencias profesionales integrales mediante proyectos y sesiones aplicadas.");
+        sec.put("competenciaGlobal", "Diseña, implementa y valida soluciones técnicas de calidad en " + t.materiaNombre + ".");
+        sec.put("unidadCompetencia", "Aplica metodologías, estándares e instrumentos de verificación académica.");
+        sec.put("metodologiaAula", "Aprendizaje Basado en Problemas (ABP), estudio de casos y talleres guiados.");
+        sec.put("sistemaEvaluacion", "Evaluación diagnóstica, formativa continua y sumativa en tres hitos.");
+        sec.put("normativaCurso", "Asistencia mínima del 80%, entrega puntual de evidencias y ética académica.");
+        if ("PRACTICO".equals(pacType)) {
+            sec.put("pracEscenario", "Ambiente Práctico / Taller Académico de " + t.materiaNombre);
+            sec.put("pracBioseguridad", "Uso responsable de equipamiento, respaldo de versiones y protocolo de sala.");
+            sec.put("pracEquipamiento", "Estaciones de trabajo, red local, proyector e instrumental académico.");
+            sec.put("pracFase1Prep", "Revisión de guía previa, objetivos y requisitos técnicos de ingreso.");
+            sec.put("pracFase2Guiada", "Demostración modelada del procedimiento por el docente titular.");
+            sec.put("pracFase3Autonoma", "Desarrollo autónomo de la práctica por equipos con acompañamiento.");
+            sec.put("pracFase4Cierre", "Verificación de productos mediante lista de cotejo y retroalimentación.");
+            sec.put("pracEvalCriterios", "Calidad técnica del producto, precisión metodológica y trabajo colaborativo.");
+            sec.put("pracEvalInstrumentos", "Lista de cotejo procedimental, rúbrica analítica y guía de observación.");
+        }
         p.setSeccionesIdentificacion(sec);
         p.setEstrategiasMetodologicas(List.of("Aprendizaje Basado en Problemas (ABP)", "Prácticas guiadas con rúbrica"));
         p.setRecursosDidacticos(List.of("Pizarra acrílica", "Proyector multimedia", "Guía de práctica"));
