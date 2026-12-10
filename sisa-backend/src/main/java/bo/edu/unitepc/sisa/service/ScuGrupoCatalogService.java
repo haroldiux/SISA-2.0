@@ -230,6 +230,7 @@ public class ScuGrupoCatalogService {
         }
 
         // 1. Primary source: live SEA Gateway groups (cached by Spring @Cacheable)
+        List<RawGroupCandidate> rawItems = new ArrayList<>();
         Map<String, CourseDto> gatewayCourseBySyllabus = new HashMap<>();
         Map<String, CourseDto> gatewayCourseByCareerAndName = new HashMap<>();
         Map<String, CourseDto> gatewayCourseByName = new HashMap<>();
