@@ -12,6 +12,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param semester Academic semester level (e.g., 1 to 10)
  * @param syllabusCourseId ID of the syllabus course if linked
  * @param careerCode Associated career code
+ * @param credits Academic credits
+ * @param theoryHours Weekly theory hours
+ * @param practiceHours Weekly practice hours
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CourseDto(
@@ -25,6 +28,15 @@ public record CourseDto(
         @JsonAlias({"syllabusCourseId", "courseId", "id"})
         String syllabusCourseId,
         @JsonAlias({"careerCode", "careerId"})
-        String careerCode
-) {}
+        String careerCode,
+        Integer credits,
+        @JsonAlias({"theoryHours", "horasTeoricas"})
+        Integer theoryHours,
+        @JsonAlias({"practiceHours", "horasPracticas"})
+        Integer practiceHours
+) {
+    public CourseDto(String id, String code, String name, Integer semester, String syllabusCourseId, String careerCode) {
+        this(id, code, name, semester, syllabusCourseId, careerCode, null, null, null);
+    }
+}
 

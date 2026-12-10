@@ -202,33 +202,130 @@ public class UnitepcGatewayClient {
     }
 
     /**
-     * Fetch courses filtered by branch office code and career code.
+     * Resolves a SEA branchOfficeId UUID to its branchOfficeCode (e.g. CBA, LPZ, STC).
+     */
+    public String resolveBranchOfficeCodeById(String branchOfficeId) {
+        if (branchOfficeId == null || branchOfficeId.isBlank()) {
+            return "CBA";
+        }
+        String target = branchOfficeId.trim();
+        try {
+            for (BranchOfficeDto bo : getBranchOffices()) {
+                if (bo != null && target.equalsIgnoreCase(bo.id()) && bo.code() != null && !bo.code().isBlank()) {
+                    return normalizeBranchOfficeCode(bo.code());
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Fallback branch office resolution for {}: {}", target, ex.getMessage());
+        }
+        return switch (target.toLowerCase()) {
+            case "035656e1-140b-4221-aa8d-84541d4e6608" -> "LPZ";
+            case "ccd014b4-3ad5-4385-b281-27f711562d38" -> "EAL";
+            case "f355b875-7c6b-4bed-95d8-b3aa4651b6ab" -> "CBJ";
+            case "bd45cf85-6dbc-4f1a-b8d6-e32188e524b5" -> "IVI";
+            case "303e75e6-74c3-40b6-adad-ecea9a1a778f" -> "STC";
+            case "e1498385-a339-4645-b580-0e09007dc7ed" -> "CVI";
+            case "279bf4e7-f87b-44f2-a221-548cec0d6a8d" -> "GUA";
+            case "fe4054d0-4594-4453-9efc-4fb9cd5824ef" -> "PTO";
+            default -> "CBA";
+        };
+    }
+
+    private static String normalizeBranchOfficeCode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "CBA";
+        }
+        String upper = raw.trim().toUpperCase();
+        if ("CBB".equals(upper) || "CBBA".equals(upper) || "COCHABAMBA".equals(upper)) {
+            return "CBA";
+        }
+        return upper;
+    }
+
+    private static boolean isUuid(String value) {
+        return value != null && value.trim().matches("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+    }
+
+    /**
+     * Fetch courses filtered by branch office code and career code or UUID.
+     * SEA Gateway /courses strictly expects `careerId` (UUID) alongside `branchOfficeCode`.
      */
     @Cacheable(value = "gateway-courses", key = "(#branchOfficeCode != null ? #branchOfficeCode : 'CBA') + '_' + (#careerCode != null ? #careerCode : '')")
     public List<CourseDto> getCourses(String branchOfficeCode, String careerCode) {
+        if (careerCode == null || careerCode.isBlank()) {
+            return Collections.emptyList();
+        }
+        String effectiveBranch = normalizeBranchOfficeCode(branchOfficeCode);
+        String cleanCareer = careerCode.trim();
+        String resolvedCareerId = null;
+        String resolvedCareerCode = isUuid(cleanCareer) ? null : cleanCareer.toUpperCase();
+
+        if (isUuid(cleanCareer)) {
+            resolvedCareerId = cleanCareer;
+        } else {
+            try {
+                List<CareerDto> careers = getCareers(effectiveBranch);
+                String targetNoCar = resolvedCareerCode.startsWith("CAR") && resolvedCareerCode.length() > 3
+                        ? resolvedCareerCode.substring(3)
+                        : resolvedCareerCode;
+                String targetWithCar = resolvedCareerCode.startsWith("CAR")
+                        ? resolvedCareerCode
+                        : "CAR" + resolvedCareerCode;
+                for (CareerDto c : careers) {
+                    if (c == null || c.id() == null || c.code() == null) continue;
+                    String cc = c.code().trim().toUpperCase();
+                    if (cc.equals(resolvedCareerCode) || cc.equals(targetWithCar) || cc.equals(targetNoCar)) {
+                        resolvedCareerId = c.id();
+                        resolvedCareerCode = cc;
+                        break;
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("Could not resolve careerId for {}/{}: {}", effectiveBranch, cleanCareer, ex.getMessage());
+            }
+        }
+
+        if (resolvedCareerId == null || resolvedCareerId.isBlank()) {
+            return Collections.emptyList();
+        }
+
+        final String finalCareerId = resolvedCareerId;
+        final String finalCareerCode = resolvedCareerCode;
         String token = getToken();
         try {
             List<CourseDto> result = this.restClient.get()
-                    .uri(uriBuilder -> {
-                        uriBuilder.path("/api/v1/university/externals/research/courses");
-                        if (branchOfficeCode != null && !branchOfficeCode.isBlank()) {
-                            uriBuilder.queryParam("branchOfficeCode", branchOfficeCode);
-                        } else {
-                            uriBuilder.queryParam("branchOfficeCode", "CBA");
-                        }
-                        if (careerCode != null && !careerCode.isBlank()) {
-                            uriBuilder.queryParam("careerCode", careerCode);
-                        }
-                        return uriBuilder.build();
-                    })
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/api/v1/university/externals/research/courses")
+                            .queryParam("branchOfficeCode", effectiveBranch)
+                            .queryParam("careerId", finalCareerId)
+                            .build())
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .header("clientId", this.requestClientId)
                     .header("X-Client-Id", this.requestClientId)
                     .retrieve()
                     .body(new ParameterizedTypeReference<List<CourseDto>>() {});
-            return result != null ? result : Collections.emptyList();
+            if (result == null || result.isEmpty()) {
+                return Collections.emptyList();
+            }
+            if (finalCareerCode == null) {
+                return result;
+            }
+            return result.stream()
+                    .map(c -> (c.careerCode() != null && !c.careerCode().isBlank())
+                            ? c
+                            : new CourseDto(
+                                    c.id(),
+                                    c.code(),
+                                    c.name(),
+                                    c.semester(),
+                                    c.syllabusCourseId(),
+                                    finalCareerCode,
+                                    c.credits(),
+                                    c.theoryHours(),
+                                    c.practiceHours()))
+                    .toList();
         } catch (Exception ex) {
-            log.warn("Error fetching courses for branch {} / career {}: {}", branchOfficeCode, careerCode, ex.getMessage());
+            log.warn("Error fetching courses for branch {} / career {} ({}): {}", effectiveBranch, cleanCareer, finalCareerId, ex.getMessage());
             return Collections.emptyList();
         }
     }

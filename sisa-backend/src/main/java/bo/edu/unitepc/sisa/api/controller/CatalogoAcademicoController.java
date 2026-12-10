@@ -525,45 +525,57 @@ public class CatalogoAcademicoController {
                 .distinct()
                 .toList();
 
-        List<CourseDto> courses = materiaIds.isEmpty()
+        List<SeaMateria> cachedEntities = materiaIds.isEmpty()
                 ? Collections.emptyList()
-                : this.seaMateriaRepository.findAllById(materiaIds).stream()
-                        .map(m -> new CourseDto(
-                                m.getId(),
-                                m.getCodigo(),
-                                m.getNombre(),
-                                m.getSemestre() != null ? m.getSemestre().intValue() : 1,
-                                m.getSyllabusCourseId(),
-                                m.getCarreraId()
-                        ))
-                        .toList();
+                : this.seaMateriaRepository.findAllById(materiaIds);
 
-        if (!courses.isEmpty()) {
-            return ResponseEntity.ok(courses);
-        }
+        List<CourseDto> fallbackCourses = cachedEntities.stream()
+                .map(m -> new CourseDto(
+                        m.getId(),
+                        m.getCodigo(),
+                        m.getNombre(),
+                        m.getSemestre() != null ? m.getSemestre().intValue() : 1,
+                        m.getSyllabusCourseId(),
+                        m.getCarreraId()
+                ))
+                .toList();
 
-        // Live Gateway resolution fallback
+        // Always enrich from live SEA Gateway so real course codes, credits, theoryHours, practiceHours & semester are returned
         try {
             List<GroupItemDto> remoteGroups = this.gatewayClient.getGroups("2-2026", null, null, null);
             List<GroupItemDto> teacherGroups = remoteGroups.stream()
                     .filter(g -> ci.equalsIgnoreCase(g.teacherCi()))
                     .toList();
 
-            Set<String> careerCodes = teacherGroups.stream()
-                    .map(GroupItemDto::careerCode)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toSet());
+            Map<String, String> branchCareerPairs = new LinkedHashMap<>();
+            for (GroupItemDto g : teacherGroups) {
+                String branchCode = (g.branchOfficeId() != null && !g.branchOfficeId().isBlank())
+                        ? this.gatewayClient.resolveBranchOfficeCodeById(g.branchOfficeId())
+                        : "CBA";
+                String careerKey = (g.careerId() != null && !g.careerId().isBlank())
+                        ? g.careerId().trim()
+                        : (g.careerCode() != null ? g.careerCode().trim() : null);
+                if (careerKey != null && !careerKey.isBlank()) {
+                    branchCareerPairs.putIfAbsent(branchCode + "::" + careerKey, branchCode);
+                }
+            }
 
             Map<String, CourseDto> syllabusMap = new HashMap<>();
-            for (String careerCode : careerCodes) {
+            for (String pair : branchCareerPairs.keySet()) {
+                String[] parts = pair.split("::", 2);
+                String branchCode = parts[0];
+                String careerKey = parts[1];
                 try {
-                    List<CourseDto> careerCourses = this.gatewayClient.getCourses("CBA", careerCode);
+                    List<CourseDto> careerCourses = this.gatewayClient.getCourses(branchCode, careerKey);
                     for (CourseDto c : careerCourses) {
                         if (c.syllabusCourseId() != null) {
-                            syllabusMap.put(c.syllabusCourseId(), c);
+                            syllabusMap.putIfAbsent(c.syllabusCourseId(), c);
+                        }
+                        if (c.id() != null) {
+                            syllabusMap.putIfAbsent(c.id(), c);
                         }
                         if (c.name() != null) {
-                            syllabusMap.put(careerCode + "_" + c.name().trim().toUpperCase(), c);
+                            syllabusMap.putIfAbsent(careerKey.toUpperCase() + "_" + c.name().trim().toUpperCase(), c);
                         }
                     }
                 } catch (Exception ignored) {}
@@ -571,26 +583,68 @@ public class CatalogoAcademicoController {
 
             List<CourseDto> resolvedCourses = new ArrayList<>();
             Set<String> seenCourseIds = new HashSet<>();
+            List<SeaMateria> healedMaterias = new ArrayList<>();
+            Map<String, SeaMateria> existingMap = cachedEntities.stream()
+                    .collect(Collectors.toMap(SeaMateria::getId, m -> m, (a, b) -> a));
+
             for (GroupItemDto g : teacherGroups) {
                 CourseDto matched = null;
                 if (g.syllabusCourseId() != null && syllabusMap.containsKey(g.syllabusCourseId())) {
                     matched = syllabusMap.get(g.syllabusCourseId());
-                } else if (g.courseName() != null && syllabusMap.containsKey(g.careerCode() + "_" + g.courseName().trim().toUpperCase())) {
-                    matched = syllabusMap.get(g.careerCode() + "_" + g.courseName().trim().toUpperCase());
+                } else if (g.courseName() != null && g.careerId() != null) {
+                    matched = syllabusMap.get(g.careerId().toUpperCase() + "_" + g.courseName().trim().toUpperCase());
+                } else if (g.courseName() != null && g.careerCode() != null) {
+                    matched = syllabusMap.get(g.careerCode().toUpperCase() + "_" + g.courseName().trim().toUpperCase());
                 }
                 if (matched != null) {
-                    String uniqueKey = matched.code() != null ? matched.code() : (matched.name() + "_" + g.careerCode());
+                    if ((matched.careerCode() == null || matched.careerCode().isBlank()) && g.careerCode() != null) {
+                        matched = new CourseDto(
+                                matched.id(), matched.code(), matched.name(), matched.semester(),
+                                matched.syllabusCourseId(), g.careerCode(), matched.credits(),
+                                matched.theoryHours(), matched.practiceHours());
+                    }
+                    String sid = matched.syllabusCourseId() != null ? matched.syllabusCourseId() : matched.id();
+                    if (sid != null && matched.code() != null && !matched.code().isBlank()) {
+                        SeaMateria existing = existingMap.get(sid);
+                        if (existing == null || existing.getCodigo() == null
+                                || existing.getCodigo().toUpperCase().startsWith("MAT-")
+                                || (matched.semester() != null && (existing.getSemestre() == null || existing.getSemestre().intValue() != matched.semester()))) {
+                            String seaCarreraId = existing != null ? existing.getCarreraId() : null;
+                            if (seaCarreraId == null && g.careerCode() != null && this.seaCarreraRepository != null) {
+                                seaCarreraId = this.seaCarreraRepository.findFirstByCodigo(g.careerCode())
+                                        .map(SeaCarrera::getId).orElse(null);
+                            }
+                            healedMaterias.add(new SeaMateria(
+                                    sid,
+                                    matched.code().trim(),
+                                    matched.name() != null ? matched.name() : g.courseName(),
+                                    matched.semester() != null ? matched.semester().shortValue() : (short) 1,
+                                    sid,
+                                    seaCarreraId));
+                        }
+                    }
+                    String uniqueKey = (matched.syllabusCourseId() != null ? matched.syllabusCourseId() : matched.code())
+                            + "_" + (g.careerCode() != null ? g.careerCode() : "");
                     if (seenCourseIds.add(uniqueKey)) {
                         resolvedCourses.add(matched);
                     }
                 }
             }
-            return ResponseEntity.ok(resolvedCourses);
+            if (!healedMaterias.isEmpty()) {
+                try {
+                    this.seaMateriaRepository.saveAll(healedMaterias);
+                } catch (Exception ex) {
+                    log.debug("Could not heal sea_materias for CI {}: {}", ci, ex.getMessage());
+                }
+            }
+            if (!resolvedCourses.isEmpty()) {
+                return ResponseEntity.ok(resolvedCourses);
+            }
         } catch (Exception ex) {
             log.warn("Failed to dynamically resolve teacher courses from Gateway for CI {}: {}", ci, ex.getMessage());
         }
 
-        return ResponseEntity.ok(Collections.emptyList());
+        return ResponseEntity.ok(fallbackCourses);
     }
 
     /**
@@ -863,23 +917,60 @@ public class CatalogoAcademicoController {
             }
 
             if (this.seaMateriaRepository != null && !neededMatIds.isEmpty()) {
-                Set<String> existingMatIds = this.seaMateriaRepository.findAllById(neededMatIds).stream()
-                        .map(SeaMateria::getId)
-                        .collect(Collectors.toSet());
-                Map<String, SeaMateria> missingMaterias = new LinkedHashMap<>();
+                Map<String, CourseDto> gwCoursesBySyllabus = new HashMap<>();
+                Map<String, String> branchCareerPairs = new LinkedHashMap<>();
+                for (GroupItemDto dto : remoteGroups) {
+                    String bc = (dto.branchOfficeId() != null && !dto.branchOfficeId().isBlank())
+                            ? this.gatewayClient.resolveBranchOfficeCodeById(dto.branchOfficeId())
+                            : "CBA";
+                    String ck = (dto.careerId() != null && !dto.careerId().isBlank())
+                            ? dto.careerId().trim()
+                            : (dto.careerCode() != null ? dto.careerCode().trim() : null);
+                    if (ck != null && !ck.isBlank()) {
+                        branchCareerPairs.putIfAbsent(bc + "::" + ck, bc);
+                    }
+                }
+                for (String pair : branchCareerPairs.keySet()) {
+                    String[] parts = pair.split("::", 2);
+                    try {
+                        for (CourseDto c : this.gatewayClient.getCourses(parts[0], parts[1])) {
+                            if (c.syllabusCourseId() != null) gwCoursesBySyllabus.putIfAbsent(c.syllabusCourseId(), c);
+                            if (c.id() != null) gwCoursesBySyllabus.putIfAbsent(c.id(), c);
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                Map<String, SeaMateria> existingMatMap = new HashMap<>();
+                for (SeaMateria sm : this.seaMateriaRepository.findAllById(neededMatIds)) {
+                    existingMatMap.put(sm.getId(), sm);
+                }
+                Map<String, SeaMateria> materiasToSave = new LinkedHashMap<>();
                 for (GroupItemDto dto : remoteGroups) {
                     if (dto.id() == null) continue;
                     String matId = dto.syllabusCourseId() != null ? dto.syllabusCourseId() : "mat-gen";
-                    if (!existingMatIds.contains(matId) && !missingMaterias.containsKey(matId)) {
-                        String matName = dto.courseName() != null ? dto.courseName() : "Materia " + matId;
-                        String matCode = matId.length() <= 30 ? matId : "MAT-" + matId.substring(0, 10);
+                    if (materiasToSave.containsKey(matId)) continue;
+                    CourseDto realCourse = gwCoursesBySyllabus.get(matId);
+                    SeaMateria existing = existingMatMap.get(matId);
+                    boolean needsSave = existing == null
+                            || (realCourse != null && realCourse.code() != null && !realCourse.code().isBlank()
+                            && (existing.getCodigo() == null || existing.getCodigo().toUpperCase().startsWith("MAT-") || !existing.getCodigo().equalsIgnoreCase(realCourse.code())));
+                    if (needsSave) {
+                        String matName = (realCourse != null && realCourse.name() != null)
+                                ? realCourse.name()
+                                : (dto.courseName() != null ? dto.courseName() : "Materia " + matId);
+                        String matCode = (realCourse != null && realCourse.code() != null && !realCourse.code().isBlank())
+                                ? realCourse.code().trim()
+                                : (existing != null && existing.getCodigo() != null ? existing.getCodigo() : (matId.length() <= 30 ? matId : "MAT-" + matId.substring(0, 10)));
+                        short sem = (realCourse != null && realCourse.semester() != null)
+                                ? realCourse.semester().shortValue()
+                                : (existing != null && existing.getSemestre() != null ? existing.getSemestre() : (short) 1);
                         SeaCarrera sc = dto.careerCode() != null ? carrerasByCode.get(dto.careerCode()) : null;
-                        String seaCarreraId = sc != null ? sc.getId() : null;
-                        missingMaterias.put(matId, new SeaMateria(matId, matCode, matName, (short) 1, matId, seaCarreraId));
+                        String seaCarreraId = (existing != null && existing.getCarreraId() != null) ? existing.getCarreraId() : (sc != null ? sc.getId() : null);
+                        materiasToSave.put(matId, new SeaMateria(matId, matCode, matName, sem, matId, seaCarreraId));
                     }
                 }
-                if (!missingMaterias.isEmpty()) {
-                    this.seaMateriaRepository.saveAll(missingMaterias.values());
+                if (!materiasToSave.isEmpty()) {
+                    this.seaMateriaRepository.saveAll(materiasToSave.values());
                 }
             }
 

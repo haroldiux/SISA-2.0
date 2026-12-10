@@ -54,10 +54,25 @@ public record GroupItemDto(
         String groupLinkId,
 
         @JsonAlias({"isLead"})
-        Boolean isLead
+        Boolean isLead,
+
+        @JsonAlias({"careerId"})
+        String careerId,
+
+        @JsonAlias({"branchOfficeId"})
+        String branchOfficeId
 ) {
     public GroupItemDto(String id, String name, String classType, String teacherName, String teacherCi, String classroom, String schedule, String campus, Integer enrolledStudentsCount) {
-        this(id, name, classType, teacherName, teacherCi, classroom, schedule, campus, null, null, null, enrolledStudentsCount, java.util.Collections.emptyList(), null, null);
+        this(id, name, classType, teacherName, teacherCi, classroom, schedule, campus, null, null, null, enrolledStudentsCount, java.util.Collections.emptyList(), null, null, null, null);
+    }
+
+    public GroupItemDto(
+            String id, String name, String classType, String teacherName, String teacherCi,
+            String classroom, String schedule, String campus, String courseName, String careerCode,
+            String syllabusCourseId, Integer enrolledStudentsCount, java.util.List<ScheduleSlotDto> schedules,
+            String groupLinkId, Boolean isLead) {
+        this(id, name, classType, teacherName, teacherCi, classroom, schedule, campus, courseName, careerCode,
+                syllabusCourseId, enrolledStudentsCount, schedules, groupLinkId, isLead, null, null);
     }
 
     public GroupItemDto {

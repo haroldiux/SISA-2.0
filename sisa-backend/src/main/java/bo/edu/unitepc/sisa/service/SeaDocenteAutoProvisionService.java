@@ -1,5 +1,6 @@
 package bo.edu.unitepc.sisa.service;
 
+import bo.edu.unitepc.sisa.api.dto.gateway.CourseDto;
 import bo.edu.unitepc.sisa.api.dto.gateway.DocenteItemDto;
 import bo.edu.unitepc.sisa.api.dto.gateway.GroupItemDto;
 import bo.edu.unitepc.sisa.domain.enums.RolUsuario;
@@ -1132,25 +1133,65 @@ public class SeaDocenteAutoProvisionService {
     private void updateLocalGroupsForTeacher(List<GroupItemDto> dtos) {
         if (dtos == null || dtos.isEmpty()) return;
         try {
+            Map<String, CourseDto> gwCoursesBySyllabus = new HashMap<>();
+            Map<String, String> branchCareerPairs = new LinkedHashMap<>();
+            for (GroupItemDto dto : dtos) {
+                String bc = StringUtils.hasText(dto.branchOfficeId())
+                        ? this.gatewayClient.resolveBranchOfficeCodeById(dto.branchOfficeId())
+                        : "CBA";
+                String ck = StringUtils.hasText(dto.careerId())
+                        ? dto.careerId().trim()
+                        : (StringUtils.hasText(dto.careerCode()) ? dto.careerCode().trim() : null);
+                if (ck != null) {
+                    branchCareerPairs.putIfAbsent(bc + "::" + ck, bc);
+                }
+            }
+            for (String pair : branchCareerPairs.keySet()) {
+                String[] parts = pair.split("::", 2);
+                try {
+                    for (CourseDto c : this.gatewayClient.getCourses(parts[0], parts[1])) {
+                        if (c.syllabusCourseId() != null) gwCoursesBySyllabus.putIfAbsent(c.syllabusCourseId(), c);
+                        if (c.id() != null) gwCoursesBySyllabus.putIfAbsent(c.id(), c);
+                    }
+                } catch (Exception ignored) {}
+            }
+
             for (GroupItemDto dto : dtos) {
                 if (dto.id() == null) continue;
 
-                // Ensure referenced materia exists in sea_materias to satisfy FK constraint
+                // Ensure referenced materia exists in sea_materias with official SEA courseCode and semester
                 String matId = dto.syllabusCourseId() != null ? dto.syllabusCourseId() : "mat-gen";
-                if (this.seaMateriaRepository != null && !this.seaMateriaRepository.existsById(matId)) {
-                    String matName = dto.courseName() != null ? dto.courseName() : "Materia " + matId;
-                    String matCode = matId.length() <= 30 ? matId : "MAT-" + matId.substring(0, 10);
-                    String seaCarreraId = null;
-                    if (this.seaCarreraRepository != null && StringUtils.hasText(dto.careerCode())) {
-                        var scOpt = this.seaCarreraRepository.findFirstByCodigo(dto.careerCode());
-                        if (scOpt.isPresent()) {
-                            seaCarreraId = scOpt.get().getId();
+                if (this.seaMateriaRepository != null) {
+                    CourseDto realCourse = gwCoursesBySyllabus.get(matId);
+                    SeaMateria existingMat = this.seaMateriaRepository.findById(matId).orElse(null);
+                    boolean needsHeal = existingMat == null
+                            || (realCourse != null && StringUtils.hasText(realCourse.code())
+                            && (existingMat.getCodigo() == null || existingMat.getCodigo().toUpperCase().startsWith("MAT-")
+                            || !existingMat.getCodigo().equalsIgnoreCase(realCourse.code())));
+                    if (needsHeal) {
+                        String matName = (realCourse != null && StringUtils.hasText(realCourse.name()))
+                                ? realCourse.name()
+                                : (dto.courseName() != null ? dto.courseName() : "Materia " + matId);
+                        String matCode = (realCourse != null && StringUtils.hasText(realCourse.code()))
+                                ? realCourse.code().trim()
+                                : (existingMat != null && StringUtils.hasText(existingMat.getCodigo())
+                                    ? existingMat.getCodigo()
+                                    : (matId.length() <= 30 ? matId : "MAT-" + matId.substring(0, 10)));
+                        short sem = (realCourse != null && realCourse.semester() != null)
+                                ? realCourse.semester().shortValue()
+                                : (existingMat != null && existingMat.getSemestre() != null ? existingMat.getSemestre() : (short) 1);
+                        String seaCarreraId = existingMat != null ? existingMat.getCarreraId() : null;
+                        if (seaCarreraId == null && this.seaCarreraRepository != null && StringUtils.hasText(dto.careerCode())) {
+                            var scOpt = this.seaCarreraRepository.findFirstByCodigo(dto.careerCode());
+                            if (scOpt.isPresent()) {
+                                seaCarreraId = scOpt.get().getId();
+                            }
                         }
-                    }
-                    try {
-                        this.seaMateriaRepository.save(new SeaMateria(matId, matCode, matName, (short) 1, matId, seaCarreraId));
-                    } catch (Exception mEx) {
-                        log.debug("Materia mirror already created or persisted: {}", mEx.getMessage());
+                        try {
+                            this.seaMateriaRepository.save(new SeaMateria(matId, matCode, matName, sem, matId, seaCarreraId));
+                        } catch (Exception mEx) {
+                            log.debug("Materia mirror already created or persisted: {}", mEx.getMessage());
+                        }
                     }
                 }
 

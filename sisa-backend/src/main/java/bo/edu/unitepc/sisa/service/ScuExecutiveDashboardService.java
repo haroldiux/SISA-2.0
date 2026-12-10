@@ -141,9 +141,18 @@ public class ScuExecutiveDashboardService {
                 }
                 if (hasText(gg.syllabusCourseId())) {
                     String sid = gg.syllabusCourseId().trim();
-                    String matCode = "MAT-" + sid.substring(0, Math.min(10, sid.length())).toUpperCase();
+                    SeaMateria sm = snap.materiasById.get(sid);
+                    String realCode = (sm != null && hasText(sm.getCodigo()) && !sm.getCodigo().trim().toUpperCase().startsWith("MAT-"))
+                            ? sm.getCodigo().trim().toUpperCase()
+                            : null;
+                    String matCode = realCode != null
+                            ? realCode
+                            : "MAT-" + sid.substring(0, Math.min(10, sid.length())).toUpperCase();
                     snap.sedeKeyByMatCode.putIfAbsent(matCode, sKey);
                     snap.sedeKeyByMatCode.putIfAbsent(sid.toUpperCase(), sKey);
+                    if (realCode != null) {
+                        snap.sedeKeyByMatCode.putIfAbsent("MAT-" + sid.substring(0, Math.min(10, sid.length())).toUpperCase(), sKey);
+                    }
                     materiasEnScope.add(matCode);
                 } else if (hasText(gg.courseName())) {
                     materiasEnScope.add(gg.courseName().trim().toUpperCase());

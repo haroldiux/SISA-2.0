@@ -6340,10 +6340,10 @@ window.loadSavedDocenteData = function(materiaKey) {
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      if (parsed.codigoAsignatura && (parsed.codigoAsignatura.startsWith('P-') || parsed.codigoAsignatura.startsWith('MAT-'))) {
+      if (parsed.codigoAsignatura && (String(parsed.codigoAsignatura).startsWith('P-') || String(parsed.codigoAsignatura).toUpperCase().startsWith('MAT-'))) {
         delete parsed.codigoAsignatura;
       }
-      if (parsed.codigo && (parsed.codigo.startsWith('P-') || parsed.codigo.startsWith('MAT-'))) {
+      if (parsed.codigo && (String(parsed.codigo).startsWith('P-') || String(parsed.codigo).toUpperCase().startsWith('MAT-'))) {
         delete parsed.codigo;
       }
       pData = Object.assign(pData, parsed);
@@ -6351,7 +6351,8 @@ window.loadSavedDocenteData = function(materiaKey) {
   }
 
   const isDirectorScoped = Boolean(defData.isScopedDirector) || (typeof window.isCareerDirectorSession === 'function' && window.isCareerDirectorSession());
-  const officialCode = (isDirectorScoped && defData.codigo) ? defData.codigo : (pData.codigoAsignatura || pData.codigo || defData.codigo || '');
+  const cleanDefCode = (defData.codigo && !String(defData.codigo).toUpperCase().startsWith('MAT-')) ? defData.codigo : '';
+  const officialCode = cleanDefCode || ((isDirectorScoped && defData.codigo) ? defData.codigo : (pData.codigoAsignatura || pData.codigo || defData.codigo || ''));
   const officialNombre = (isDirectorScoped && defData.nombre) ? defData.nombre : (pData.nombreAsignatura || pData.nombre || defData.nombre || '');
   const officialCarrera = (isDirectorScoped && defData.carrera) ? defData.carrera : (pData.carrera || defData.carrera || '');
 
@@ -7950,13 +7951,13 @@ document.addEventListener('change', (e) => {
 
     let docente = (window.__API_DOCENTES__ || []).find(d => String(d.ci).trim() === cleanCi);
 
-    // 0. Auto-purge cache if not updated to version with groupLinkId / isLead support
-    if (!localStorage.getItem('sisa_purged_lead_v265')) {
+    // 0. Auto-purge stale teacher cache so real SEA course codes, credits & semesters take effect immediately
+    if (!localStorage.getItem('sisa_purged_sea_v300')) {
       try {
         Object.keys(localStorage).forEach(k => {
           if (k.startsWith('sisa_cache_doc_')) localStorage.removeItem(k);
         });
-        localStorage.setItem('sisa_purged_lead_v265', 'true');
+        localStorage.setItem('sisa_purged_sea_v300', 'true');
       } catch (e) {}
     }
 
@@ -8529,19 +8530,37 @@ document.addEventListener('change', (e) => {
         : (courseNames[0] || 'Materia Asignada');
       let displayName = courseNames.join(' / ');
 
-      // Resolve official curriculum codes across associated careers
+      // Resolve official curriculum codes & metadata across associated careers from SEA /courses
+      const normSeaName = (v) => String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+      const isRealCourseCode = (v) => Boolean(v) && !String(v).trim().toUpperCase().startsWith('MAT-');
+      const findSeaCourseMatch = (g) => {
+        if (!g || !Array.isArray(courses) || courses.length === 0) return null;
+        if (g.syllabusCourseId) {
+          const byId = courses.find(c => (c.syllabusCourseId === g.syllabusCourseId || c.id === g.syllabusCourseId));
+          if (byId) return byId;
+        }
+        const gNom = normSeaName(g.courseName || g.name);
+        if (gNom) {
+          return courses.find(c => normSeaName(c.name) === gNom && (!c.careerCode || !g.careerCode || String(c.careerCode).toUpperCase() === String(g.careerCode).toUpperCase()))
+            || courses.find(c => normSeaName(c.name) === gNom)
+            || null;
+        }
+        return null;
+      };
+
       let directCode = null;
+      let matchedSeaCourse = null;
       for (const g of cluster) {
-        if (g.code && g.code.includes('-') && !g.code.startsWith('TA') && !g.code.startsWith('PL') && !g.code.startsWith('PA') && !g.code.startsWith('PR') && !g.code.startsWith('PS')) {
+        const mc = findSeaCourseMatch(g);
+        if (mc && !matchedSeaCourse) matchedSeaCourse = mc;
+        if (g.code && g.code.includes('-') && !g.code.startsWith('TA') && !g.code.startsWith('PL') && !g.code.startsWith('PA') && !g.code.startsWith('PR') && !g.code.startsWith('PS') && isRealCourseCode(g.code)) {
           directCode = g.code;
           break;
         }
-        if (g.syllabusCourseId && Array.isArray(courses) && courses.length > 0) {
-          const matchCourse = courses.find(c => (c.syllabusCourseId === g.syllabusCourseId || c.id === g.syllabusCourseId) && c.code);
-          if (matchCourse && matchCourse.code) {
-            directCode = matchCourse.code;
-            break;
-          }
+        if (mc && mc.code && isRealCourseCode(mc.code)) {
+          directCode = mc.code;
+          matchedSeaCourse = mc;
+          break;
         }
       }
 
@@ -8550,7 +8569,7 @@ document.addEventListener('change', (e) => {
         const fallbackCurr = resolveOfficialCourseCode(primaryName, [dirCareerCode]);
         if (fallbackCurr) curriculumCodes.push(...[fallbackCurr].flat());
       }
-      let officialCode = directCode || curriculumCodes[0] || resolveOfficialCourseCode(primaryName, carrerasArr) || 'UNITEPC';
+      let officialCode = directCode || curriculumCodes[0] || resolveOfficialCourseCode(primaryName, carrerasArr) || (matchedSeaCourse && matchedSeaCourse.code) || 'UNITEPC';
       let codesList = [...new Set([directCode, ...curriculumCodes].flat().filter(Boolean))];
 
       let isScopedDirectorForThis = false;
@@ -8570,11 +8589,12 @@ document.addEventListener('change', (e) => {
 
           // Scoped official code strictly for this career (must be the cluster's OWN code, NEVER overwritten by auditTargetCode)
           let scopedCode = null;
-          if (dirGroup && dirGroup.code && dirGroup.code.includes('-') && !dirGroup.code.startsWith('TA') && !dirGroup.code.startsWith('PL') && !dirGroup.code.startsWith('PA') && !dirGroup.code.startsWith('PR') && !dirGroup.code.startsWith('PS')) {
+          if (dirGroup && dirGroup.code && dirGroup.code.includes('-') && !dirGroup.code.startsWith('TA') && !dirGroup.code.startsWith('PL') && !dirGroup.code.startsWith('PA') && !dirGroup.code.startsWith('PR') && !dirGroup.code.startsWith('PS') && isRealCourseCode(dirGroup.code)) {
             scopedCode = dirGroup.code;
-          } else if (dirGroup && dirGroup.syllabusCourseId && Array.isArray(courses)) {
-            const matchC = courses.find(c => (c.syllabusCourseId === dirGroup.syllabusCourseId || c.id === dirGroup.syllabusCourseId) && c.code);
-            if (matchC && matchC.code) scopedCode = matchC.code;
+          } else if (dirGroup) {
+            const matchC = findSeaCourseMatch(dirGroup);
+            if (matchC) matchedSeaCourse = matchC;
+            if (matchC && matchC.code && isRealCourseCode(matchC.code)) scopedCode = matchC.code;
           }
           let syllabusCode = null;
           if (typeof resolveOfficialCourseCode === 'function') {
@@ -8655,18 +8675,26 @@ document.addEventListener('change', (e) => {
 
       // Official curriculum standard resolution for engineering subjects:
       // Programación I: 2h Teóricas + 4h Prácticas (6h semanales / 120h semestrales)
+      const seaSemNum = (matchedSeaCourse && matchedSeaCourse.semester && Number(matchedSeaCourse.semester) > 0)
+        ? Number(matchedSeaCourse.semester)
+        : ((typeof window.getCourseSemester === 'function') ? window.getCourseSemester(primaryName, officialCode, carrerasArr[0]) : 1);
+      const seaSemesterStr = `${seaSemNum}º`;
+      const seaCreditsStr = (matchedSeaCourse && matchedSeaCourse.credits && Number(matchedSeaCourse.credits) > 0)
+        ? String(matchedSeaCourse.credits)
+        : '12';
+
       let standardTeoHours = 2;
       let standardPracHours = 4;
       const upperName = (primaryName || '').toUpperCase();
       if (upperName.includes('PROGRAMACIÓN II') || upperName.includes('PROGRAMACION II')) {
-        standardTeoHours = schedTeoHours || 4;
-        standardPracHours = schedPracHours || 4;
+        standardTeoHours = schedTeoHours || (matchedSeaCourse && matchedSeaCourse.theoryHours != null ? Number(matchedSeaCourse.theoryHours) : 4);
+        standardPracHours = schedPracHours || (matchedSeaCourse && matchedSeaCourse.practiceHours != null ? Number(matchedSeaCourse.practiceHours) : 4);
       } else if (upperName.includes('PROGRAMACIÓN I') || upperName.includes('PROGRAMACION I') || upperName.includes('INFORMÁTICA')) {
-        standardTeoHours = 2;
-        standardPracHours = 4;
+        standardTeoHours = (matchedSeaCourse && matchedSeaCourse.theoryHours != null) ? Number(matchedSeaCourse.theoryHours) : 2;
+        standardPracHours = (matchedSeaCourse && matchedSeaCourse.practiceHours != null) ? Number(matchedSeaCourse.practiceHours) : 4;
       } else {
-        standardTeoHours = schedTeoHours || (teoList.length > 0 ? 2 : 0);
-        standardPracHours = schedPracHours || (pracList.length > 0 ? 4 : 0);
+        standardTeoHours = schedTeoHours || (matchedSeaCourse && matchedSeaCourse.theoryHours != null ? Number(matchedSeaCourse.theoryHours) : (teoList.length > 0 ? 2 : 0));
+        standardPracHours = schedPracHours || (matchedSeaCourse && matchedSeaCourse.practiceHours != null ? Number(matchedSeaCourse.practiceHours) : (pracList.length > 0 ? 4 : 0));
       }
       const totalHours = standardTeoHours + standardPracHours;
 
@@ -8874,7 +8902,9 @@ document.addEventListener('change', (e) => {
         codesList: codesList,
         shiftLabel: shiftLabel,
         allGroupsCodes: allGroupsCodes,
-        totalGroupsInCluster: totalGroupsInCluster
+        totalGroupsInCluster: totalGroupsInCluster,
+        semesterStr: seaSemesterStr,
+        creditsStr: seaCreditsStr
       };
     });
 
@@ -9061,8 +9091,8 @@ document.addEventListener('change', (e) => {
         asignacionId: deterministicAsignacionId,
         codigo: item.code,
         nombre: item.name,
-        semestre: '1º',
-        creditos: '12',
+        semestre: item.semesterStr || '1º',
+        creditos: item.creditsStr || '12',
         horasTeoricas: String(item.standardTeoHours || 2),
         horasPracticas: String(item.standardPracHours || 4),
         carrera: item.allCarrerasNames,

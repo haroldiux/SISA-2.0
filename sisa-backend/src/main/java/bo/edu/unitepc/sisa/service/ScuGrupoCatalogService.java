@@ -229,88 +229,114 @@ public class ScuGrupoCatalogService {
             }
         }
 
-        // Optional course enrichment from Gateway when filtering a single career
-        Map<String, CourseDto> gatewayCourseBySyllabus = new HashMap<>();
-        Map<String, CourseDto> gatewayCourseByName = new HashMap<>();
-        String branchCodeForCourses = gatewayBranchCode(scope != null ? scope.sedeCodigo() : null);
-        if (this.gatewayClient != null && hasText(explicitCarreraFilter) && !"ALL".equalsIgnoreCase(explicitCarreraFilter)) {
-            for (String codeCandidate : ScuAccionCarreraService.resolveCarreraCodes(explicitCarreraFilter)) {
-                if (!codeCandidate.startsWith("CAR") && explicitCarreraFilter.toUpperCase().startsWith("CAR")) continue;
-                try {
-                    List<CourseDto> gwCourses = this.gatewayClient.getCourses(branchCodeForCourses, codeCandidate);
-                    if (gwCourses != null) {
-                        for (CourseDto c : gwCourses) {
-                            if (hasText(c.syllabusCourseId())) gatewayCourseBySyllabus.putIfAbsent(c.syllabusCourseId().trim(), c);
-                            if (hasText(c.name())) gatewayCourseByName.putIfAbsent(normalizeName(c.name()), c);
-                        }
-                    }
-                } catch (Exception ignored) {}
-            }
-        }
-
-        List<RawGroupCandidate> rawItems = new ArrayList<>();
-
         // 1. Primary source: live SEA Gateway groups (cached by Spring @Cacheable)
+        Map<String, CourseDto> gatewayCourseBySyllabus = new HashMap<>();
+        Map<String, CourseDto> gatewayCourseByCareerAndName = new HashMap<>();
+        Map<String, CourseDto> gatewayCourseByName = new HashMap<>();
+        String defaultBranchCode = gatewayBranchCode(scope != null ? scope.sedeCodigo() : null);
+
         if (this.gatewayClient != null) {
             List<String> targetBranchUuids = resolveTargetBranchUuids(scope);
+            List<GroupItemDto> filteredGwGroups = new ArrayList<>();
+            Map<String, String> branchCareerPairs = new LinkedHashMap<>();
+
             for (String branchUuid : targetBranchUuids) {
                 try {
                     List<GroupItemDto> gwGroups = this.gatewayClient.getGroups(cleanTerm, branchUuid, null, null);
                     if (gwGroups != null) {
+                        String fallbackBranchCode = this.gatewayClient.resolveBranchOfficeCodeById(branchUuid);
                         for (GroupItemDto g : gwGroups) {
                             String gCareer = hasText(g.careerCode()) ? g.careerCode().trim().toUpperCase() : "GENERAL";
                             if (filterAliases != null && !matchesAnyAlias(gCareer, filterAliases)) {
                                 continue;
                             }
-                            String normName = normalizeName(g.courseName());
-                            SeaMateria matchedSea = hasText(g.syllabusCourseId()) ? seaBySyllabus.get(g.syllabusCourseId().trim()) : null;
-                            if (matchedSea == null && hasText(normName)) {
-                                matchedSea = seaByCareerAndName.getOrDefault(gCareer + "::" + normName, seaByName.get(normName));
+                            filteredGwGroups.add(g);
+                            String bc = hasText(g.branchOfficeId())
+                                    ? this.gatewayClient.resolveBranchOfficeCodeById(g.branchOfficeId())
+                                    : (hasText(fallbackBranchCode) ? fallbackBranchCode : defaultBranchCode);
+                            String ck = hasText(g.careerId()) ? g.careerId().trim() : (hasText(g.careerCode()) ? g.careerCode().trim() : null);
+                            if (hasText(ck)) {
+                                branchCareerPairs.putIfAbsent(bc + "::" + ck + "::" + gCareer, gCareer);
                             }
-                            CourseDto matchedCourse = hasText(g.syllabusCourseId()) ? gatewayCourseBySyllabus.get(g.syllabusCourseId().trim()) : null;
-                            if (matchedCourse == null && hasText(normName)) {
-                                matchedCourse = gatewayCourseByName.get(normName);
-                            }
-
-                            String matCode = null;
-                            if (matchedCourse != null && hasText(matchedCourse.code())) {
-                                matCode = matchedCourse.code().trim().toUpperCase();
-                            } else if (matchedSea != null && hasText(matchedSea.getCodigo())) {
-                                matCode = matchedSea.getCodigo().trim().toUpperCase();
-                            } else if (hasText(g.syllabusCourseId())) {
-                                matCode = derivePseudoCode(gCareer, g.syllabusCourseId());
-                            } else {
-                                matCode = derivePseudoCode(gCareer, normName);
-                            }
-
-                            int semestre = (matchedCourse != null && matchedCourse.semester() != null)
-                                    ? matchedCourse.semester()
-                                    : (matchedSea != null && matchedSea.getSemestre() != null ? matchedSea.getSemestre().intValue() : 1);
-
-                            String comision = hasText(g.name()) ? g.name().trim().toUpperCase() : "TA-01";
-                            String tipoClase = normalizeTipoClase(g.classType(), comision);
-                            String componente = resolveComponente(tipoClase, comision);
-
-                            rawItems.add(new RawGroupCandidate(
-                                    matCode,
-                                    hasText(g.courseName()) ? g.courseName().trim() : (matchedSea != null ? matchedSea.getNombre() : matCode),
-                                    semestre,
-                                    gCareer,
-                                    scope != null && scope.sedeCodigo() != null ? scope.sedeCodigo() : "CBB",
-                                    comision,
-                                    tipoClase,
-                                    componente,
-                                    safeTrim(g.teacherCi()),
-                                    hasText(g.teacherName()) ? g.teacherName().trim() : "Docente por asignar",
-                                    safeTrim(g.campus()),
-                                    safeTrim(g.schedule()),
-                                    safeTrim(g.syllabusCourseId())
-                            ));
                         }
                     }
                 } catch (Exception ex) {
                     log.debug("Gateway groups unavailable for branch {}: {}", branchUuid, ex.getMessage());
                 }
+            }
+
+            // Enrich all active careers with real SEA /courses metadata (courseCode, semester, credits)
+            for (Map.Entry<String, String> pair : branchCareerPairs.entrySet()) {
+                String[] parts = pair.getKey().split("::", 3);
+                String bc = parts[0];
+                String ck = parts[1];
+                String gCar = pair.getValue();
+                try {
+                    List<CourseDto> gwCourses = this.gatewayClient.getCourses(bc, ck);
+                    if (gwCourses != null) {
+                        for (CourseDto c : gwCourses) {
+                            if (hasText(c.syllabusCourseId())) gatewayCourseBySyllabus.putIfAbsent(c.syllabusCourseId().trim(), c);
+                            if (hasText(c.id())) gatewayCourseBySyllabus.putIfAbsent(c.id().trim(), c);
+                            if (hasText(c.name())) {
+                                String nKey = normalizeName(c.name());
+                                gatewayCourseByCareerAndName.putIfAbsent(gCar + "::" + nKey, c);
+                                gatewayCourseByName.putIfAbsent(nKey, c);
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            for (GroupItemDto g : filteredGwGroups) {
+                String gCareer = hasText(g.careerCode()) ? g.careerCode().trim().toUpperCase() : "GENERAL";
+                String normName = normalizeName(g.courseName());
+                SeaMateria matchedSea = hasText(g.syllabusCourseId()) ? seaBySyllabus.get(g.syllabusCourseId().trim()) : null;
+                if (matchedSea == null && hasText(normName)) {
+                    matchedSea = seaByCareerAndName.getOrDefault(gCareer + "::" + normName, seaByName.get(normName));
+                }
+                CourseDto matchedCourse = hasText(g.syllabusCourseId()) ? gatewayCourseBySyllabus.get(g.syllabusCourseId().trim()) : null;
+                if (matchedCourse == null && hasText(normName)) {
+                    matchedCourse = gatewayCourseByCareerAndName.getOrDefault(gCareer + "::" + normName, gatewayCourseByName.get(normName));
+                }
+
+                String matCode = null;
+                if (matchedCourse != null && hasText(matchedCourse.code()) && !matchedCourse.code().trim().toUpperCase().startsWith("MAT-")) {
+                    matCode = matchedCourse.code().trim().toUpperCase();
+                } else if (matchedSea != null && hasText(matchedSea.getCodigo()) && !matchedSea.getCodigo().trim().toUpperCase().startsWith("MAT-")) {
+                    matCode = matchedSea.getCodigo().trim().toUpperCase();
+                } else if (matchedCourse != null && hasText(matchedCourse.code())) {
+                    matCode = matchedCourse.code().trim().toUpperCase();
+                } else if (matchedSea != null && hasText(matchedSea.getCodigo())) {
+                    matCode = matchedSea.getCodigo().trim().toUpperCase();
+                } else if (hasText(g.syllabusCourseId())) {
+                    matCode = derivePseudoCode(gCareer, g.syllabusCourseId());
+                } else {
+                    matCode = derivePseudoCode(gCareer, normName);
+                }
+
+                int semestre = (matchedCourse != null && matchedCourse.semester() != null)
+                        ? matchedCourse.semester()
+                        : (matchedSea != null && matchedSea.getSemestre() != null ? matchedSea.getSemestre().intValue() : 1);
+
+                String comision = hasText(g.name()) ? g.name().trim().toUpperCase() : "TA-01";
+                String tipoClase = normalizeTipoClase(g.classType(), comision);
+                String componente = resolveComponente(tipoClase, comision);
+
+                rawItems.add(new RawGroupCandidate(
+                        matCode,
+                        hasText(g.courseName()) ? g.courseName().trim() : (matchedSea != null ? matchedSea.getNombre() : matCode),
+                        semestre,
+                        gCareer,
+                        scope != null && scope.sedeCodigo() != null ? scope.sedeCodigo() : "CBB",
+                        comision,
+                        tipoClase,
+                        componente,
+                        safeTrim(g.teacherCi()),
+                        hasText(g.teacherName()) ? g.teacherName().trim() : "Docente por asignar",
+                        safeTrim(g.campus()),
+                        safeTrim(g.schedule()),
+                        safeTrim(g.syllabusCourseId())
+                ));
             }
         }
 
