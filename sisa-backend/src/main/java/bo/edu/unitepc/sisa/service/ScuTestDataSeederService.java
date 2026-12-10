@@ -511,8 +511,9 @@ public class ScuTestDataSeederService {
                     if (!careerCodes.contains(cc)) careerCodes.add(cc);
                 }
             }
+            int scannedCareers = 0;
             for (String carCod : careerCodes) {
-                if (found.size() >= 2) break;
+                if (found.size() >= 2 || foundInSea || scannedCareers++ >= 5) break;
                 List<ScuGrupoCatalogService.GrupoDocenteCatalogItem> catalog = safeCatalogList(carCod, gestionCod);
                 Map<String, List<ScuGrupoCatalogService.GrupoDocenteCatalogItem>> byMat = new LinkedHashMap<>();
                 for (ScuGrupoCatalogService.GrupoDocenteCatalogItem item : catalog) {

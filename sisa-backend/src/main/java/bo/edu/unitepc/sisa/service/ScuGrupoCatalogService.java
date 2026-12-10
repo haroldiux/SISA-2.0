@@ -19,6 +19,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Shared catalog, SEA group resolution, component normalization (TEORICA vs PRACTICA),
@@ -231,9 +236,9 @@ public class ScuGrupoCatalogService {
 
         // 1. Primary source: live SEA Gateway groups (cached by Spring @Cacheable)
         List<RawGroupCandidate> rawItems = new ArrayList<>();
-        Map<String, CourseDto> gatewayCourseBySyllabus = new HashMap<>();
-        Map<String, CourseDto> gatewayCourseByCareerAndName = new HashMap<>();
-        Map<String, CourseDto> gatewayCourseByName = new HashMap<>();
+        Map<String, CourseDto> gatewayCourseBySyllabus = new ConcurrentHashMap<>();
+        Map<String, CourseDto> gatewayCourseByCareerAndName = new ConcurrentHashMap<>();
+        Map<String, CourseDto> gatewayCourseByName = new ConcurrentHashMap<>();
         String defaultBranchCode = gatewayBranchCode(scope != null ? scope.sedeCodigo() : null);
 
         if (this.gatewayClient != null) {
@@ -252,12 +257,18 @@ public class ScuGrupoCatalogService {
                                 continue;
                             }
                             filteredGwGroups.add(g);
-                            String bc = hasText(g.branchOfficeId())
-                                    ? this.gatewayClient.resolveBranchOfficeCodeById(g.branchOfficeId())
-                                    : (hasText(fallbackBranchCode) ? fallbackBranchCode : defaultBranchCode);
-                            String ck = hasText(g.careerId()) ? g.careerId().trim() : (hasText(g.careerCode()) ? g.careerCode().trim() : null);
-                            if (hasText(ck)) {
-                                branchCareerPairs.putIfAbsent(bc + "::" + ck + "::" + gCareer, gCareer);
+                            SeaMateria cachedMat = hasText(g.syllabusCourseId()) ? seaBySyllabus.get(g.syllabusCourseId().trim()) : null;
+                            boolean needsCourseLookup = cachedMat == null
+                                    || !hasText(cachedMat.getCodigo())
+                                    || cachedMat.getCodigo().trim().toUpperCase().startsWith("MAT-");
+                            if (needsCourseLookup) {
+                                String bc = hasText(g.branchOfficeId())
+                                        ? this.gatewayClient.resolveBranchOfficeCodeById(g.branchOfficeId())
+                                        : (hasText(fallbackBranchCode) ? fallbackBranchCode : defaultBranchCode);
+                                String ck = hasText(g.careerId()) ? g.careerId().trim() : (hasText(g.careerCode()) ? g.careerCode().trim() : null);
+                                if (hasText(ck)) {
+                                    branchCareerPairs.putIfAbsent(bc + "::" + ck + "::" + gCareer, gCareer);
+                                }
                             }
                         }
                     }
@@ -266,26 +277,41 @@ public class ScuGrupoCatalogService {
                 }
             }
 
-            // Enrich all active careers with real SEA /courses metadata (courseCode, semester, credits)
-            for (Map.Entry<String, String> pair : branchCareerPairs.entrySet()) {
-                String[] parts = pair.getKey().split("::", 3);
-                String bc = parts[0];
-                String ck = parts[1];
-                String gCar = pair.getValue();
+            // Enrich unresolved careers in parallel with real SEA /courses metadata (capped to keep latency low)
+            if (!branchCareerPairs.isEmpty()) {
+                int threads = Math.min(8, branchCareerPairs.size());
+                ExecutorService pool = Executors.newFixedThreadPool(threads);
                 try {
-                    List<CourseDto> gwCourses = this.gatewayClient.getCourses(bc, ck);
-                    if (gwCourses != null) {
-                        for (CourseDto c : gwCourses) {
-                            if (hasText(c.syllabusCourseId())) gatewayCourseBySyllabus.putIfAbsent(c.syllabusCourseId().trim(), c);
-                            if (hasText(c.id())) gatewayCourseBySyllabus.putIfAbsent(c.id().trim(), c);
-                            if (hasText(c.name())) {
-                                String nKey = normalizeName(c.name());
-                                gatewayCourseByCareerAndName.putIfAbsent(gCar + "::" + nKey, c);
-                                gatewayCourseByName.putIfAbsent(nKey, c);
-                            }
-                        }
+                    List<CompletableFuture<Void>> futures = new ArrayList<>(branchCareerPairs.size());
+                    for (Map.Entry<String, String> pair : branchCareerPairs.entrySet()) {
+                        String[] parts = pair.getKey().split("::", 3);
+                        String bc = parts[0];
+                        String ck = parts[1];
+                        String gCar = pair.getValue();
+                        futures.add(CompletableFuture.runAsync(() -> {
+                            try {
+                                List<CourseDto> gwCourses = this.gatewayClient.getCourses(bc, ck);
+                                if (gwCourses != null) {
+                                    for (CourseDto c : gwCourses) {
+                                        if (hasText(c.syllabusCourseId())) gatewayCourseBySyllabus.putIfAbsent(c.syllabusCourseId().trim(), c);
+                                        if (hasText(c.id())) gatewayCourseBySyllabus.putIfAbsent(c.id().trim(), c);
+                                        if (hasText(c.name())) {
+                                            String nKey = normalizeName(c.name());
+                                            gatewayCourseByCareerAndName.putIfAbsent(gCar + "::" + nKey, c);
+                                            gatewayCourseByName.putIfAbsent(nKey, c);
+                                        }
+                                    }
+                                }
+                            } catch (Exception ignored) {}
+                        }, pool));
                     }
-                } catch (Exception ignored) {}
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                            .orTimeout(12, TimeUnit.SECONDS)
+                            .join();
+                } catch (Exception ignored) {
+                } finally {
+                    pool.shutdownNow();
+                }
             }
 
             for (GroupItemDto g : filteredGwGroups) {
