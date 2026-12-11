@@ -1,0 +1,472 @@
+/* Component Type Badges (TA / PA / PL / PS) */
+.badge-ta {
+  background-color: rgba(123, 71, 184, 0.12) !important;
+  color: #7B47B8 !important;
+  border: 1px solid rgba(123, 71, 184, 0.3) !important;
+}
+
+.dark .badge-ta,
+[data-theme='dark'] .badge-ta {
+  background-color: rgba(155, 111, 208, 0.18) !important;
+  color: #B58BE3 !important;
+  border-color: rgba(155, 111, 208, 0.4) !important;
+}
+
+.badge-pa {
+  background-color: rgba(31, 159, 173, 0.12) !important;
+  color: #1F9FAD !important;
+  border: 1px solid rgba(31, 159, 173, 0.3) !important;
+}
+
+.dark .badge-pa,
+[data-theme='dark'] .badge-pa {
+  background-color: rgba(79, 188, 200, 0.18) !important;
+  color: #6CCBD5 !important;
+  border-color: rgba(79, 188, 200, 0.4) !important;
+}
+
+.badge-pl {
+  background-color: rgba(2, 132, 199, 0.12) !important;
+  color: #0284C7 !important;
+  border: 1px solid rgba(2, 132, 199, 0.3) !important;
+}
+
+.dark .badge-pl,
+[data-theme='dark'] .badge-pl {
+  background-color: rgba(56, 189, 248, 0.18) !important;
+  color: #38BDF8 !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+.badge-ps {
+  background-color: rgba(217, 119, 6, 0.12) !important;
+  color: #D97706 !important;
+  border: 1px solid rgba(217, 119, 6, 0.3) !important;
+}
+
+.dark .badge-ps,
+[data-theme='dark'] .badge-ps {
+  background-color: rgba(251, 191, 36, 0.18) !important;
+  color: #FBBF24 !important;
+  border-color: rgba(251, 191, 36, 0.4) !important;
+}
+
+.form-section-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+/* unitepc-pro Page Header */
+.sp-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $sp-4;
+  padding: $sp-5;
+  background-color: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-left: 3px solid var(--sp-purple);
+  border-radius: $radius-lg;
+  box-shadow: var(--sp-shadow-sm);
+
+  &__eyebrow {
+    display: block;
+    font-size: $fs-xs;
+    font-weight: $fw-semibold;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sp-ink-3);
+    margin-bottom: $sp-1;
+  }
+
+  &__title {
+    font-family: $font-display;
+    font-weight: $fw-semibold;
+    font-size: clamp(1.25rem, 2vw, 1.5rem);
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--sp-ink);
+    margin: 0;
+  }
+
+  &__subtitle {
+    font-size: $fs-sm;
+    color: var(--sp-ink-3);
+    line-height: 1.45;
+    margin: $sp-1 0 0;
+    max-width: 64ch;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $sp-2;
+  }
+}
+
+/* unitepc-pro Card */
+.sp-card {
+  background-color: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: $radius-lg;
+  box-shadow: var(--sp-shadow-sm);
+  transition: border-color $duration-fast $ease-out, box-shadow $duration-fast $ease-out;
+
+  &--quiet {
+    background-color: var(--sp-surface);
+    border: 1px solid var(--sp-border);
+    box-shadow: none;
+  }
+
+  &--accent {
+    border-left: 3px solid var(--sp-purple);
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $sp-3;
+    padding-bottom: $sp-4;
+    margin-bottom: $sp-4;
+    border-bottom: 1px solid var(--sp-border);
+  }
+
+  &__title {
+    font-family: $font-display;
+    font-weight: $fw-semibold;
+    font-size: $fs-md;
+    letter-spacing: -0.015em;
+    color: var(--sp-ink);
+    margin: 0;
+  }
+
+  &__hint {
+    font-size: $fs-xs;
+    font-weight: $fw-medium;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sp-ink-4);
+  }
+}
+
+/* unitepc-pro Stat / KPI Card */
+.sp-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: $sp-1;
+  padding: $sp-4;
+  background-color: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: $radius-lg;
+  box-shadow: var(--sp-shadow-sm);
+  overflow: hidden;
+
+  &__accent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background-color: var(--sp-purple);
+
+    &--purple  { background-color: var(--sp-purple); }
+    &--teal    { background-color: var(--sp-teal); }
+    &--success { background-color: var(--sp-success); }
+    &--warning { background-color: var(--sp-warning); }
+    &--danger  { background-color: var(--sp-danger); }
+  }
+
+  &__label {
+    font-size: $fs-xs;
+    font-weight: $fw-medium;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sp-ink-3);
+  }
+
+  &__value {
+    font-family: $font-mono;
+    font-size: $fs-xl;
+    font-weight: $fw-semibold;
+    line-height: 1.2;
+    color: var(--sp-ink);
+  }
+
+  &__meta {
+    font-size: $fs-xs;
+    color: var(--sp-ink-3);
+  }
+}
+
+/* unitepc-pro Horizontal Tabs */
+.sp-tabs {
+  display: flex;
+  align-items: center;
+  gap: $sp-1;
+  border-bottom: 1px solid var(--sp-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.sp-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: $sp-2;
+  padding: $sp-2 $sp-3;
+  font-size: $fs-sm;
+  font-weight: $fw-medium;
+  color: var(--sp-ink-3);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color $duration-fast $ease-out, border-color $duration-fast $ease-out, background-color $duration-fast $ease-out;
+
+  &:hover {
+    color: var(--sp-ink);
+    background-color: var(--sp-surface-hover);
+  }
+
+  &.is-active {
+    color: var(--sp-purple-dark);
+    font-weight: $fw-semibold;
+    border-bottom-color: var(--sp-purple);
+  }
+}
+
+/* unitepc-pro Pills / Status Badges */
+.sp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: $radius-full;
+  font-size: $fs-xs;
+  font-weight: $fw-medium;
+  line-height: 1.35;
+  white-space: nowrap;
+  background-color: var(--sp-surface-2);
+  color: var(--sp-ink-2);
+  border: 1px solid transparent;
+
+  &__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: $radius-full;
+    background-color: currentColor;
+    flex-shrink: 0;
+  }
+
+  &--ghost {
+    background-color: transparent;
+    color: var(--sp-ink-3);
+    border-color: var(--sp-border);
+  }
+
+  &--purple {
+    background-color: var(--sp-purple-soft);
+    color: var(--sp-purple-dark);
+  }
+
+  &--teal {
+    background-color: var(--sp-teal-tint);
+    color: var(--sp-teal-dark);
+  }
+
+  &--success {
+    background-color: var(--sp-success-soft);
+    color: var(--sp-success);
+  }
+
+  &--warning {
+    background-color: var(--sp-warning-soft);
+    color: var(--sp-warning);
+  }
+
+  &--danger {
+    background-color: var(--sp-danger-soft);
+    color: var(--sp-danger);
+  }
+}
+
+/* unitepc-pro Buttons */
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $sp-2;
+  padding: 0.45rem 0.875rem;
+  border-radius: $radius-md;
+  font-size: $fs-sm;
+  font-weight: $fw-medium;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color $duration-fast $ease-out, border-color $duration-fast $ease-out, color $duration-fast $ease-out;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &--sm {
+    padding: 0.325rem 0.7rem;
+    font-size: 0.75rem;
+    border-radius: $radius-sm;
+  }
+
+  &--primary {
+    background-color: var(--sp-purple);
+    border-color: var(--sp-purple);
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+      background-color: var(--sp-purple-dark);
+      border-color: var(--sp-purple-dark);
+    }
+  }
+
+  &--secondary {
+    background-color: var(--sp-surface);
+    border-color: var(--sp-border);
+    color: var(--sp-ink);
+
+    &:hover:not(:disabled) {
+      background-color: var(--sp-surface-hover);
+      border-color: var(--sp-border-strong);
+    }
+  }
+
+  &--ghost {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--sp-ink-2);
+
+    &:hover:not(:disabled) {
+      background-color: var(--sp-surface-hover);
+      color: var(--sp-ink);
+    }
+  }
+
+  &--danger-ghost {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--sp-danger);
+
+    &:hover:not(:disabled) {
+      background-color: var(--sp-danger-soft);
+    }
+  }
+}
+
+/* unitepc-pro Inputs & Form Labels */
+.sp-form-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: $fw-medium;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sp-ink-4);
+}
+
+.sp-form-value {
+  font-size: $fs-sm;
+  font-weight: $fw-normal;
+  color: var(--sp-ink);
+  line-height: 1.4;
+}
+
+.sp-input,
+.sp-select {
+  width: 100%;
+  padding: 0.425rem 0.75rem;
+  font-size: $fs-sm;
+  color: var(--sp-ink);
+  background-color: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: $radius-md;
+}
+
+/* unitepc-pro Dropdown / Action Popover */
+.sp-dropdown {
+  position: relative;
+  display: inline-block;
+
+  & > summary {
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+}
+
+.sp-dropdown-menu,
+.sp-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: $z-modal;
+  min-width: 210px;
+  padding: $sp-1;
+  background-color: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: $radius-md;
+  box-shadow: var(--sp-shadow-md);
+}
+
+.sp-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: $sp-2;
+  padding: 0.45rem 0.65rem;
+  border-radius: $radius-sm;
+  font-size: $fs-sm;
+  font-weight: $fw-medium;
+  color: var(--sp-ink-2);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background-color $duration-fast $ease-out, color $duration-fast $ease-out;
+
+  &:hover:not(:disabled) {
+    background-color: var(--sp-surface-hover);
+    color: var(--sp-ink);
+  }
+}
+
+/* unitepc-pro Modal & Drawer Surfaces */
+.sp-modal {
+  background-color: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: $radius-lg;
+  box-shadow: var(--sp-shadow-lg);
+  color: var(--sp-ink);
+}
+
+.sp-drawer {
+  background-color: var(--sp-surface);
+  border-left: 1px solid var(--sp-border);
+  box-shadow: var(--sp-shadow-lg);
+  color: var(--sp-ink);
+}

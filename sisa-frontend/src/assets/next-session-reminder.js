@@ -785,7 +785,27 @@
     }
   }
 
-  function renderCategoryBlock(title, iconName, colorClasses, items, sessionKey, catPrefix) {
+  function toggleNextSessionPrep(btnEl) {
+    if (!btnEl || typeof btnEl.closest !== 'function') return;
+    var card = btnEl.closest('[data-next-session-card]');
+    if (!card) return;
+    var panel = card.querySelector('[data-prep-panel]');
+    if (!panel) return;
+    var isHidden = panel.classList.contains('hidden');
+    if (isHidden) {
+      panel.classList.remove('hidden');
+      btnEl.setAttribute('aria-expanded', 'true');
+    } else {
+      panel.classList.add('hidden');
+      btnEl.setAttribute('aria-expanded', 'false');
+    }
+    var chevron = btnEl.querySelector('[data-prep-chevron]');
+    if (chevron) {
+      chevron.textContent = isHidden ? '▴' : '▾';
+    }
+  }
+
+  function renderCategoryBlock(title, iconName, iconColorClass, items, sessionKey, catPrefix) {
     if (!items || items.length === 0) return '';
     var checkedMap = getChecklistStateMap(sessionKey);
 
@@ -793,23 +813,23 @@
       var itemKey = catPrefix + '_' + idx;
       var isChecked = Boolean(checkedMap[itemKey]);
       return (
-        '<label class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 text-xs cursor-pointer hover:border-purple-400 dark:hover:border-purple-500 transition-colors select-none">' +
+        '<label class="flex items-start gap-2 px-2.5 py-1.5 rounded-md bg-[var(--sp-bg)] border border-[var(--sp-border)] text-xs cursor-pointer hover:border-[var(--sp-purple)] transition-colors select-none">' +
           '<input type="checkbox" ' + (isChecked ? 'checked ' : '') +
             'onchange="window.toggleNextSessionChecklistItem(\'' + escapeHtml(sessionKey) + '\', \'' + escapeHtml(itemKey) + '\', this.checked, this)" ' +
-            'class="mt-0.5 w-3.5 h-3.5 rounded text-purple-600 focus:ring-purple-500 border-slate-300 dark:border-slate-600 cursor-pointer flex-shrink-0">' +
-          '<span class="leading-snug text-slate-800 dark:text-slate-200 ' + (isChecked ? 'line-through opacity-60' : '') + '">' + escapeHtml(txt) + '</span>' +
+            'class="mt-0.5 w-3.5 h-3.5 rounded accent-[var(--sp-purple)] border-[var(--sp-border-strong)] cursor-pointer flex-shrink-0">' +
+          '<span class="leading-snug text-[var(--sp-ink-2)] ' + (isChecked ? 'line-through opacity-60' : '') + '">' + escapeHtml(txt) + '</span>' +
         '</label>'
       );
     }).join('');
 
     return (
-      '<div class="p-3 rounded-xl border ' + colorClasses.wrap + ' space-y-2">' +
+      '<div class="p-3 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-2">' +
         '<div class="flex items-center justify-between gap-2">' +
-          '<span class="text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 ' + colorClasses.title + '">' +
-            '<i data-lucide="' + iconName + '" class="w-3.5 h-3.5 flex-shrink-0"></i>' +
+          '<span class="text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 text-[var(--sp-ink-2)]">' +
+            '<i data-lucide="' + iconName + '" class="w-3.5 h-3.5 flex-shrink-0 ' + (iconColorClass || 'text-[var(--sp-purple)]') + '"></i>' +
             '<span>' + escapeHtml(title) + '</span>' +
           '</span>' +
-          '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ' + colorClasses.badge + '">' + items.length + '</span>' +
+          '<span class="sp-pill sp-pill--ghost font-mono">' + items.length + '</span>' +
         '</div>' +
         '<div class="space-y-1.5">' + itemsHtml + '</div>' +
       '</div>'
@@ -825,90 +845,77 @@
     var req = resolved.requirements || {};
     var isPrac = s.tipoClase === 'PRACTICA';
     var sessionKey = s.key || (resolved.materiaKey + '_' + s.fecha);
-
-    var contextSubtitle = (variant === 'carpeta' && resolved.followingMode === 'after_selected')
-      ? 'Prepárate para la siguiente clase programada después de la sesión actual:'
-      : 'Revisa los materiales, equipos e instrumentos planificados para tu próxima clase:';
+    var planTypeArg = escapeHtml(req.planType || 'TEORICO');
+    var planIdxArg = (typeof req.planSheetIndex === 'number' ? req.planSheetIndex : 0);
 
     var typeBadge = isPrac
-      ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30">Práctica / Lab (' + escapeHtml(s.comision || 'PL-01') + ')</span>'
-      : '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">Teórica (' + escapeHtml(s.comision || 'TA-01') + ')</span>';
+      ? '<span class="sp-pill sp-pill--teal">Práctica / Lab (' + escapeHtml(s.comision || 'PL-01') + ')</span>'
+      : '<span class="sp-pill sp-pill--ghost">Teórica (' + escapeHtml(s.comision || 'TA-01') + ')</span>';
+
+    var matCount = Array.isArray(req.materiales) ? req.materiales.length : 0;
+    var eqCount = Array.isArray(req.equipos) ? req.equipos.length : 0;
+    var recCount = Array.isArray(req.recursos) ? req.recursos.length : 0;
+    var instCount = Array.isArray(req.instrumentos) ? req.instrumentos.length : 0;
+    var totalElementsCount = matCount + eqCount + recCount + instCount;
+    var countLabel = totalElementsCount + (totalElementsCount === 1 ? ' elemento por llevar' : ' elementos por llevar');
 
     var catBlocks = [];
-    catBlocks.push(renderCategoryBlock(
-      'Materiales y preparación',
-      'package-check',
-      {
-        wrap: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-800/60',
-        title: 'text-amber-800 dark:text-amber-300',
-        badge: 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
-      },
-      req.materiales,
-      sessionKey,
-      'mat'
-    ));
-    catBlocks.push(renderCategoryBlock(
-      'Equipos y software',
-      'cpu',
-      {
-        wrap: 'bg-purple-50/70 dark:bg-purple-950/25 border-purple-200 dark:border-purple-800/60',
-        title: 'text-purple-800 dark:text-purple-300',
-        badge: 'bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200'
-      },
-      req.equipos,
-      sessionKey,
-      'eq'
-    ));
-    catBlocks.push(renderCategoryBlock(
-      'Recursos didácticos',
-      'presentation',
-      {
-        wrap: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-800/60',
-        title: 'text-teal-800 dark:text-teal-300',
-        badge: 'bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200'
-      },
-      req.recursos,
-      sessionKey,
-      'rec'
-    ));
-    catBlocks.push(renderCategoryBlock(
-      'Instrumentos y evidencias',
-      'clipboard-check',
-      {
-        wrap: 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60',
-        title: 'text-emerald-800 dark:text-emerald-300',
-        badge: 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'
-      },
-      req.instrumentos,
-      sessionKey,
-      'inst'
-    ));
+    catBlocks.push(renderCategoryBlock('Materiales y preparación', 'package-check', 'text-[var(--sp-warning)]', req.materiales, sessionKey, 'mat'));
+    catBlocks.push(renderCategoryBlock('Equipos y software', 'cpu', 'text-[var(--sp-purple)]', req.equipos, sessionKey, 'eq'));
+    catBlocks.push(renderCategoryBlock('Recursos didácticos', 'presentation', 'text-[var(--sp-teal)]', req.recursos, sessionKey, 'rec'));
+    catBlocks.push(renderCategoryBlock('Instrumentos y evidencias', 'clipboard-check', 'text-[var(--sp-success)]', req.instrumentos, sessionKey, 'inst'));
 
     var activeBlocks = catBlocks.filter(Boolean);
     var gridColsClass = activeBlocks.length >= 4
       ? 'lg:grid-cols-4'
       : (activeBlocks.length === 3 ? 'lg:grid-cols-3' : (activeBlocks.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-1'));
 
-    var bodyHtml = '';
-    if (activeBlocks.length > 0) {
-      bodyHtml += '<div class="grid grid-cols-1 md:grid-cols-2 ' + gridColsClass + ' gap-3">' + activeBlocks.join('') + '</div>';
+    var metaFooterParts = [];
+    if (req.bibliografia && req.bibliografia.length > 0) {
+      metaFooterParts.push(
+        '<span class="inline-flex items-center gap-1.5 text-[11px] text-[var(--sp-ink-3)]">' +
+          '<i data-lucide="book-open" class="w-3.5 h-3.5 text-[var(--sp-teal)] flex-shrink-0"></i>' +
+          '<span><strong class="text-[var(--sp-ink-2)]">Bibliografía:</strong> ' + escapeHtml(req.bibliografia.join(' • ')) + '</span>' +
+        '</span>'
+      );
+    }
+    if (req.actividadesResumen) {
+      metaFooterParts.push(
+        '<span class="inline-flex items-center gap-1.5 text-[11px] text-[var(--sp-ink-3)]">' +
+          '<i data-lucide="list-checks" class="w-3.5 h-3.5 text-[var(--sp-purple)] flex-shrink-0"></i>' +
+          '<span><strong class="text-[var(--sp-ink-2)]">Actividad prevista:</strong> ' + escapeHtml(req.actividadesResumen) + '</span>' +
+        '</span>'
+      );
     }
 
+    var hasPrepContent = activeBlocks.length > 0 || metaFooterParts.length > 0;
+    var prepPanelHtml = '';
+    if (hasPrepContent) {
+      prepPanelHtml = (
+        '<div data-prep-panel class="hidden border-t border-[var(--sp-border)] bg-[var(--sp-bg)] p-4 space-y-3">' +
+          (activeBlocks.length > 0
+            ? '<div class="grid grid-cols-1 md:grid-cols-2 ' + gridColsClass + ' gap-3">' + activeBlocks.join('') + '</div>'
+            : '') +
+          (metaFooterParts.length > 0
+            ? '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[var(--sp-border)]">' + metaFooterParts.join('') + '</div>'
+            : '') +
+        '</div>'
+      );
+    }
+
+    var incompletePromptHtml = '';
     if (req.isIncomplete) {
       var fallbackMsg = !req.hasPlan
-        ? 'El Plan de Clase (Documento 4) para esta próxima sesión aún no ha sido registrado o completado.'
+        ? 'El Plan de Clase (Doc. 4) para esta sesión aún no ha sido registrado o completado.'
         : 'El Plan de Clase de esta sesión aún no especifica materiales, recursos ni equipamiento por llevar.';
-      bodyHtml += (
-        '<div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
-          '<div class="flex items-start gap-2.5 text-xs">' +
-            '<i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5"></i>' +
-            '<div class="space-y-0.5">' +
-              '<div class="font-bold text-amber-950 dark:text-amber-200">' + escapeHtml(fallbackMsg) + '</div>' +
-              '<div class="text-[11px] text-amber-800 dark:text-amber-300">Completa los recursos, materiales o equipos en el Documento 4 para recibir aquí tu lista de verificación antes de clase.</div>' +
-            '</div>' +
+      incompletePromptHtml = (
+        '<div class="px-4 py-2.5 bg-[var(--sp-warning-soft)] border-t border-[var(--sp-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">' +
+          '<div class="flex items-center gap-2 min-w-0 text-[var(--sp-ink)]">' +
+            '<i data-lucide="alert-circle" class="w-4 h-4 text-[var(--sp-warning)] flex-shrink-0"></i>' +
+            '<span class="truncate sm:whitespace-normal font-medium">' + escapeHtml(fallbackMsg) + '</span>' +
           '</div>' +
-          '<button type="button" onclick="window.openNextSessionPlan(\'' + escapeHtml(resolved.materiaKey) + '\', \'' + escapeHtml(req.planType || 'TEORICO') + '\', ' + (typeof req.planSheetIndex === 'number' ? req.planSheetIndex : 0) + ')" ' +
-            'class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer flex-shrink-0 self-start sm:self-center">' +
+          '<button type="button" onclick="window.openNextSessionPlan(\'' + escapeHtml(resolved.materiaKey) + '\', \'' + planTypeArg + '\', ' + planIdxArg + ')" ' +
+            'class="sp-btn sp-btn--secondary sp-btn--sm flex-shrink-0 self-start sm:self-center">' +
             '<i data-lucide="file-edit" class="w-3.5 h-3.5"></i>' +
             '<span>Completar Plan de Clase</span>' +
           '</button>' +
@@ -916,108 +923,97 @@
       );
     }
 
-    var metaFooterParts = [];
-    if (req.bibliografia && req.bibliografia.length > 0) {
-      metaFooterParts.push(
-        '<span class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">' +
-          '<i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0"></i>' +
-          '<span><strong>Bibliografía:</strong> ' + escapeHtml(req.bibliografia.join(' • ')) + '</span>' +
-        '</span>'
-      );
-    }
-    if (req.actividadesResumen) {
-      metaFooterParts.push(
-        '<span class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">' +
-          '<i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 flex-shrink-0"></i>' +
-          '<span><strong>Actividad prevista:</strong> ' + escapeHtml(req.actividadesResumen) + '</span>' +
-        '</span>'
+    var togglePrepBtnHtml = hasPrepContent
+      ? (
+        '<button type="button" onclick="window.toggleNextSessionPrep(this)" aria-expanded="false" ' +
+          'class="sp-btn sp-btn--ghost sp-btn--sm">' +
+          '<span>Ver lista de preparación</span>' +
+          '<span data-prep-chevron aria-hidden="true">▾</span>' +
+        '</button>'
+      )
+      : '';
+
+    var timeAndRoom = escapeHtml(s.dayName || '') + ' ' +
+      escapeHtml(s.dateFormatted || formatDateShortEs(s.fecha)) + ' · ' +
+      escapeHtml(s.startTime || '--:--') + '–' + escapeHtml(s.endTime || '--:--') + ' · ' +
+      escapeHtml(req.ambiente || s.classroom || 'Por confirmar');
+
+    if (variant === 'carpeta') {
+      return (
+        '<div data-next-session-card="1" class="rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-purple)] overflow-hidden">' +
+          '<div class="px-4 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">' +
+            '<div class="flex items-center gap-2 flex-wrap min-w-0">' +
+              '<i data-lucide="calendar-clock" class="w-4 h-4 text-[var(--sp-purple)] flex-shrink-0"></i>' +
+              '<span class="text-xs font-semibold text-[var(--sp-ink)]">Próxima sesión:</span>' +
+              '<span class="sp-pill sp-pill--purple">' + escapeHtml(resolved.relativeLabel) + '</span>' +
+              '<span class="text-xs text-[var(--sp-ink-2)]">' + timeAndRoom + '</span>' +
+              '<span class="sp-pill sp-pill--ghost">' + escapeHtml(countLabel) + '</span>' +
+            '</div>' +
+            '<div class="flex items-center gap-2 flex-wrap flex-shrink-0">' +
+              togglePrepBtnHtml +
+              '<button type="button" onclick="window.openNextSessionPlan(\'' + escapeHtml(resolved.materiaKey) + '\', \'' + planTypeArg + '\', ' + planIdxArg + ')" ' +
+                'class="text-xs font-medium text-[var(--sp-purple-dark)] hover:underline px-2 py-1 cursor-pointer bg-transparent border-0">' +
+                'Editar plan' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          incompletePromptHtml +
+          prepPanelHtml +
+        '</div>'
       );
     }
 
     var switcherHtml = '';
-    if (variant === 'dashboard' && allUpcoming.length > 1) {
-      var pills = allUpcoming.slice(0, 4).map(function(cand) {
+    if (allUpcoming.length > 1) {
+      var optionsHtml = allUpcoming.map(function(cand) {
         var isCurrent = cand.materiaKey === resolved.materiaKey;
         return (
-          '<button type="button" onclick="window.selectDashboardReminderMateria(\'' + escapeHtml(cand.materiaKey) + '\')" ' +
-            'class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ' +
-            (isCurrent
-              ? 'bg-purple-600 text-white shadow-xs'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-purple-100 dark:hover:bg-purple-950/60 border border-slate-200 dark:border-slate-700') + '">' +
-            '<span class="font-mono">' + escapeHtml(cand.codigo) + '</span>' +
-            '<span class="opacity-80">• ' + escapeHtml(cand.relativeLabel) + '</span>' +
-          '</button>'
+          '<option value="' + escapeHtml(cand.materiaKey) + '"' + (isCurrent ? ' selected' : '') + '>' +
+            escapeHtml(cand.codigo + ' · ' + cand.nombre + ' (' + cand.relativeLabel + ')') +
+          '</option>'
         );
       }).join('');
       switcherHtml = (
-        '<div class="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-200/70 dark:border-slate-800">' +
-          '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Próximas clases por asignatura:</span>' +
-          pills +
-        '</div>'
+        '<select aria-label="Seleccionar asignatura para próxima sesión" ' +
+          'onchange="window.selectDashboardReminderMateria(this.value)" ' +
+          'class="rounded-md border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] text-xs font-medium px-2 py-1 max-w-[230px] cursor-pointer">' +
+          optionsHtml +
+        '</select>'
       );
     }
 
-    var actionButtonsHtml = (variant === 'dashboard')
-      ? (
-        '<div class="flex items-center gap-2 flex-wrap flex-shrink-0">' +
-          '<button type="button" onclick="window.openNextSessionPlan(\'' + escapeHtml(resolved.materiaKey) + '\', \'' + escapeHtml(req.planType || 'TEORICO') + '\', ' + (typeof req.planSheetIndex === 'number' ? req.planSheetIndex : 0) + ')" ' +
-            'class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/50 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer">' +
-            '<i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>' +
-            '<span>Ver Plan (Doc. 4)</span>' +
-          '</button>' +
-          '<button type="button" onclick="window.openNextSessionAttendance(\'' + escapeHtml(resolved.materiaKey) + '\')" ' +
-            'class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer">' +
-            '<span>Ir a Lista y Control</span>' +
-            '<i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>' +
-          '</button>' +
-        '</div>'
-      )
-      : (
-        '<button type="button" onclick="window.openNextSessionPlan(\'' + escapeHtml(resolved.materiaKey) + '\', \'' + escapeHtml(req.planType || 'TEORICO') + '\', ' + (typeof req.planSheetIndex === 'number' ? req.planSheetIndex : 0) + ')" ' +
-          'class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/50 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0">' +
-          '<i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>' +
-          '<span>Editar Plan de Clase</span>' +
-        '</button>'
-      );
-
     return (
-      '<div class="rounded-2xl bg-[var(--sp-surface)] border-2 border-purple-300/80 dark:border-purple-700/70 shadow-sm overflow-hidden">' +
-        '<div class="px-5 py-3.5 bg-gradient-to-r from-purple-50 via-indigo-50/70 to-teal-50/50 dark:from-purple-950/50 dark:via-indigo-950/40 dark:to-teal-950/30 border-b border-purple-200/70 dark:border-purple-800/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3">' +
-          '<div class="flex items-start gap-3 min-w-0">' +
-            '<div class="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">' +
-              '<i data-lucide="bell-ring" class="w-5 h-5"></i>' +
+      '<div data-next-session-card="1" class="rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-purple)] overflow-hidden">' +
+        '<div class="px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">' +
+          '<div class="space-y-1 min-w-0">' +
+            '<div class="flex items-center gap-2 flex-wrap">' +
+              '<span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--sp-ink-3)]">Recordatorio para tu próxima sesión</span>' +
+              '<span class="sp-pill sp-pill--purple">' + escapeHtml(resolved.relativeLabel) + '</span>' +
+              typeBadge +
+              '<span class="sp-pill sp-pill--ghost">' + escapeHtml(countLabel) + '</span>' +
             '</div>' +
-            '<div class="space-y-1 min-w-0">' +
-              '<div class="flex items-center gap-2 flex-wrap">' +
-                '<span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300">Recordatorio para tu próxima sesión</span>' +
-                '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-600 text-white shadow-2xs flex items-center gap-1">' +
-                  '<i data-lucide="calendar-clock" class="w-3 h-3"></i>' +
-                  '<span>' + escapeHtml(resolved.relativeLabel) + '</span>' +
-                '</span>' +
-                typeBadge +
-              '</div>' +
-              '<div class="text-sm font-bold text-[var(--sp-ink)] flex items-center gap-2 flex-wrap">' +
-                '<span class="font-mono text-xs px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-purple-700 dark:text-purple-300">' + escapeHtml(resolved.codigo) + '</span>' +
-                '<span>' + escapeHtml(resolved.nombre) + '</span>' +
-                '<span class="text-xs font-medium text-[var(--sp-ink-3)]">• ' + escapeHtml(s.dayName || '') + ' ' + escapeHtml(s.dateFormatted || formatDateShortEs(s.fecha)) + ' (' + escapeHtml(s.startTime || '--:--') + ' - ' + escapeHtml(s.endTime || '--:--') + ')</span>' +
-              '</div>' +
-              '<div class="text-xs text-[var(--sp-ink-2)] flex items-center gap-3 flex-wrap">' +
-                '<span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-600"></i> <strong>Ambiente:</strong> ' + escapeHtml(req.ambiente || s.classroom || 'Por confirmar') + '</span>' +
-                '<span>•</span>' +
-                '<span><strong>Sesión #' + escapeHtml(s.number || 1) + ' (Sem ' + escapeHtml(s.week || 1) + '):</strong> ' + escapeHtml(s.tema || s.unidadTematica || 'Contenido programado') + '</span>' +
-              '</div>' +
-              '<p class="text-[11px] text-[var(--sp-ink-3)]">' + escapeHtml(contextSubtitle) + '</p>' +
+            '<div class="flex items-center gap-2 flex-wrap text-sm">' +
+              '<span class="font-mono text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[var(--sp-purple-dark)]">' + escapeHtml(resolved.codigo) + '</span>' +
+              '<span class="font-semibold text-[var(--sp-ink)]">' + escapeHtml(resolved.nombre) + '</span>' +
+              '<span class="text-xs text-[var(--sp-ink-3)]">· ' + timeAndRoom + '</span>' +
+              switcherHtml +
             '</div>' +
           '</div>' +
-          actionButtonsHtml +
+          '<div class="flex items-center gap-2 flex-wrap flex-shrink-0">' +
+            togglePrepBtnHtml +
+            '<button type="button" onclick="window.openNextSessionPlan(\'' + escapeHtml(resolved.materiaKey) + '\', \'' + planTypeArg + '\', ' + planIdxArg + ')" ' +
+              'class="text-xs font-medium text-[var(--sp-purple-dark)] hover:underline px-2 py-1 cursor-pointer bg-transparent border-0">' +
+              'Ver plan' +
+            '</button>' +
+            '<button type="button" onclick="window.openNextSessionAttendance(\'' + escapeHtml(resolved.materiaKey) + '\')" ' +
+              'class="sp-btn sp-btn--primary sp-btn--sm">' +
+              '<span>Ir a lista y control</span>' +
+              '<i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>' +
+            '</button>' +
+          '</div>' +
         '</div>' +
-        '<div class="p-4 space-y-3">' +
-          bodyHtml +
-          (metaFooterParts.length > 0
-            ? '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">' + metaFooterParts.join('') + '</div>'
-            : '') +
-          switcherHtml +
-        '</div>' +
+        incompletePromptHtml +
+        prepPanelHtml +
       '</div>'
     );
   }
@@ -1265,6 +1261,7 @@
     resolveNextSessionForSubject: resolveNextSessionForSubject,
     resolveGlobalNextSessionForTeacher: resolveGlobalNextSessionForTeacher,
     buildNextSessionCardHtml: buildNextSessionCardHtml,
+    toggleNextSessionPrep: toggleNextSessionPrep,
     toggleNextSessionChecklistItem: toggleNextSessionChecklistItem,
     selectDashboardReminderMateria: selectDashboardReminderMateria,
     refreshDocenteNextSessionAlerts: refreshDocenteNextSessionAlerts,

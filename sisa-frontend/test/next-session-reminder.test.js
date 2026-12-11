@@ -229,3 +229,61 @@ test('collectPlanRecursosDidacticos deduplicates across plan fields', () => {
   });
   assert.deepEqual(list, ['Pizarra acrílica', 'Proyector multimedia', 'Guía impresa', 'Router Cisco', 'Cables UTP']);
 });
+
+test('buildNextSessionCardHtml renders quiet unitepc-pro collapsible cards for dashboard and carpeta', () => {
+  const resolved = {
+    materiaKey: 'SIS-213',
+    codigo: 'SIS-213',
+    nombre: 'Redes de Computadoras',
+    relativeLabel: 'Hoy • 14:00',
+    session: {
+      number: 10,
+      week: 5,
+      fecha: '2026-12-11',
+      dateFormatted: '11/12/2026',
+      dayName: 'Viernes',
+      startTime: '14:00',
+      endTime: '16:15',
+      tipoClase: 'PRACTICA',
+      comision: 'PL-01',
+      classroom: 'Lab Redes 2',
+      tema: 'Configuración OSPF'
+    },
+    requirements: {
+      hasPlan: true,
+      isIncomplete: false,
+      planType: 'PRACTICO',
+      planSheetIndex: 2,
+      materiales: ['Guía N° 5'],
+      equipos: ['Router Cisco', 'Switch'],
+      recursos: [],
+      instrumentos: ['Lista de cotejo'],
+      bibliografia: [],
+      actividadesResumen: '',
+      ambiente: 'Lab Redes 2'
+    }
+  };
+
+  const dashHtml = reminder.buildNextSessionCardHtml(resolved, {
+    variant: 'dashboard',
+    allUpcoming: [
+      resolved,
+      { materiaKey: 'SIS-113', codigo: 'SIS-113', nombre: 'Programación I', relativeLabel: 'Mañana • 08:00' }
+    ]
+  });
+
+  assert.match(dashHtml, /border-l-\[3px\] border-l-\[var\(--sp-purple\)\]/);
+  assert.match(dashHtml, /4 elementos por llevar/);
+  assert.match(dashHtml, /Ver lista de preparación/);
+  assert.match(dashHtml, /data-prep-panel class="hidden/);
+  assert.match(dashHtml, /Ir a lista y control/);
+  assert.match(dashHtml, /selectDashboardReminderMateria/);
+  assert.match(dashHtml, /toggleNextSessionChecklistItem/);
+
+  const carpetaHtml = reminder.buildNextSessionCardHtml(resolved, { variant: 'carpeta' });
+  assert.match(carpetaHtml, /Próxima sesión:/);
+  assert.match(carpetaHtml, /4 elementos por llevar/);
+  assert.match(carpetaHtml, /Ver lista de preparación/);
+  assert.match(carpetaHtml, /data-prep-panel class="hidden/);
+  assert.match(carpetaHtml, /Editar plan/);
+});

@@ -1,0 +1,64 @@
+$sp-purple:         #7B47B8;
+$sp-purple-dark:    #5C2E94;
+$sp-purple-light:   #9B6FD0;
+$sp-purple-soft:    #F0E9F8;
+$sp-purple-tint:    rgba(123, 71, 184, 0.08);
+
+$sp-teal:           #1F9FAD;
+$sp-teal-dark:      #157985;
+$sp-teal-light:     #4FBCC8;
+$sp-teal-soft:      #E0F2F4;
+$sp-teal-tint:      rgba(31, 159, 173, 0.08);
+
+$sp-success:        #10B981;
+$sp-warning:        #F59E0B;
+$sp-danger:         #EF4444;
+
+$sidebar-width:           240px;
+$sidebar-collapsed-width: 76px;
+$topbar-height:           60px;
+
+$font-display: 'Geist', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+$font-body:    'Geist', 'Inter', system-ui, sans-serif;
+$font-mono:    'Geist Mono', 'JetBrains Mono', ui-monospace, monospace;
+
+$fs-xs:    0.6875rem;
+$fs-sm:    0.8125rem;
+$fs-base:  0.875rem;
+$fs-md:    0.9375rem;
+$fs-lg:    1.0625rem;
+$fs-xl:    1.25rem;
+$fs-2xl:   1.625rem;
+$fs-3xl:   2rem;
+
+$fw-normal:   400;
+$fw-medium:   500;
+$fw-semibold: 600;
+$fw-bold:     700;
+
+$sp-1: 0.25rem;
+$sp-2: 0.5rem;
+$sp-3: 0.75rem;
+$sp-4: 1rem;
+$sp-5: 1.25rem;
+$sp-6: 1.5rem;
+$sp-8: 2rem;
+$sp-10: 2.5rem;
+$sp-12: 3rem;
+
+$radius-sm:   6px;
+$radius-md:   10px;
+$radius-lg:   14px;
+$radius-xl:   18px;
+$radius-full: 9999px;
+
+$ease-out:      cubic-bezier(0.16, 0.84, 0.44, 1);
+$ease-in-out:   cubic-bezier(0.65, 0, 0.35, 1);
+$duration-fast: 150ms;
+$duration-base: 250ms;
+$duration-slow: 400ms;
+
+$z-sidebar: 100;
+$z-topbar:  90;
+$z-overlay: 99;
+$z-modal:   200;

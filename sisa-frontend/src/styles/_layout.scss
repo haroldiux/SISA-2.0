@@ -1,0 +1,276 @@
+scu-root {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html {
+  transition: background-color $duration-base $ease-out, color $duration-base $ease-out;
+}
+
+body {
+  font-family: $font-body;
+  background-color: var(--sp-bg);
+  color: var(--sp-ink);
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+input[type="text"],
+input[type="date"],
+input[type="time"],
+input[type="number"],
+input[type="password"],
+input[type="email"],
+input[type="search"],
+textarea,
+select {
+  font-family: inherit;
+  transition: border-color $duration-fast $ease-out, box-shadow $duration-fast $ease-out, background-color $duration-fast $ease-out;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--sp-purple) !important;
+  box-shadow: var(--sp-shadow-purple) !important;
+}
+
+textarea {
+  overflow-y: hidden !important;
+  resize: none !important;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--sp-border-strong);
+  border-radius: $radius-full;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--sp-ink-4);
+}
+
+#global-sidebar {
+  transition: width $duration-base $ease-out;
+
+  &.sidebar-collapsed {
+    width: var(--sidebar-collapsed-width) !important;
+
+    .sidebar-item-label,
+    .sidebar-label-wrap,
+    .sidebar-badge-wrap,
+    .sidebar-security-card,
+    #global-sidebar-carpeta-context {
+      display: none !important;
+    }
+
+    .global-nav-btn {
+      justify-content: center !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+
+      i {
+        margin: 0 auto;
+      }
+    }
+
+    #sidebar-collapse-btn {
+      margin: 0 auto;
+    }
+  }
+}
+
+.global-nav-btn.active {
+  background-color: var(--sp-purple-soft) !important;
+  color: var(--sp-purple-dark) !important;
+}
+
+.sp-topbar {
+  background-color: var(--sp-bg);
+  border-bottom: 1px solid var(--sp-border);
+}
+
+#view-login,
+#view-change-password {
+  font-family: $font-body;
+
+  input::placeholder {
+    color: var(--sp-ink-4);
+    font-size: 0.75rem;
+  }
+}
+
+.login-bg-arc {
+  position: absolute;
+  bottom: -6rem;
+  right: -6rem;
+  width: 500px;
+  height: 500px;
+  pointer-events: none;
+  opacity: 0.4;
+  z-index: 0;
+
+  .dark &,
+  [data-theme='dark'] & {
+    opacity: 0.1;
+  }
+}
+
+.rule-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+@keyframes sp-card-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+#view-login .bg-white,
+#view-change-password .bg-white,
+#view-login .dark\:bg-slate-900,
+#view-change-password .dark\:bg-slate-900 {
+  animation: sp-card-enter 220ms $ease-out both;
+}
+
+@keyframes sp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sp-fade {
+  animation: sp-fade-up $duration-slow $ease-out both;
+}
+
+.sp-fade--d1 {
+  animation-delay: 80ms;
+}
+
+.sp-fade--d2 {
+  animation-delay: 160ms;
+}
+
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 0;
+  }
+
+  html,
+  body,
+  app-root,
+  scu-root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: 'Times New Roman', Times, serif !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  #sp-shell,
+  .sp-shell,
+  #view-login,
+  #view-change-password,
+  #modal-container,
+  #modal-register-user,
+  #toast-container,
+  header,
+  aside,
+  main,
+  .no-print {
+    display: none !important;
+  }
+
+  #print-official-folder-container {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-page {
+    display: block !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    position: relative !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    margin-bottom: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  table,
+  th,
+  td,
+  div {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  th,
+  td {
+    border-color: #000000 !important;
+  }
+}
+
+.print-header {
+  display: none;
+}

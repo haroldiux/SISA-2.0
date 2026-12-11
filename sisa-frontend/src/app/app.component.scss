@@ -1,5 +1,6 @@
-// Root component styles
 :host {
   display: block;
   min-height: 100vh;
+  background-color: var(--sp-bg);
+  color: var(--sp-ink);
 }
