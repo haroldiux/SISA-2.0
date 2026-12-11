@@ -8144,65 +8144,65 @@ document.addEventListener('change', (e) => {
       const cCode = (cc || '').toUpperCase();
       if (cCode.includes('SIS')) {
         if (has('INTRODUCCIÓN A LAS CIENCIAS') || has('CIENCIAS DE LA COMPUTACIÓN')) codes.push('SIS-116');
-        else if (has('CALCULO I') && !has('II')) codes.push('SIS-111');
-        else if (has('FÍSICA I') && !has('II')) codes.push('SIS-112');
-        else if (has('PROGRAMACIÓN I') && !has('II') && !has('III')) codes.push('SIS-113');
-        else if (has('ÁLGEBRA') && !has('LINEAL')) codes.push('SIS-114');
-        else if (has('INGLÉS TÉCNICO I') && !has('II') && !has('III') && !has('IV')) codes.push('SIS-115');
-        else if (has('CALCULO II')) codes.push('SIS-121');
-        else if (has('FÍSICA II')) codes.push('SIS-122');
-        else if (has('PROGRAMACIÓN II') && !has('III')) codes.push('SIS-123');
-        else if (has('ÁLGEBRA LINEAL')) codes.push('SIS-124');
-        else if (has('INGLÉS TÉCNICO II') && !has('III')) codes.push('SIS-125');
+        else if (has('TALLER DE PROGRAMACIÓN III')) codes.push('SIS-226');
+        else if (has('TALLER DE PROGRAMACIÓN II')) codes.push('SIS-216');
         else if (has('TALLER DE PROGRAMACIÓN I') && !has('II') && !has('III')) codes.push('SIS-126');
+        else if (has('TALLER DE INGENIERÍA DE SOFTWARE') || has('TALLER DE INGENIERIA')) codes.push('SIS-423');
+        else if (has('TALLER DE SIMULACIÓN DE SISTEMAS') || has('SIMULACIÓN') || has('SIMULACION')) codes.push('SIS-415');
+        else if (has('TALLER DE REDES')) codes.push('SIS-325');
+        else if (has('TALLER DE TITULACIÓN') || has('TITULACION')) codes.push('SIS-421');
+        else if (has('CALCULO II')) codes.push('SIS-121');
+        else if (has('CALCULO I') && !has('II')) codes.push('SIS-111');
+        else if (has('FÍSICA II')) codes.push('SIS-122');
+        else if (has('FÍSICA I') && !has('II')) codes.push('SIS-112');
+        else if (has('PROGRAMACIÓN III') && !has('TALLER')) codes.push('SIS-213');
+        else if (has('PROGRAMACIÓN II') && !has('III') && !has('TALLER')) codes.push('SIS-123');
+        else if (has('PROGRAMACIÓN I') && !has('II') && !has('III') && !has('TALLER') && !has('ALGORITMOS')) codes.push('SIS-113');
+        else if (has('ÁLGEBRA LINEAL')) codes.push('SIS-124');
+        else if (has('ÁLGEBRA') && !has('LINEAL')) codes.push('SIS-114');
+        else if (has('INGLÉS TÉCNICO IV')) codes.push('SIS-225');
+        else if (has('INGLÉS TÉCNICO III')) codes.push('SIS-215');
+        else if (has('INGLÉS TÉCNICO II') && !has('III')) codes.push('SIS-125');
+        else if (has('INGLÉS TÉCNICO I') && !has('II') && !has('III') && !has('IV')) codes.push('SIS-115');
         else if (has('DISPOSITIVOS ELECTRÓNICOS')) codes.push('SIS-127');
         else if (has('ECUACIONES DIFERENCIALES')) codes.push('SIS-211');
         else if (has('SISTEMAS DIGITALES')) codes.push('SIS-212');
-        else if (has('PROGRAMACIÓN III')) codes.push('SIS-213');
         else if (has('PROBABILIDAD') || has('PROBALIDAD')) codes.push('SIS-214');
-        else if (has('INGLÉS TÉCNICO III')) codes.push('SIS-215');
-        else if (has('TALLER DE PROGRAMACIÓN II')) codes.push('SIS-216');
         else if (has('ÉTICA') || has('DERECHO INFORMÁTICO')) codes.push('SIS-217');
         else if (has('MÉTODOS NUMÉRICOS')) codes.push('SIS-221');
         else if (has('REDACCIÓN') || has('INTERCULTURALIDAD')) codes.push('SIS-222');
         else if (has('SISTEMAS OPERATIVOS')) codes.push('SIS-223');
+        else if (has('CONCEPTOS AVANZADOS DE BASE DE DATOS')) codes.push('SIS-317');
         else if (has('DISEÑO DE BASE DE DATOS') || (has('BASE DE DATOS') && !has('AVANZADOS'))) codes.push('SIS-224');
-        else if (has('INGLÉS TÉCNICO IV')) codes.push('SIS-225');
-        else if (has('TALLER DE PROGRAMACIÓN III')) codes.push('SIS-226');
         else if (has('DISEÑO GRÁFICO') || has('INFORMACIÓN GEOGRÁFICA')) codes.push('SIS-227');
         else if (has('INVESTIGACIÓN OPERATIVA')) codes.push('SIS-311');
         else if (has('MICROCONTROLADORES')) codes.push('SIS-312');
         else if (has('ARQUITECTURA DE NUEVAS')) codes.push('SIS-313');
+        else if (has('ANÁLISIS DE SISTEMAS II')) codes.push('SIS-323');
         else if (has('ANÁLISIS DE SISTEMAS I') && !has('II')) codes.push('SIS-314');
         else if (has('INFORMÁTICA FORENSE')) codes.push('SIS-315');
         else if (has('REDES Y COMUNICACIÓNES') || has('REDES Y COMUNICACIONES')) codes.push('SIS-316');
-        else if (has('CONCEPTOS AVANZADOS DE BASE DE DATOS')) codes.push('SIS-317');
         else if (has('ROBÓTICA')) codes.push('SIS-321');
         else if (has('INFRAESTRUCTURA TECNOLÓGICA')) codes.push('SIS-322');
-        else if (has('ANÁLISIS DE SISTEMAS II')) codes.push('SIS-323');
         else if (has('INGENIERÍA DE MÉTODOS') || has('REINGENIERÍA')) codes.push('SIS-324');
-        else if (has('TALLER DE REDES')) codes.push('SIS-325');
         else if (has('LENGUAJES DE PROGRAMACIÓN')) codes.push('SIS-326');
         else if (has('MÉTODOS Y TÉCNICAS DE INVESTIGACIÓN')) codes.push('SIS-411');
         else if (has('REDES NEURONALES') || has('INTELIGENCIA ARTIFICIAL')) codes.push('SIS-412');
         else if (has('TELECOMUNICACIONES')) codes.push('SIS-413');
         else if (has('INGENIERÍA DE SOFTWARE') && !has('TALLER')) codes.push('SIS-414');
-        else if (has('TALLER DE SIMULACIÓN DE SISTEMAS') || has('SIMULACIÓN') || has('SIMULACION')) codes.push('SIS-415');
         else if (has('MÉTODO DE DESARROLLO DE SOFTWARE') || has('METODOS DE DESARROLLO')) codes.push('SIS-416');
-        else if (has('TALLER DE TITULACIÓN') || has('TITULACION')) codes.push('SIS-421');
         else if (has('GESTIÓN ESTRATÉGICA DE EMPRESAS') || has('GESTION ESTRATEGICA')) codes.push('SIS-422');
-        else if (has('TALLER DE INGENIERÍA DE SOFTWARE') || has('TALLER DE INGENIERIA')) codes.push('SIS-423');
         else if (has('PRÁCTICA PRE-PROFESIONAL') || has('PRACTICA PRE-PROFESIONAL') || has('PREPROFESIONAL')) codes.push('SIS-424');
         else if (has('GESTIÓN DE CALIDAD ESTRATÉGICA') || has('GESTION DE CALIDAD')) codes.push('SIS-425');
         else if (has('INGENIERÍA ECONÓMICA') || has('INGENIERIA ECONOMICA')) codes.push('SIS-314');
       } else if (cCode.includes('ELE')) {
         if (has('CALCULO I') && !has('II')) codes.push('ELC-111');
         else if (has('ALGEBRA I') || has('ÁLGEBRA I')) codes.push('ELC-114');
-        else if (has('PROGRAMACIÓN I') && !has('II') && !has('III')) codes.push('ELC-113');
-        else if (has('PROGRAMACIÓN II') && !has('III')) codes.push('ELC-123');
-        else if (has('PROGRAMACIÓN III')) codes.push('ELC-213');
-        else if (has('CIRCUITOS ELECTRONICOS I')) codes.push('ELC-214');
+        else if (has('PROGRAMACIÓN III') && !has('TALLER')) codes.push('ELC-213');
+        else if (has('PROGRAMACIÓN II') && !has('III') && !has('TALLER')) codes.push('ELC-123');
+        else if (has('PROGRAMACIÓN I') && !has('II') && !has('III') && !has('TALLER')) codes.push('ELC-113');
         else if (has('CIRCUITOS ELECTRONICOS II')) codes.push('ELC-222');
+        else if (has('CIRCUITOS ELECTRONICOS I') && !has('II')) codes.push('ELC-214');
         else if (has('CAMPOS ELECTROMAGNETICOS')) codes.push('ELC-312');
         else if (has('ELECTRONICA II')) codes.push('ELC-313');
         else if (has('ANALISIS NUMERICO I')) codes.push('ELC-311');
@@ -8217,9 +8217,9 @@ document.addEventListener('change', (e) => {
         else if (has('DISEÑO REFUERZO SONORO')) codes.push('SON-315');
         else if (has('DISEÑO E INSTALACIÓN DE SISTEMAS LINE ARRAY')) codes.push('SON-415');
         else if (has('SONIDO EN VIVO ANALÓGICO')) codes.push('SON-215');
-        else if (has('PROGRAMACIÓN I') && !has('II') && !has('III')) codes.push('SON-113');
-        else if (has('PROGRAMACIÓN II') && !has('III')) codes.push('SON-123');
-        else if (has('PROGRAMACIÓN III')) codes.push('SON-213');
+        else if (has('PROGRAMACIÓN III') && !has('TALLER')) codes.push('SON-213');
+        else if (has('PROGRAMACIÓN II') && !has('III') && !has('TALLER')) codes.push('SON-123');
+        else if (has('PROGRAMACIÓN I') && !has('II') && !has('III') && !has('TALLER')) codes.push('SON-113');
       } else if (cCode.includes('IBI') || cCode.includes('BIO')) {
         if (has('INTRODUCCIÓN A LA INFORMÁTICA')) codes.push('IBI-114');
         else if (has('INFORMÁTICA') && !has('INTRODUCCIÓN')) codes.push('IBI-124');
@@ -10220,29 +10220,46 @@ document.addEventListener('change', (e) => {
 
     // 3. Instant Cache Load (0ms flash)
     const cacheKey = `sisa_cache_supervision_groups_${activeSedeCode}_${cCode}`;
+    const coursesCacheKey = `sisa_cache_supervision_courses_${activeSedeCode}_${cCode}`;
     const cachedDataStr = localStorage.getItem(cacheKey);
+    const cachedCoursesStr = localStorage.getItem(coursesCacheKey);
     let rawGroups = null;
+    let seaCourses = null;
 
     if (cachedDataStr) {
       try {
         rawGroups = JSON.parse(cachedDataStr);
       } catch (e) {}
     }
-
-    if (rawGroups && Array.isArray(rawGroups) && rawGroups.length > 0) {
-      window.processAndRenderSupervisionData(rawGroups, careerInfo);
+    if (cachedCoursesStr) {
+      try {
+        seaCourses = JSON.parse(cachedCoursesStr);
+      } catch (e) {}
     }
 
-    // 4. Live Fetch from Gateway
+    if (rawGroups && Array.isArray(rawGroups) && rawGroups.length > 0) {
+      window.processAndRenderSupervisionData(rawGroups, careerInfo, null, seaCourses);
+    }
+
+    // 4. Live Fetch from Gateway (groups + canonical SEA courses catalog)
     try {
-      const url = `/api/v1/catalogo-academico/groups?term=2-2026&branchOfficeId=${branchId}&careerId=${careerUuid}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const liveGroups = await res.json();
+      const groupsUrl = `/api/v1/catalogo-academico/groups?term=2-2026&branchOfficeId=${branchId}&careerId=${careerUuid}`;
+      const coursesUrl = `/api/v1/catalogo-academico/courses?branchOfficeCode=${encodeURIComponent(activeSedeCode)}&careerCode=${encodeURIComponent(cCode)}`;
+      const [groupsRes, coursesRes] = await Promise.allSettled([fetch(groupsUrl), fetch(coursesUrl)]);
+
+      if (coursesRes.status === 'fulfilled' && coursesRes.value.ok) {
+        const liveCourses = await coursesRes.value.json();
+        if (Array.isArray(liveCourses) && liveCourses.length > 0) {
+          seaCourses = liveCourses;
+          localStorage.setItem(coursesCacheKey, JSON.stringify(liveCourses));
+        }
+      }
+      if (groupsRes.status === 'fulfilled' && groupsRes.value.ok) {
+        const liveGroups = await groupsRes.value.json();
         if (Array.isArray(liveGroups) && liveGroups.length > 0) {
           rawGroups = liveGroups;
           localStorage.setItem(cacheKey, JSON.stringify(liveGroups));
-          window.processAndRenderSupervisionData(liveGroups, careerInfo);
+          window.processAndRenderSupervisionData(liveGroups, careerInfo, null, seaCourses);
         }
       }
     } catch (err) {
@@ -10269,7 +10286,7 @@ document.addEventListener('change', (e) => {
           });
           const targetGroups = rawGroups || (cachedDataStr ? JSON.parse(cachedDataStr) : null);
           if (targetGroups && Array.isArray(targetGroups)) {
-            window.processAndRenderSupervisionData(targetGroups, careerInfo, pacList);
+            window.processAndRenderSupervisionData(targetGroups, careerInfo, pacList, seaCourses);
           }
         }
       }
@@ -10278,23 +10295,87 @@ document.addEventListener('change', (e) => {
     }
   };
 
-  window.processAndRenderSupervisionData = function(rawGroups, careerInfo, pacList) {
+  window.processAndRenderSupervisionData = function(rawGroups, careerInfo, pacList, seaCourses = null) {
     const container = document.getElementById('supervision-semesters-container');
     if (!container) return;
 
     const maxSemesters = careerInfo.maxSem || ((careerInfo.code === 'CARMED' || careerInfo.code === 'MED' || careerInfo.code === 'CARODO' || careerInfo.code === 'CARVET' || careerInfo.code === 'CARBYF') ? 10 : 8);
     const carPrefix = careerInfo.prefix || (careerInfo.code.startsWith('CAR') ? careerInfo.code.substring(3) : careerInfo.code);
 
-    // 1. Aggregate groups into curricular courses
-    const coursesMap = {};
+    const normSubjectName = (v) => String(v || '')
+      .trim()
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ');
+    const isRealSeaCode = (v) => {
+      if (!v) return false;
+      const s = String(v).trim().toUpperCase();
+      if (!s || !s.includes('-') || s.startsWith('MAT-')) return false;
+      return !/^(TA|PA|PL|PR|PS|G)\d*-/i.test(s);
+    };
+    const stripCar = (c) => {
+      const u = String(c || '').trim().toUpperCase();
+      return (u.startsWith('CAR') && u.length > 3) ? u.substring(3) : u;
+    };
+    const matchesCareerAlias = (groupCareer, targetCareer) => {
+      if (!groupCareer || !targetCareer) return true;
+      const gU = String(groupCareer).trim().toUpperCase();
+      const tU = String(targetCareer).trim().toUpperCase();
+      if (!gU || gU === 'GENERAL' || !tU) return true;
+      return gU === tU || stripCar(gU) === stripCar(tU);
+    };
 
-    rawGroups.forEach(g => {
-      const courseName = (g.courseName || g.name || 'Materia').trim();
+    // Index canonical SEA /courses catalog (preferring real non-MAT- codes)
+    const seaCourseBySyllabus = new Map();
+    const seaCourseByName = new Map();
+    if (Array.isArray(seaCourses)) {
+      const preferCourse = (map, key, c) => {
+        if (!key) return;
+        const prev = map.get(key);
+        if (!prev || (!isRealSeaCode(prev.code) && isRealSeaCode(c.code))) {
+          map.set(key, c);
+        }
+      };
+      seaCourses.forEach(c => {
+        if (!c || typeof c !== 'object') return;
+        if (c.careerCode && !matchesCareerAlias(c.careerCode, careerInfo.code)) return;
+        if (c.syllabusCourseId) preferCourse(seaCourseBySyllabus, String(c.syllabusCourseId).trim(), c);
+        if (c.id) preferCourse(seaCourseBySyllabus, String(c.id).trim(), c);
+        if (c.name) preferCourse(seaCourseByName, normSubjectName(c.name), c);
+      });
+    }
 
-      if (!coursesMap[courseName]) {
-        const sem = window.getCourseSemester(courseName, '', careerInfo.code, maxSemesters);
-        coursesMap[courseName] = {
-          courseName: courseName,
+    // 1. Aggregate groups into canonical curricular courses (preventing accent/case/MAT- splits)
+    let coursesMap = {};
+    const keyBySyllabusId = {};
+
+    (rawGroups || []).forEach(g => {
+      if (!g || typeof g !== 'object') return;
+      if (g.careerCode && !matchesCareerAlias(g.careerCode, careerInfo.code)) return;
+
+      const sylId = g.syllabusCourseId ? String(g.syllabusCourseId).trim() : '';
+      const rawName = (g.courseName || g.name || 'Materia').trim();
+      const rawNormName = normSubjectName(rawName);
+      const matchedSea = (sylId && seaCourseBySyllabus.get(sylId)) || (rawNormName && seaCourseByName.get(rawNormName)) || null;
+
+      const displayName = (matchedSea && matchedSea.name && String(matchedSea.name).trim()) || rawName;
+      const canonNameKey = normSubjectName(displayName) || rawNormName || 'MATERIA';
+      let mapKey = (sylId && keyBySyllabusId[sylId]) ? keyBySyllabusId[sylId] : canonNameKey;
+
+      if (!coursesMap[mapKey]) {
+        const candidateCode = (matchedSea && isRealSeaCode(matchedSea.code))
+          ? String(matchedSea.code).trim().toUpperCase()
+          : (isRealSeaCode(g.courseCode || g.code) ? String(g.courseCode || g.code).trim().toUpperCase() : '');
+        const seaSem = (matchedSea && matchedSea.semester != null && Number(matchedSea.semester) >= 1 && Number(matchedSea.semester) <= maxSemesters)
+          ? Number(matchedSea.semester)
+          : null;
+        const sem = seaSem || window.getCourseSemester(displayName, candidateCode, careerInfo.code, maxSemesters);
+        coursesMap[mapKey] = {
+          courseName: displayName,
+          normName: canonNameKey,
+          syllabusCourseId: sylId || (matchedSea && matchedSea.syllabusCourseId) || '',
+          seaCourseCode: candidateCode,
           code: '',
           semester: sem,
           groups: [],
@@ -10307,11 +10388,14 @@ document.addEventListener('change', (e) => {
           totalHours: 4
         };
       }
+      if (sylId && !keyBySyllabusId[sylId]) {
+        keyBySyllabusId[sylId] = mapKey;
+      }
 
-      const course = coursesMap[courseName];
+      const course = coursesMap[mapKey];
       course.groups.push(g);
 
-      if (g.teacherName && !course.teachers.some(t => t.ci === g.teacherCi)) {
+      if (g.teacherName && !course.teachers.some(t => (g.teacherCi && t.ci === g.teacherCi) || (!g.teacherCi && t.name === g.teacherName))) {
         course.teachers.push({
           name: g.teacherName,
           ci: g.teacherCi || ''
@@ -10334,19 +10418,67 @@ document.addEventListener('change', (e) => {
       if (g.classroom) course.classrooms.add(g.classroom);
     });
 
-    // 2. Assign clean official codes and balance semesters
+    // 2. Two-pass collision-free canonical code assignment (SEA code -> curriculum code -> free sequential code)
+    const usedCodes = new Set();
     const semCounters = {};
     for (let s = 1; s <= maxSemesters; s++) semCounters[s] = 0;
 
     Object.values(coursesMap).forEach(course => {
       const sem = Math.min(Math.max(course.semester || 1, 1), maxSemesters);
       course.semester = sem;
-      semCounters[sem] = (semCounters[sem] || 0) + 1;
-      const explicitCode = (typeof window.resolveOfficialCourseCode === 'function')
-        ? window.resolveOfficialCourseCode(course.courseName, [careerInfo.code], sem, semCounters[sem])
-        : '';
-      course.code = (explicitCode && explicitCode.includes('-')) ? explicitCode.split('/')[0].trim() : `${carPrefix}-${sem}${String(semCounters[sem]).padStart(2, '0')}`;
+      let resolved = '';
+      if (isRealSeaCode(course.seaCourseCode)) {
+        resolved = course.seaCourseCode;
+      } else if (typeof window.resolveOfficialCourseCode === 'function') {
+        const explicitCode = window.resolveOfficialCourseCode(course.courseName, [careerInfo.code]);
+        if (explicitCode && explicitCode.includes('-')) {
+          resolved = explicitCode.split('/')[0].trim().toUpperCase();
+        }
+      }
+      if (resolved) {
+        course.code = resolved;
+        usedCodes.add(resolved);
+      }
     });
+
+    Object.values(coursesMap).forEach(course => {
+      if (course.code) return;
+      const sem = course.semester;
+      let candidate = '';
+      do {
+        semCounters[sem] = (semCounters[sem] || 0) + 1;
+        candidate = `${carPrefix}-${sem}${String(semCounters[sem]).padStart(2, '0')}`.toUpperCase();
+      } while (usedCodes.has(candidate));
+      course.code = candidate;
+      usedCodes.add(candidate);
+    });
+
+    // Merge any residual duplicate entries that resolved to the exact same canonical code
+    const mergedByCode = {};
+    Object.values(coursesMap).forEach(course => {
+      const codeKey = String(course.code || '').toUpperCase();
+      if (!mergedByCode[codeKey]) {
+        mergedByCode[codeKey] = course;
+        return;
+      }
+      const existing = mergedByCode[codeKey];
+      const existingGroupIds = new Set(existing.groups.map(gr => gr.id).filter(Boolean));
+      course.groups.forEach(gr => {
+        if (!gr.id || !existingGroupIds.has(gr.id)) {
+          existing.groups.push(gr);
+          if (gr.id) existingGroupIds.add(gr.id);
+        }
+      });
+      course.teachers.forEach(t => {
+        if (!existing.teachers.some(et => (t.ci && et.ci === t.ci) || (!t.ci && et.name === t.name))) {
+          existing.teachers.push(t);
+        }
+      });
+      course.shifts.forEach(sh => existing.shifts.add(sh));
+      course.classrooms.forEach(cl => existing.classrooms.add(cl));
+      if (course.isCommon) existing.isCommon = true;
+    });
+    coursesMap = mergedByCode;
 
     // Resolve common subjects and with which careers they are shared
     Object.values(coursesMap).forEach(course => {
@@ -10902,9 +11034,16 @@ document.addEventListener('change', (e) => {
     const hideUnassigned = !!window.__SUPERVISION_HIDE_UNASSIGNED__;
     const docTab = window.__SUPERVISION_DOC_TAB__ || 'TODOS';
 
+    const normSearchText = (val) => String(val || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    const normQuery = normSearchText(searchQuery);
+
     const html = Object.keys(data.semesters).map(semKey => {
       const sem = data.semesters[semKey];
-      const isExpanded = !!window.__SUPERVISION_EXPANDED_SEMESTERS__[sem.number];
+      const isExpanded = Boolean(normQuery) || !!window.__SUPERVISION_EXPANDED_SEMESTERS__[sem.number];
 
       // Filter courses
       const filteredCourses = sem.courses.filter(c => {
@@ -10913,12 +11052,12 @@ document.addEventListener('change', (e) => {
         if (filter === 'EN_REVISION' && c.status !== 'EN_REVISION' && c.status !== 'PENDIENTE') return false;
         if (filter === 'OBSERVADO' && c.status !== 'OBSERVADO') return false;
 
-        // Search text
-        if (searchQuery) {
-          const teacherName = (c.teachers && c.teachers[0] ? c.teachers[0].name : '').toLowerCase();
-          const code = (c.code || '').toLowerCase();
-          const name = (c.courseName || '').toLowerCase();
-          if (!code.includes(searchQuery) && !name.includes(searchQuery) && !teacherName.includes(searchQuery)) {
+        // Search text (accent-insensitive across code, course name, and all assigned teachers)
+        if (normQuery) {
+          const code = normSearchText(c.code);
+          const name = normSearchText(c.courseName);
+          const teacherMatch = Array.isArray(c.teachers) && c.teachers.some(t => normSearchText(t && t.name).includes(normQuery));
+          if (!code.includes(normQuery) && !name.includes(normQuery) && !teacherMatch) {
             return false;
           }
         }
@@ -10930,9 +11069,11 @@ document.addEventListener('change', (e) => {
         return true;
       });
 
-      if (filteredCourses.length === 0 && (filter !== 'ALL' || searchQuery || hideUnassigned)) {
+      if (filteredCourses.length === 0 && (filter !== 'ALL' || normQuery || hideUnassigned)) {
         return '';
       }
+
+      const displayCount = (filter !== 'ALL' || normQuery || hideUnassigned) ? filteredCourses.length : sem.courses.length;
 
       // Calculate total hours in semester
       const totalHours = filteredCourses.reduce((acc, curr) => acc + (curr.totalHours || 4), 0);
@@ -10961,7 +11102,7 @@ document.addEventListener('change', (e) => {
                 <div>
                   <h3 class="text-sm font-black text-slate-900 dark:text-white">${sem.number}º Semestre</h3>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    ${sem.courses.length} asignaturas · ${sem.courses.length} registros por grupo · ${totalHours} horas
+                    ${displayCount} asignaturas · ${displayCount} registros por grupo · ${totalHours} horas
                   </p>
                 </div>
               </div>
@@ -10989,7 +11130,7 @@ document.addEventListener('change', (e) => {
               <div>
                 <h3 class="text-sm font-black text-slate-900 dark:text-white">${sem.number}º Semestre</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  ${sem.courses.length} asignaturas · ${sem.courses.length} registros por grupo · ${totalHours} horas
+                  ${displayCount} asignaturas · ${displayCount} registros por grupo · ${totalHours} horas
                 </p>
               </div>
             </div>
@@ -11327,7 +11468,11 @@ document.addEventListener('change', (e) => {
       `;
     }).join('');
 
-    container.innerHTML = html;
+    container.innerHTML = html || `
+      <div class="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs font-medium">
+        No se encontraron asignaturas que coincidan con el filtro aplicado.
+      </div>
+    `;
     if (window.lucide) window.lucide.createIcons();
   };
 
@@ -11845,10 +11990,10 @@ document.addEventListener('change', (e) => {
 
     const coursesToRender = allCourses.filter(c => {
       if (query) {
-        const teacherName = (c.teachers && c.teachers[0] && c.teachers[0].name) ? norm(c.teachers[0].name) : '';
+        const teacherMatch = Array.isArray(c.teachers) && c.teachers.some(t => norm(t && t.name).includes(query));
         const cCode = norm(c.code);
         const cName = norm(c.courseName || c.name);
-        if (!cCode.includes(query) && !cName.includes(query) && !teacherName.includes(query)) {
+        if (!cCode.includes(query) && !cName.includes(query) && !teacherMatch) {
           return false;
         }
       }

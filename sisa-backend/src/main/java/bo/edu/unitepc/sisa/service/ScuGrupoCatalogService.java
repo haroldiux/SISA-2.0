@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -220,14 +221,16 @@ public class ScuGrupoCatalogService {
         if (this.seaMateriaRepository != null) {
             for (SeaMateria m : this.seaMateriaRepository.findAll()) {
                 if (hasText(m.getId())) seaById.put(m.getId().trim(), m);
-                if (hasText(m.getSyllabusCourseId())) seaBySyllabus.putIfAbsent(m.getSyllabusCourseId().trim(), m);
+                if (hasText(m.getSyllabusCourseId())) {
+                    putPreferredSeaMateria(seaBySyllabus, m.getSyllabusCourseId().trim(), m);
+                }
                 if (hasText(m.getNombre())) {
                     String norm = normalizeName(m.getNombre());
-                    seaByName.putIfAbsent(norm, m);
+                    putPreferredSeaMateria(seaByName, norm, m);
                     if (hasText(m.getCarreraId()) && seaCareerCodeById.containsKey(m.getCarreraId().trim())) {
                         String cc = seaCareerCodeById.get(m.getCarreraId().trim());
                         for (String alias : ScuAccionCarreraService.resolveCarreraCodes(cc)) {
-                            seaByCareerAndName.putIfAbsent(alias + "::" + norm, m);
+                            putPreferredSeaMateria(seaByCareerAndName, alias + "::" + norm, m);
                         }
                     }
                 }
@@ -293,12 +296,23 @@ public class ScuGrupoCatalogService {
                                 List<CourseDto> gwCourses = this.gatewayClient.getCourses(bc, ck);
                                 if (gwCourses != null) {
                                     for (CourseDto c : gwCourses) {
-                                        if (hasText(c.syllabusCourseId())) gatewayCourseBySyllabus.putIfAbsent(c.syllabusCourseId().trim(), c);
-                                        if (hasText(c.id())) gatewayCourseBySyllabus.putIfAbsent(c.id().trim(), c);
+                                        if (hasText(c.syllabusCourseId())) {
+                                            putPreferredGatewayCourse(gatewayCourseBySyllabus, c.syllabusCourseId().trim(), c);
+                                        }
+                                        if (hasText(c.id())) {
+                                            putPreferredGatewayCourse(gatewayCourseBySyllabus, c.id().trim(), c);
+                                        }
                                         if (hasText(c.name())) {
                                             String nKey = normalizeName(c.name());
-                                            gatewayCourseByCareerAndName.putIfAbsent(gCar + "::" + nKey, c);
-                                            gatewayCourseByName.putIfAbsent(nKey, c);
+                                            for (String alias : ScuAccionCarreraService.resolveCarreraCodes(gCar)) {
+                                                putPreferredGatewayCourse(gatewayCourseByCareerAndName, alias + "::" + nKey, c);
+                                            }
+                                            if (hasText(c.careerCode())) {
+                                                for (String alias : ScuAccionCarreraService.resolveCarreraCodes(c.careerCode().trim().toUpperCase())) {
+                                                    putPreferredGatewayCourse(gatewayCourseByCareerAndName, alias + "::" + nKey, c);
+                                                }
+                                            }
+                                            putPreferredGatewayCourse(gatewayCourseByName, nKey, c);
                                         }
                                     }
                                 }
@@ -319,11 +333,22 @@ public class ScuGrupoCatalogService {
                 String normName = normalizeName(g.courseName());
                 SeaMateria matchedSea = hasText(g.syllabusCourseId()) ? seaBySyllabus.get(g.syllabusCourseId().trim()) : null;
                 if (matchedSea == null && hasText(normName)) {
-                    matchedSea = seaByCareerAndName.getOrDefault(gCareer + "::" + normName, seaByName.get(normName));
+                    matchedSea = seaByCareerAndName.get(gCareer + "::" + normName);
+                    if (matchedSea == null && "GENERAL".equals(gCareer)) {
+                        matchedSea = seaByName.get(normName);
+                    }
                 }
                 CourseDto matchedCourse = hasText(g.syllabusCourseId()) ? gatewayCourseBySyllabus.get(g.syllabusCourseId().trim()) : null;
                 if (matchedCourse == null && hasText(normName)) {
-                    matchedCourse = gatewayCourseByCareerAndName.getOrDefault(gCareer + "::" + normName, gatewayCourseByName.get(normName));
+                    matchedCourse = gatewayCourseByCareerAndName.get(gCareer + "::" + normName);
+                    if (matchedCourse == null) {
+                        CourseDto byName = gatewayCourseByName.get(normName);
+                        if (byName != null && ("GENERAL".equals(gCareer)
+                                || !hasText(byName.careerCode())
+                                || careersCompatible(gCareer, byName.careerCode()))) {
+                            matchedCourse = byName;
+                        }
+                    }
                 }
 
                 String matCode = null;
@@ -432,13 +457,24 @@ public class ScuGrupoCatalogService {
                     }
                 }
                 if (this.carreraRepository != null && this.asignaturaRepository != null) {
+                    Set<String> existingNames = new HashSet<>();
+                    Set<String> existingCodes = new HashSet<>();
+                    for (RawGroupCandidate r : rawItems) {
+                        existingCodes.add(r.materiaCodigo.toUpperCase());
+                        existingNames.add(normalizeName(r.materiaNombre));
+                    }
                     Optional<Carrera> carOpt = this.carreraRepository.findByCodigo(code);
                     if (carOpt.isPresent()) {
                         List<Asignatura> asigs = this.asignaturaRepository.findByCarreraId(carOpt.get().getId());
                         if (asigs != null) {
                             for (Asignatura a : asigs) {
+                                String aCod = a.getCodigo() != null ? a.getCodigo().trim().toUpperCase() : "";
+                                String aNom = normalizeName(a.getNombre());
+                                if (existingCodes.contains(aCod) || (hasText(aNom) && existingNames.contains(aNom))) {
+                                    continue;
+                                }
                                 rawItems.add(new RawGroupCandidate(
-                                        a.getCodigo().toUpperCase(),
+                                        aCod,
                                         a.getNombre(),
                                         a.getSemestre() != null ? a.getSemestre() : 1,
                                         code,
@@ -459,10 +495,11 @@ public class ScuGrupoCatalogService {
             }
         }
 
-        // Deduplicate by (career + materiaCodigo + comision + docenteCi)
+        // Deduplicate by (canonicalCareer + materiaCodigo + comision + docenteCi)
         Map<String, RawGroupCandidate> deduped = new LinkedHashMap<>();
         for (RawGroupCandidate r : rawItems) {
-            String key = r.materiaCodigo + "::" + r.comision + "::" + (hasText(r.docenteCi) ? r.docenteCi : normalizeName(r.docenteNombre));
+            String carKey = canonicalCareerKey(r.carreraCodigo);
+            String key = carKey + "::" + r.materiaCodigo + "::" + r.comision + "::" + (hasText(r.docenteCi) ? r.docenteCi : normalizeName(r.docenteNombre));
             deduped.putIfAbsent(key, r);
         }
 
@@ -715,8 +752,61 @@ public class ScuGrupoCatalogService {
         return prefix + "-" + (tail.isEmpty() ? "GEN" : tail);
     }
 
+    public static boolean isRealCourseCode(String code) {
+        return hasText(code) && !code.trim().toUpperCase().startsWith("MAT-");
+    }
+
+    /**
+     * Builds a map from legacy synthetic {@code MAT-<syllabusPrefix>} / raw {@code syllabusCourseId}
+     * codes to the canonical SEA course code present in the resolved catalog.
+     */
+    public static Map<String, String> buildLegacyCodeAliasMap(List<GrupoDocenteCatalogItem> catalog) {
+        if (catalog == null || catalog.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> aliases = new HashMap<>();
+        for (GrupoDocenteCatalogItem g : catalog) {
+            if (g == null || !isRealCourseCode(g.materiaCodigo()) || !hasText(g.syllabusCourseId())) {
+                continue;
+            }
+            String canonical = g.materiaCodigo().trim().toUpperCase();
+            String sid = g.syllabusCourseId().trim();
+            String shortMat = "MAT-" + sid.substring(0, Math.min(10, sid.length())).toUpperCase();
+            aliases.putIfAbsent(shortMat, canonical);
+            aliases.putIfAbsent(sid.toUpperCase(), canonical);
+        }
+        return aliases;
+    }
+
+    private static void putPreferredSeaMateria(Map<String, SeaMateria> map, String key, SeaMateria candidate) {
+        if (!hasText(key) || candidate == null) return;
+        map.merge(key, candidate, (prev, next) ->
+                (!isRealCourseCode(prev.getCodigo()) && isRealCourseCode(next.getCodigo())) ? next : prev);
+    }
+
+    private static void putPreferredGatewayCourse(Map<String, CourseDto> map, String key, CourseDto candidate) {
+        if (!hasText(key) || candidate == null) return;
+        map.merge(key, candidate, (prev, next) ->
+                (!isRealCourseCode(prev.code()) && isRealCourseCode(next.code())) ? next : prev);
+    }
+
+    private static boolean careersCompatible(String careerA, String careerB) {
+        if (!hasText(careerA) || !hasText(careerB)) return false;
+        List<String> aliasesA = ScuAccionCarreraService.resolveCarreraCodes(careerA.trim().toUpperCase());
+        return aliasesA.contains(careerB.trim().toUpperCase());
+    }
+
+    private static String canonicalCareerKey(String careerCode) {
+        if (!hasText(careerCode)) return "GENERAL";
+        String u = careerCode.trim().toUpperCase();
+        return (u.startsWith("CAR") && u.length() > 3) ? u.substring(3) : u;
+    }
+
     private static String normalizeName(String raw) {
-        return raw == null ? "" : raw.trim().toUpperCase().replaceAll("\\s+", " ");
+        if (raw == null) return "";
+        String decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+        return decomposed.trim().toUpperCase().replaceAll("\\s+", " ");
     }
 
     private static String safeTrim(String s) {
