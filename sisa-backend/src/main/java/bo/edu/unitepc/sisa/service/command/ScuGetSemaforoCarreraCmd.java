@@ -296,6 +296,8 @@ public class ScuGetSemaforoCarreraCmd {
         long countSaberes = 0;
         long countInstrumentos = 0;
         int sesionesConDificultad = 0;
+        int temasFinalizadosCount = 0;
+        int temasConPreguntasCount = 0;
 
         if (!groupSegs.isEmpty()) {
             totalSesionesRegistradas = groupSegs.size();
@@ -308,6 +310,12 @@ public class ScuGetSemaforoCarreraCmd {
                 if (!Boolean.FALSE.equals(s.getSaberesCumplidos())) countSaberes++;
                 if (!Boolean.FALSE.equals(s.getInstrumentosCumplidos())) countInstrumentos++;
                 if (s.getMotivoDificultad() != null && !s.getMotivoDificultad().isBlank()) sesionesConDificultad++;
+                if (Boolean.TRUE.equals(s.getTemaFinalizado())) {
+                    temasFinalizadosCount++;
+                    if (s.tienePreguntasRegistradas()) {
+                        temasConPreguntasCount++;
+                    }
+                }
             }
             puntajeRealTotal = BigDecimal.valueOf(sumScore).setScale(2, RoundingMode.HALF_UP);
         } else if (agg != null && g.totalGruposMateria() == 1) {
@@ -322,6 +330,8 @@ public class ScuGetSemaforoCarreraCmd {
             countSaberes = agg.getCountSaberes() != null ? agg.getCountSaberes() : countDesarrollo;
             countInstrumentos = agg.getCountInstrumentos() != null ? agg.getCountInstrumentos() : countCierre;
             sesionesConDificultad = agg.getCountConDificultad() != null ? agg.getCountConDificultad().intValue() : 0;
+            temasFinalizadosCount = agg.getCountTemasFinalizados() != null ? agg.getCountTemasFinalizados().intValue() : 0;
+            temasConPreguntasCount = agg.getCountTemasConPreguntas() != null ? agg.getCountTemasConPreguntas().intValue() : 0;
         }
 
         boolean tienePlanClase = planesDb > 0;
@@ -396,6 +406,8 @@ public class ScuGetSemaforoCarreraCmd {
                 .sesionesConDificultadCount(sesionesConDificultad)
                 .accionesCarreraCount(accionesCount)
                 .escaladoReincidencia(escaladoReincidencia)
+                .temasFinalizadosCount(temasFinalizadosCount)
+                .temasConPreguntasCount(temasConPreguntasCount)
                 .build();
     }
 

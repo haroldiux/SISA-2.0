@@ -212,6 +212,10 @@ public class ScuReportesService {
                     : (acc.seguimiento != null ? acc.seguimiento.getTemaEjecutado() : null));
             row.put("estadoCumplimiento", acc.seguimiento != null && acc.seguimiento.getEstadoCumplimiento() != null
                     ? acc.seguimiento.getEstadoCumplimiento().name() : null);
+            row.put("temaFinalizado", acc.seguimiento != null && Boolean.TRUE.equals(acc.seguimiento.getTemaFinalizado()));
+            row.put("unidadFinalizada", acc.seguimiento != null ? acc.seguimiento.getUnidadFinalizada() : null);
+            row.put("preguntasCompletas", acc.seguimiento != null && acc.seguimiento.tienePreguntasRegistradas());
+            row.put("preguntasArchivoNombre", acc.seguimiento != null ? acc.seguimiento.getPreguntasArchivoNombre() : null);
             row.put("presentes", presentes);
             row.put("faltas", faltas);
             row.put("atrasos", atrasos);
@@ -338,6 +342,14 @@ public class ScuReportesService {
             segMap.put("interaccionSocial", Boolean.TRUE.equals(seguimiento.getInteraccionSocial()));
             segMap.put("internacionalizacion", Boolean.TRUE.equals(seguimiento.getInternacionalizacion()));
             segMap.put("investigacion", Boolean.TRUE.equals(seguimiento.getInvestigacion()));
+            segMap.put("temaFinalizado", Boolean.TRUE.equals(seguimiento.getTemaFinalizado()));
+            segMap.put("unidadFinalizada", seguimiento.getUnidadFinalizada());
+            segMap.put("preguntasTexto", seguimiento.getPreguntasTexto());
+            segMap.put("preguntasArchivoNombre", seguimiento.getPreguntasArchivoNombre());
+            segMap.put("preguntasArchivoTipo", seguimiento.getPreguntasArchivoTipo());
+            segMap.put("preguntasArchivoTamano", seguimiento.getPreguntasArchivoTamano());
+            segMap.put("preguntasSubidasEn", seguimiento.getPreguntasSubidasEn());
+            segMap.put("preguntasCompletas", seguimiento.tienePreguntasRegistradas());
         }
 
         AsistenciaSesionDto asistenciaDto = asistencia != null ? ScuSaveAsistenciaCmd.mapToDto(asistencia) : null;
@@ -741,6 +753,10 @@ public class ScuReportesService {
             row.put("porcentajeAsistenciaPromedio", gPctAsis);
             row.put("seguimientosCount", gSeg.size());
             row.put("cumplimientoSeguimientoPct", gPctSeg);
+            long temasFin = gSeg.stream().filter(s -> Boolean.TRUE.equals(s.getTemaFinalizado())).count();
+            long temasPreg = gSeg.stream().filter(s -> Boolean.TRUE.equals(s.getTemaFinalizado()) && s.tienePreguntasRegistradas()).count();
+            row.put("temasFinalizadosCount", temasFin);
+            row.put("temasConPreguntasCount", temasPreg);
             cargaAcademica.add(row);
         }
 

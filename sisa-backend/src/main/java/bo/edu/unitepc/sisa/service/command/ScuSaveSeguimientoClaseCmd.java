@@ -131,6 +131,22 @@ public class ScuSaveSeguimientoClaseCmd {
         seguimiento.setInteraccionSocial(Boolean.TRUE.equals(request.interaccionSocial()));
         seguimiento.setInternacionalizacion(Boolean.TRUE.equals(request.internacionalizacion()));
         seguimiento.setInvestigacion(Boolean.TRUE.equals(request.investigacion()));
+        seguimiento.setTemaFinalizado(Boolean.TRUE.equals(request.temaFinalizado()));
+        seguimiento.setUnidadFinalizada(
+                request.unidadFinalizada() != null && !request.unidadFinalizada().isBlank()
+                        ? request.unidadFinalizada().trim()
+                        : null
+        );
+        String cleanPreguntasTexto = (request.preguntasTexto() != null && !request.preguntasTexto().isBlank())
+                ? request.preguntasTexto().trim()
+                : null;
+        seguimiento.setPreguntasTexto(cleanPreguntasTexto);
+        if (cleanPreguntasTexto != null && seguimiento.getPreguntasSubidasEn() == null) {
+            seguimiento.setPreguntasSubidasEn(OffsetDateTime.now());
+        } else if (cleanPreguntasTexto == null
+                && (seguimiento.getPreguntasArchivoNombre() == null || seguimiento.getPreguntasArchivoNombre().isBlank())) {
+            seguimiento.setPreguntasSubidasEn(null);
+        }
         seguimiento.setMotivoDificultad(
                 request.motivoDificultad() != null && !request.motivoDificultad().isBlank()
                         ? request.motivoDificultad().trim()
@@ -192,7 +208,15 @@ public class ScuSaveSeguimientoClaseCmd {
                 s.getMotivoDificultad(),
                 Boolean.TRUE.equals(s.getInteraccionSocial()),
                 Boolean.TRUE.equals(s.getInternacionalizacion()),
-                Boolean.TRUE.equals(s.getInvestigacion())
+                Boolean.TRUE.equals(s.getInvestigacion()),
+                Boolean.TRUE.equals(s.getTemaFinalizado()),
+                s.getUnidadFinalizada(),
+                s.getPreguntasTexto(),
+                s.getPreguntasArchivoNombre(),
+                s.getPreguntasArchivoTipo(),
+                s.getPreguntasArchivoTamano(),
+                s.getPreguntasSubidasEn(),
+                s.tienePreguntasRegistradas()
         );
     }
 }

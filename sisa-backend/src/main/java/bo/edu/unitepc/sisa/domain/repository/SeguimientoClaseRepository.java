@@ -52,7 +52,9 @@ public interface SeguimientoClaseRepository extends JpaRepository<SeguimientoCla
             COALESCE(SUM(CASE WHEN s.momento_cierre_cumplido THEN 1 ELSE 0 END), 0) AS countCierre,
             COALESCE(SUM(CASE WHEN s.saberes_cumplidos THEN 1 ELSE 0 END), 0) AS countSaberes,
             COALESCE(SUM(CASE WHEN s.instrumentos_cumplidos THEN 1 ELSE 0 END), 0) AS countInstrumentos,
-            COALESCE(SUM(CASE WHEN s.motivo_dificultad IS NOT NULL AND s.motivo_dificultad <> '' THEN 1 ELSE 0 END), 0) AS countConDificultad
+            COALESCE(SUM(CASE WHEN s.motivo_dificultad IS NOT NULL AND s.motivo_dificultad <> '' THEN 1 ELSE 0 END), 0) AS countConDificultad,
+            COALESCE(SUM(CASE WHEN s.tema_finalizado THEN 1 ELSE 0 END), 0) AS countTemasFinalizados,
+            COALESCE(SUM(CASE WHEN s.tema_finalizado AND ((s.preguntas_archivo_nombre IS NOT NULL AND s.preguntas_archivo_nombre <> '') OR (s.preguntas_texto IS NOT NULL AND TRIM(s.preguntas_texto) <> '')) THEN 1 ELSE 0 END), 0) AS countTemasConPreguntas
         FROM seguimientos_clases s
         WHERE (s.carrera_codigo = :carreraCodigo 
            OR (:carreraCodigo = 'SIS' AND s.carrera_codigo = 'CARSIS')

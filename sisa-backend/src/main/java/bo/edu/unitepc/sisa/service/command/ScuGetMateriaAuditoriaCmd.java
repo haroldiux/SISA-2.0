@@ -180,7 +180,15 @@ public class ScuGetMateriaAuditoriaCmd {
                         s.getMotivoDificultad(),
                         Boolean.TRUE.equals(s.getInteraccionSocial()),
                         Boolean.TRUE.equals(s.getInternacionalizacion()),
-                        Boolean.TRUE.equals(s.getInvestigacion())
+                        Boolean.TRUE.equals(s.getInvestigacion()),
+                        Boolean.TRUE.equals(s.getTemaFinalizado()),
+                        s.getUnidadFinalizada(),
+                        s.getPreguntasTexto(),
+                        s.getPreguntasArchivoNombre(),
+                        s.getPreguntasArchivoTipo(),
+                        s.getPreguntasArchivoTamano(),
+                        s.getPreguntasSubidasEn(),
+                        s.tienePreguntasRegistradas()
                 ))
                 .collect(Collectors.toList());
 

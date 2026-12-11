@@ -8,18 +8,25 @@ import bo.edu.unitepc.sisa.api.request.GuardarAccionCarreraRequest;
 import bo.edu.unitepc.sisa.api.request.GuardarSeguimientoClaseRequest;
 import bo.edu.unitepc.sisa.builder.ResourceBuilder;
 import bo.edu.unitepc.sisa.builder.ResourcesBuilder;
+import bo.edu.unitepc.sisa.domain.model.SeguimientoPreguntaArchivo;
 import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
+import bo.edu.unitepc.sisa.service.ScuSeguimientoPreguntasService;
 import bo.edu.unitepc.sisa.service.command.ScuGetMateriaAuditoriaCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSeguimientoSesionCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSemaforoCarreraCmd;
 import bo.edu.unitepc.sisa.service.command.ScuSaveSeguimientoClaseCmd;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -37,13 +44,23 @@ public class ScuSeguimientoController {
     private final ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd;
     private final ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd;
     private final ScuAccionCarreraService accionCarreraService;
+    private final ScuSeguimientoPreguntasService preguntasService;
 
     public ScuSeguimientoController(
             ScuSaveSeguimientoClaseCmd saveSeguimientoCmd,
             ScuGetSeguimientoSesionCmd getSeguimientoSesionCmd,
             ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd,
             ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd) {
-        this(saveSeguimientoCmd, getSeguimientoSesionCmd, getMateriaAuditoriaCmd, getSemaforoCarreraCmd, null);
+        this(saveSeguimientoCmd, getSeguimientoSesionCmd, getMateriaAuditoriaCmd, getSemaforoCarreraCmd, null, null);
+    }
+
+    public ScuSeguimientoController(
+            ScuSaveSeguimientoClaseCmd saveSeguimientoCmd,
+            ScuGetSeguimientoSesionCmd getSeguimientoSesionCmd,
+            ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd,
+            ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd,
+            ScuAccionCarreraService accionCarreraService) {
+        this(saveSeguimientoCmd, getSeguimientoSesionCmd, getMateriaAuditoriaCmd, getSemaforoCarreraCmd, accionCarreraService, null);
     }
 
     @Autowired
@@ -52,12 +69,14 @@ public class ScuSeguimientoController {
             ScuGetSeguimientoSesionCmd getSeguimientoSesionCmd,
             ScuGetMateriaAuditoriaCmd getMateriaAuditoriaCmd,
             ScuGetSemaforoCarreraCmd getSemaforoCarreraCmd,
-            ScuAccionCarreraService accionCarreraService) {
+            ScuAccionCarreraService accionCarreraService,
+            ScuSeguimientoPreguntasService preguntasService) {
         this.saveSeguimientoCmd = saveSeguimientoCmd;
         this.getSeguimientoSesionCmd = getSeguimientoSesionCmd;
         this.getMateriaAuditoriaCmd = getMateriaAuditoriaCmd;
         this.getSemaforoCarreraCmd = getSemaforoCarreraCmd;
         this.accionCarreraService = accionCarreraService;
+        this.preguntasService = preguntasService;
     }
 
     @PostMapping("/sesion")
@@ -160,6 +179,53 @@ public class ScuSeguimientoController {
         return ResponseEntity.ok(
                 ResourceBuilder.of(updated)
                         .message("Estado de acción de carrera actualizado exitosamente")
+                        .build()
+        );
+    }
+
+    @PostMapping(value = "/{seguimientoId}/preguntas-archivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> uploadPreguntasArchivo(
+            @PathVariable Long seguimientoId,
+            @RequestParam("file") MultipartFile file) {
+        SeguimientoClaseDto updated = this.preguntasService.uploadPreguntasArchivo(seguimientoId, file);
+        return ResponseEntity.ok(
+                ResourceBuilder.of(updated)
+                        .message("Banco de preguntas del tema adjuntado exitosamente")
+                        .build()
+        );
+    }
+
+    @GetMapping("/{seguimientoId}/preguntas-archivo")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
+    public ResponseEntity<byte[]> downloadPreguntasArchivo(
+            @PathVariable Long seguimientoId,
+            @RequestParam(defaultValue = "true") boolean download) {
+        SeguimientoPreguntaArchivo archivo = this.preguntasService.getPreguntasArchivo(seguimientoId);
+        MediaType mediaType;
+        try {
+            mediaType = MediaType.parseMediaType(archivo.getArchivoTipo());
+        } catch (Exception ex) {
+            mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
+        ContentDisposition disposition = (download ? ContentDisposition.attachment() : ContentDisposition.inline())
+                .filename(archivo.getArchivoNombre(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .contentLength(archivo.getArchivoDatos() != null ? archivo.getArchivoDatos().length : 0)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(archivo.getArchivoDatos());
+    }
+
+    @DeleteMapping("/{seguimientoId}/preguntas-archivo")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> deletePreguntasArchivo(
+            @PathVariable Long seguimientoId) {
+        SeguimientoClaseDto updated = this.preguntasService.deletePreguntasArchivo(seguimientoId);
+        return ResponseEntity.ok(
+                ResourceBuilder.of(updated)
+                        .message("Archivo de banco de preguntas eliminado del seguimiento")
                         .build()
         );
     }

@@ -244,4 +244,37 @@ class ScuGetSemaforoCarreraCmdTest {
         assertEquals(1, response.materias().size());
         assertEquals("MED-101", response.materias().get(0).materiaCodigo());
     }
+
+    @Test
+    @DisplayName("Caso 9: Conteo de temas finalizados vs temas con banco de preguntas cargado en Semáforo")
+    void testExecute_ConteoTemasFinalizadosYPreguntas() {
+        bo.edu.unitepc.sisa.domain.model.SeguimientoClase segConPreg = new bo.edu.unitepc.sisa.domain.model.SeguimientoClase();
+        segConPreg.setMateriaCodigo("SIS-213");
+        segConPreg.setCarreraCodigo("CARSIS");
+        segConPreg.setDocenteCi("4892104");
+        segConPreg.setTipoClase(bo.edu.unitepc.sisa.domain.enums.TipoSesion.TEORICA);
+        segConPreg.setComision("TA-01");
+        segConPreg.setTemaFinalizado(true);
+        segConPreg.setPreguntasArchivoNombre("preguntas_u1.pdf");
+
+        bo.edu.unitepc.sisa.domain.model.SeguimientoClase segSinPreg = new bo.edu.unitepc.sisa.domain.model.SeguimientoClase();
+        segSinPreg.setMateriaCodigo("SIS-213");
+        segSinPreg.setCarreraCodigo("CARSIS");
+        segSinPreg.setDocenteCi("4892104");
+        segSinPreg.setTipoClase(bo.edu.unitepc.sisa.domain.enums.TipoSesion.TEORICA);
+        segSinPreg.setComision("TA-01");
+        segSinPreg.setTemaFinalizado(true);
+
+        when(seguimientoRepository.findByCarreraCodigoIgnoreCaseOrderByFechaEjecucionDesc("CARSIS"))
+                .thenReturn(List.of(segConPreg, segSinPreg));
+
+        SemaforoCarreraResponse response = cmd.execute("CARSIS", "2-2026", 13);
+        SemaforoMateriaDto sis213 = response.materias().stream()
+                .filter(m -> "SIS-213".equalsIgnoreCase(m.materiaCodigo()))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(2, sis213.temasFinalizadosCount());
+        assertEquals(1, sis213.temasConPreguntasCount());
+    }
 }

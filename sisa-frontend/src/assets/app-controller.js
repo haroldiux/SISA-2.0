@@ -17867,6 +17867,7 @@ document.addEventListener('change', (e) => {
   // =========================================================================
 
   window.__ACTIVE_SEGUIMIENTO_STATE__ = {
+    seguimientoId: null,
     sesionMatriz7Id: null,
     materiaCodigo: '',
     carreraCodigo: 'CARSIS',
@@ -17885,7 +17886,17 @@ document.addEventListener('change', (e) => {
     estadoCumplimiento: 'TOTALMENTE_CUMPLIDO',
     cumplimientoScore: 1.0,
     recursosUtilizados: ['Pizarra Acrílica', 'Diapositivas', 'Proyector Multimedia'],
-    observacionesDocente: ''
+    observacionesDocente: '',
+    temaFinalizado: false,
+    unidadFinalizada: '',
+    preguntasTexto: '',
+    preguntasArchivoNombre: null,
+    preguntasArchivoTipo: null,
+    preguntasArchivoTamano: null,
+    preguntasCompletas: false,
+    pendingPreguntasFile: null,
+    removePreguntasFilePending: false,
+    autoDetectedUnitEnd: false
   };
 
   function resolveActiveSeguimientoContext() {
@@ -17928,6 +17939,19 @@ document.addEventListener('change', (e) => {
     let instrumentoEvaluacion = '';
     let evidencias = '';
     let matchedRow = null;
+    let isLastSessionOfUnit = false;
+
+    const detectLastSessionOfUnit = (list, row, unitField) => {
+      if (!Array.isArray(list) || list.length === 0 || !row) return false;
+      const idx = list.indexOf(row);
+      if (idx < 0) return false;
+      const curUnit = String(row[unitField] || row.unidadTematica || row.titulo || '').trim().toLowerCase();
+      if (!curUnit) return false;
+      if (idx === list.length - 1) return true;
+      const nextRow = list[idx + 1];
+      const nextUnit = String(nextRow && (nextRow[unitField] || nextRow.unidadTematica || nextRow.titulo) || '').trim().toLowerCase();
+      return Boolean(nextUnit) && nextUnit !== curUnit;
+    };
 
     if (isPractica) {
       // PAC Práctico (Sección 8 - Laboratorio / Simulación)
@@ -17955,6 +17979,7 @@ document.addEventListener('change', (e) => {
       if (pracList.length > 0) {
         matchedRow = pracList.find(m => (m.semana && Number(m.semana) === ses.week) || (m.nroPractica && Number(m.nroPractica) === ses.week))
           || pracList[(ses.week - 1) % pracList.length];
+        isLastSessionOfUnit = detectLastSessionOfUnit(pracList, matchedRow, 'titulo');
       }
 
       if (matchedRow) {
@@ -17998,6 +18023,7 @@ document.addEventListener('change', (e) => {
       if (teoList.length > 0) {
         matchedRow = teoList.find(m => (m.nroSesion && Number(m.nroSesion) === ses.number) || (m.semana && Number(m.semana) === ses.week))
           || teoList[(ses.number - 1) % teoList.length];
+        isLastSessionOfUnit = detectLastSessionOfUnit(teoList, matchedRow, 'unidadTematica');
       }
 
       if (matchedRow) {
@@ -18126,6 +18152,7 @@ document.addEventListener('change', (e) => {
     }
 
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
+    state.seguimientoId = null;
     state.sesionMatriz7Id = ses.id || ses.number || null;
     state.materiaCodigo = ctx.materiaCodigo;
     state.carreraCodigo = carreraCodigo;
@@ -18135,6 +18162,14 @@ document.addEventListener('change', (e) => {
     state.comision = ses.comision || 'TA-01';
     state.temaOficial = temaOficial;
     state.temaEjecutado = temaOficial;
+    state.autoDetectedUnitEnd = isLastSessionOfUnit;
+    state.pendingPreguntasFile = null;
+    state.removePreguntasFilePending = false;
+
+    const detectorEl = document.getElementById('seg-tema-finalizado-detector');
+    if (detectorEl) {
+      detectorEl.classList.toggle('hidden', !isLastSessionOfUnit);
+    }
 
     const cacheKey = `sisa_seguimiento_${materiaKey}_${ses.fecha}_${ses.tipoClase}_${ses.comision}`;
     let saved = null;
@@ -18202,6 +18237,29 @@ document.addEventListener('change', (e) => {
 
       const obsInput = document.getElementById('seg-observaciones-input');
       if (obsInput) obsInput.value = data.observacionesDocente || '';
+
+      state.seguimientoId = data.id || data.seguimientoId || state.seguimientoId || null;
+      state.temaFinalizado = Boolean(data.temaFinalizado);
+      state.unidadFinalizada = data.unidadFinalizada || '';
+      state.preguntasTexto = data.preguntasTexto || '';
+      state.preguntasArchivoNombre = data.preguntasArchivoNombre || null;
+      state.preguntasArchivoTipo = data.preguntasArchivoTipo || null;
+      state.preguntasArchivoTamano = data.preguntasArchivoTamano || null;
+      state.preguntasCompletas = Boolean(data.preguntasCompletas || state.preguntasArchivoNombre || (state.preguntasTexto && state.preguntasTexto.trim()));
+      state.pendingPreguntasFile = null;
+      state.removePreguntasFilePending = false;
+
+      const cbTemaFin = document.getElementById('seg-tema-finalizado-cb');
+      const inputUnidadFin = document.getElementById('seg-unidad-finalizada-input');
+      const inputPregTxt = document.getElementById('seg-preguntas-texto-input');
+      const inputFile = document.getElementById('seg-preguntas-file-input');
+      if (cbTemaFin) cbTemaFin.checked = state.temaFinalizado;
+      if (inputUnidadFin) inputUnidadFin.value = state.unidadFinalizada || (state.temaFinalizado ? (unidadOficial || temaOficial || '') : '');
+      if (inputPregTxt) inputPregTxt.value = state.preguntasTexto || '';
+      if (inputFile) inputFile.value = '';
+      if (typeof window.updatePreguntasComplianceUi === 'function') {
+        window.updatePreguntasComplianceUi();
+      }
 
       const badge = document.getElementById('badge-seguimiento-status');
       if (badge) {
@@ -18333,6 +18391,198 @@ document.addEventListener('change', (e) => {
     return `<div class="flex flex-wrap gap-1 ${compact ? 'justify-center mt-0.5' : 'pt-0.5'}">${badges}</div>`;
   };
 
+  window.updatePreguntasComplianceUi = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+    const cb = document.getElementById('seg-tema-finalizado-cb');
+    const container = document.getElementById('seg-preguntas-container');
+    const badge = document.getElementById('seg-preguntas-compliance-badge');
+    const chip = document.getElementById('seg-preguntas-file-chip');
+    const chipName = document.getElementById('seg-preguntas-file-name');
+    const dlBtn = document.getElementById('seg-preguntas-file-download-btn');
+    const errBox = document.getElementById('seg-preguntas-error');
+    const txtInput = document.getElementById('seg-preguntas-texto-input');
+
+    const finalized = cb ? cb.checked : Boolean(state.temaFinalizado);
+    if (container) container.classList.toggle('hidden', !finalized);
+
+    const hasPendingFile = Boolean(state.pendingPreguntasFile);
+    const hasSavedFile = Boolean(state.preguntasArchivoNombre && !state.removePreguntasFilePending);
+    const hasFile = hasPendingFile || hasSavedFile;
+    const hasText = Boolean(txtInput && txtInput.value.trim());
+    const compliant = hasFile || hasText;
+
+    if (chip && chipName) {
+      if (hasPendingFile) {
+        chip.classList.remove('hidden');
+        const kb = Math.max(1, Math.round(state.pendingPreguntasFile.size / 1024));
+        chipName.textContent = `${state.pendingPreguntasFile.name} (${kb} KB - pendiente de guardar)`;
+        if (dlBtn) dlBtn.classList.add('hidden');
+      } else if (hasSavedFile) {
+        chip.classList.remove('hidden');
+        const kb = state.preguntasArchivoTamano ? ` (${Math.max(1, Math.round(state.preguntasArchivoTamano / 1024))} KB)` : '';
+        chipName.textContent = `${state.preguntasArchivoNombre}${kb}`;
+        if (dlBtn) dlBtn.classList.toggle('hidden', !state.seguimientoId);
+      } else {
+        chip.classList.add('hidden');
+        if (dlBtn) dlBtn.classList.add('hidden');
+      }
+    }
+
+    if (badge) {
+      if (!finalized) {
+        badge.classList.add('hidden');
+      } else if (compliant) {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800';
+        badge.textContent = hasFile ? '✓ Banco adjunto' : '✓ Preguntas registradas';
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800';
+        badge.textContent = '⚠️ Falta subir preguntas';
+      }
+    }
+
+    if (errBox && compliant) {
+      errBox.classList.add('hidden');
+    }
+    if (window.lucide) window.lucide.createIcons();
+  };
+
+  window.onTemaFinalizadoToggle = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
+    const cb = document.getElementById('seg-tema-finalizado-cb');
+    const unidadInput = document.getElementById('seg-unidad-finalizada-input');
+    const checked = Boolean(cb && cb.checked);
+    if (state) state.temaFinalizado = checked;
+    if (checked && unidadInput && !unidadInput.value.trim()) {
+      const macroUnidad = document.getElementById('seg-macro-unidad');
+      const rawUnidad = macroUnidad ? macroUnidad.textContent.trim() : '';
+      const validUnidad = (rawUnidad && !rawUnidad.startsWith('—') && !rawUnidad.startsWith('Cargando'))
+        ? rawUnidad
+        : (state && (state.temaEjecutado || state.temaOficial)) || '';
+      unidadInput.value = validUnidad;
+    }
+    window.updatePreguntasComplianceUi();
+  };
+
+  window.onPreguntasFileSelected = function(input) {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
+    if (!state || !input || !input.files || input.files.length === 0) return;
+    const file = input.files[0];
+    const allowedExt = ['pdf', 'docx', 'xlsx', 'txt'];
+    const parts = (file.name || '').split('.');
+    const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+    if (!allowedExt.includes(ext)) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('⚠️ Formato no permitido. Selecciona un archivo .pdf, .docx, .xlsx o .txt');
+      }
+      input.value = '';
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('⚠️ El archivo supera el límite máximo permitido de 20 MB');
+      }
+      input.value = '';
+      return;
+    }
+    state.pendingPreguntasFile = file;
+    state.removePreguntasFilePending = false;
+    window.updatePreguntasComplianceUi();
+  };
+
+  window.onPreguntasTextoInput = function() {
+    window.updatePreguntasComplianceUi();
+  };
+
+  window.clearPendingOrSavedPreguntasFile = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
+    const input = document.getElementById('seg-preguntas-file-input');
+    if (input) input.value = '';
+    if (state) {
+      if (state.pendingPreguntasFile) {
+        state.pendingPreguntasFile = null;
+      } else if (state.preguntasArchivoNombre) {
+        state.removePreguntasFilePending = true;
+      }
+    }
+    window.updatePreguntasComplianceUi();
+  };
+
+  window.downloadActiveSeguimientoPreguntas = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
+    if (state && state.seguimientoId) {
+      window.downloadSeguimientoPreguntasArchivo(state.seguimientoId, true, state.preguntasArchivoNombre || 'banco-preguntas');
+    }
+  };
+
+  window.downloadSeguimientoPreguntasArchivo = async function(seguimientoId, download = true, fallbackFilename = 'banco-preguntas') {
+    if (!seguimientoId) return;
+    const token = typeof window.getAuthToken === 'function' ? window.getAuthToken() : localStorage.getItem('scu_access_token');
+    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+    try {
+      const res = await fetch(`/api/v1/seguimiento/${encodeURIComponent(seguimientoId)}/preguntas-archivo?download=${download ? 'true' : 'false'}`, { headers });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      let filename = fallbackFilename || 'banco-preguntas';
+      const cd = res.headers.get('Content-Disposition') || '';
+      const matchUtf = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+      const matchPlain = /filename="?([^";]+)"?/i.exec(cd);
+      if (matchUtf && matchUtf[1]) filename = decodeURIComponent(matchUtf[1]);
+      else if (matchPlain && matchPlain[1]) filename = matchPlain[1];
+
+      const url = URL.createObjectURL(blob);
+      if (!download) {
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+    } catch (err) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(`⚠️ No se pudo obtener el archivo de preguntas (${err?.message || 'Error'})`);
+      }
+    }
+  };
+
+  window.previewSeguimientoPreguntasModal = function(seguimientoId, titulo, preguntasTexto, archivoNombre) {
+    const safeTitle = escHtmlSafe(titulo || 'Banco de Preguntas del Tema Finalizado');
+    const safeText = escHtmlSafe(preguntasTexto || '');
+    const safeFile = escHtmlSafe(archivoNombre || '');
+    const ext = (archivoNombre || '').split('.').pop().toLowerCase();
+    const canInlinePreview = ext === 'pdf' || ext === 'txt';
+
+    const bodyHtml = `
+      <div class="space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase text-indigo-600 dark:text-indigo-300">Tema / Unidad Evaluada</div>
+            <div class="font-bold text-slate-900 dark:text-white text-sm">${safeTitle}</div>
+          </div>
+          ${seguimientoId && safeFile ? `
+            <div class="flex items-center gap-2">
+              ${canInlinePreview ? `<button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seguimientoId)}, false, '${safeFile}')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer hover:bg-indigo-50">Ver Archivo</button>` : ''}
+              <button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seguimientoId)}, true, '${safeFile}')" class="px-3 py-1.5 rounded-lg bg-[#4f39f6] hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer">Descargar (${safeFile})</button>
+            </div>
+          ` : ''}
+        </div>
+        ${safeText ? `
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase text-slate-500">Preguntas Registradas en Texto</div>
+            <pre class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap font-sans leading-relaxed max-h-[45vh] overflow-y-auto">${safeText}</pre>
+          </div>
+        ` : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-slate-500 italic">Las preguntas fueron adjuntadas únicamente como archivo (${safeFile || 'documento'}).</div>`}
+      </div>
+    `;
+    window.openModal('Revisión de Banco de Preguntas', bodyHtml);
+  };
+
   window.saveSeguimientoSesion = function() {
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
     if (!state) return;
@@ -18372,6 +18622,28 @@ document.addEventListener('change', (e) => {
 
     const obsInput = document.getElementById('seg-observaciones-input');
     const topicInput = document.getElementById('asistencia-tema-input');
+    const cbTemaFin = document.getElementById('seg-tema-finalizado-cb');
+    const inputUnidadFin = document.getElementById('seg-unidad-finalizada-input');
+    const inputPregTxt = document.getElementById('seg-preguntas-texto-input');
+    const errPregBox = document.getElementById('seg-preguntas-error');
+
+    state.temaFinalizado = Boolean(cbTemaFin && cbTemaFin.checked);
+    state.unidadFinalizada = inputUnidadFin ? inputUnidadFin.value.trim() : '';
+    state.preguntasTexto = inputPregTxt ? inputPregTxt.value.trim() : '';
+
+    const hasPendingFile = Boolean(state.pendingPreguntasFile);
+    const hasSavedFile = Boolean(state.preguntasArchivoNombre && !state.removePreguntasFilePending);
+    const hasPreguntas = hasPendingFile || hasSavedFile || Boolean(state.preguntasTexto);
+
+    if (state.temaFinalizado && !hasPreguntas) {
+      if (errPregBox) errPregBox.classList.remove('hidden');
+      if (inputPregTxt) inputPregTxt.focus();
+      if (typeof window.showToast === 'function') {
+        window.showToast('⚠️ Debes subir el archivo de preguntas o redactar las preguntas del tema finalizado.');
+      }
+      return;
+    }
+    if (errPregBox) errPregBox.classList.add('hidden');
 
     state.observacionesDocente = obsInput ? obsInput.value.trim() : '';
     if (topicInput && topicInput.value.trim()) {
@@ -18413,11 +18685,23 @@ document.addEventListener('change', (e) => {
       interaccionSocial: state.interaccionSocial,
       internacionalizacion: state.internacionalizacion,
       investigacion: state.investigacion,
-      motivoDificultad: state.motivoDificultad
+      motivoDificultad: state.motivoDificultad,
+      temaFinalizado: state.temaFinalizado,
+      unidadFinalizada: state.unidadFinalizada || null,
+      preguntasTexto: state.preguntasTexto || null
     };
 
     const cacheKey = `sisa_seguimiento_${payload.materiaCodigo}_${payload.fechaEjecucion}_${payload.tipoClase}_${payload.comision}`;
-    localStorage.setItem(cacheKey, JSON.stringify({ ...payload, isPersisted: true, cumplimientoScore: state.cumplimientoScore }));
+    localStorage.setItem(cacheKey, JSON.stringify({
+      ...payload,
+      id: state.seguimientoId || null,
+      preguntasArchivoNombre: state.removePreguntasFilePending ? null : state.preguntasArchivoNombre,
+      preguntasArchivoTipo: state.removePreguntasFilePending ? null : state.preguntasArchivoTipo,
+      preguntasArchivoTamano: state.removePreguntasFilePending ? null : state.preguntasArchivoTamano,
+      preguntasCompletas: hasPreguntas,
+      isPersisted: true,
+      cumplimientoScore: state.cumplimientoScore
+    }));
 
     const badge = document.getElementById('badge-seguimiento-status');
     if (badge) {
@@ -18440,13 +18724,59 @@ document.addEventListener('change', (e) => {
       body: JSON.stringify(payload)
     })
       .then(res => res.ok ? res.json() : null)
-      .then(resData => {
+      .then(async resData => {
+        let dto = resData ? (resData.data || resData) : null;
+        const segId = dto && dto.id ? dto.id : state.seguimientoId;
+        if (segId) {
+          state.seguimientoId = segId;
+          const authOnlyHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
+          if (state.removePreguntasFilePending && !state.pendingPreguntasFile) {
+            const delRes = await fetch(`/api/v1/seguimiento/${encodeURIComponent(segId)}/preguntas-archivo`, {
+              method: 'DELETE',
+              headers: authOnlyHeaders
+            });
+            if (delRes.ok) {
+              const delJson = await delRes.json();
+              dto = delJson.data || delJson;
+              state.preguntasArchivoNombre = null;
+              state.preguntasArchivoTipo = null;
+              state.preguntasArchivoTamano = null;
+              state.removePreguntasFilePending = false;
+            }
+          }
+          if (state.pendingPreguntasFile) {
+            const fd = new FormData();
+            fd.append('file', state.pendingPreguntasFile);
+            const upRes = await fetch(`/api/v1/seguimiento/${encodeURIComponent(segId)}/preguntas-archivo`, {
+              method: 'POST',
+              headers: authOnlyHeaders,
+              body: fd
+            });
+            if (upRes.ok) {
+              const upJson = await upRes.json();
+              dto = upJson.data || upJson;
+              state.preguntasArchivoNombre = dto.preguntasArchivoNombre || state.pendingPreguntasFile.name;
+              state.preguntasArchivoTipo = dto.preguntasArchivoTipo || state.pendingPreguntasFile.type;
+              state.preguntasArchivoTamano = dto.preguntasArchivoTamano || state.pendingPreguntasFile.size;
+              state.preguntasCompletas = true;
+              state.pendingPreguntasFile = null;
+              const fileInputEl = document.getElementById('seg-preguntas-file-input');
+              if (fileInputEl) fileInputEl.value = '';
+            }
+          }
+          if (dto) {
+            try {
+              localStorage.setItem(cacheKey, JSON.stringify({ ...dto, isPersisted: true }));
+            } catch (e) {}
+          }
+          window.updatePreguntasComplianceUi();
+        }
         if (btnText) btnText.textContent = 'Guardar Seguimiento de Clase';
         if (typeof window.showToast === 'function') {
           window.showToast(`✓ Seguimiento de clase guardado exitosamente (Score: +${state.cumplimientoScore.toFixed(1)})`);
         }
       })
-      .catch(err => {
+      .catch(() => {
         if (btnText) btnText.textContent = 'Guardar Seguimiento de Clase';
         if (typeof window.showToast === 'function') {
           window.showToast(`✓ Seguimiento guardado localmente (Score: +${state.cumplimientoScore.toFixed(1)})`);
@@ -18612,6 +18942,13 @@ document.addEventListener('change', (e) => {
                   const escaladoBadge = m.escaladoReincidencia
                     ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">🚨 Reincidencia Escalada</span>`
                     : (accCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[9px] font-bold">📋 ${accCount} acción(es)</span>` : '');
+                  const temasFin = m.temasFinalizadosCount || 0;
+                  const temasPreg = m.temasConPreguntasCount || 0;
+                  const preguntasBadge = temasFin > 0
+                    ? (temasPreg >= temasFin
+                      ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-bold" title="Todos los temas finalizados cuentan con su banco de preguntas">✓ Preguntas: ${temasPreg}/${temasFin}</span>`
+                      : `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 text-[9px] font-black" title="Hay temas finalizados sin banco de preguntas cargado">⚠️ Preguntas: ${temasPreg}/${temasFin}</span>`)
+                    : '';
 
                   return `
                     <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
@@ -18631,6 +18968,7 @@ document.addEventListener('change', (e) => {
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
                           ${sabPct !== null ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">Saberes: ${sabPct}%</span>` : ''}
                           ${instPct !== null ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold">Instr.: ${instPct}%</span>` : ''}
+                          ${preguntasBadge}
                           ${difCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[9px] font-bold">⚠️ ${difCount} ses. con dificultad</span>` : ''}
                           ${escaladoBadge}
                         </div>
@@ -18789,7 +19127,7 @@ document.addEventListener('change', (e) => {
         if (sesList.length === 0) {
           tableBody.innerHTML = `
             <tr>
-              <td colspan="7" class="p-8 text-center text-slate-400">
+              <td colspan="8" class="p-8 text-center text-slate-400">
                 <div class="max-w-md mx-auto space-y-2">
                   <i data-lucide="calendar-x" class="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600"></i>
                   <p class="font-bold text-slate-700 dark:text-slate-300 text-xs">Sin bitácora de clases en aula</p>
@@ -18841,6 +19179,24 @@ document.addEventListener('change', (e) => {
             const motivoTag = s.motivoDificultad
               ? `<div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 not-italic mb-0.5">⚠️ ${s.motivoDificultad}</div>`
               : '';
+            let preguntasCellHtml = `<span class="text-[10px] text-slate-400">En curso</span>`;
+            if (s.temaFinalizado || s.preguntasCompletas) {
+              if (s.preguntasCompletas) {
+                const encTitle = encodeURIComponent(s.unidadFinalizada || s.temaEjecutado || s.temaOficial || 'Tema finalizado');
+                const encText = encodeURIComponent(s.preguntasTexto || '');
+                const encFile = encodeURIComponent(s.preguntasArchivoNombre || '');
+                preguntasCellHtml = `
+                  <div class="flex flex-col items-center gap-1">
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">✓ Tema finalizado</span>
+                    <button type="button" onclick="window.previewSeguimientoPreguntasModal(${s.id || 'null'}, decodeURIComponent('${encTitle}'), decodeURIComponent('${encText}'), decodeURIComponent('${encFile}'))" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white text-[10px] font-bold cursor-pointer">
+                      ${s.preguntasArchivoNombre ? '📄 Ver / Descargar' : '📝 Ver Preguntas'}
+                    </button>
+                  </div>
+                `;
+              } else {
+                preguntasCellHtml = `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">⚠️ Fin sin preguntas</span>`;
+              }
+            }
 
             return `
               <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
@@ -18862,6 +19218,9 @@ document.addEventListener('change', (e) => {
                 </td>
                 <td class="p-2.5 text-center whitespace-nowrap">
                   ${statusPill}
+                </td>
+                <td class="p-2.5 text-center whitespace-nowrap">
+                  ${preguntasCellHtml}
                 </td>
                 <td class="p-2.5 text-slate-500 italic text-[11px]">
                   ${motivoTag}
@@ -18924,6 +19283,7 @@ document.addEventListener('change', (e) => {
             },
             recursos: res.recursosHistograma || [],
             sesiones: (res.sesiones || []).map(s => ({
+              id: s.id,
               fecha: s.fechaEjecucion,
               nroSesion: s.nroSesion,
               temaOficial: s.temaOficial,
@@ -18938,7 +19298,12 @@ document.addEventListener('change', (e) => {
               motivoDificultad: s.motivoDificultad,
               estado: s.estadoCumplimiento,
               score: s.cumplimientoScore,
-              obs: s.observacionesDocente
+              obs: s.observacionesDocente,
+              temaFinalizado: Boolean(s.temaFinalizado),
+              unidadFinalizada: s.unidadFinalizada || '',
+              preguntasTexto: s.preguntasTexto || '',
+              preguntasArchivoNombre: s.preguntasArchivoNombre || null,
+              preguntasCompletas: Boolean(s.preguntasCompletas)
             }))
           };
           renderDetalle(mapped);
@@ -18947,7 +19312,7 @@ document.addEventListener('change', (e) => {
       .catch(err => {
         if (elSub) elSub.textContent = 'Error cargando detalle de seguimiento desde servidor.';
         if (tableBody) {
-          tableBody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500 text-xs font-semibold">No se pudo cargar el detalle de ${escHtmlSafe(materiaCodigo)}: ${escHtmlSafe(err?.message || 'Error de conexión')}</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-rose-500 text-xs font-semibold">No se pudo cargar el detalle de ${escHtmlSafe(materiaCodigo)}: ${escHtmlSafe(err?.message || 'Error de conexión')}</td></tr>`;
         }
       });
   };
@@ -21192,7 +21557,10 @@ document.addEventListener('change', (e) => {
         tipoClase: s.tipoClase,
         docenteCi: s.docenteCi || ''
       });
-      const label = `📅 ${s.fecha} [${s.comision} • ${s.componenteGeneral}] ${s.tema ? '— ' + s.tema : ''} (P:${s.presentes} F:${s.faltas} A:${s.atrasos})`;
+      const pregTag = s.temaFinalizado
+        ? (s.preguntasCompletas ? ' [✓ Preguntas]' : ' [⚠️ Sin preguntas]')
+        : '';
+      const label = `📅 ${s.fecha} [${s.comision} • ${s.componenteGeneral}] ${s.tema ? '— ' + s.tema : ''}${pregTag} (P:${s.presentes} F:${s.faltas} A:${s.atrasos})`;
       opts.push({ val, label, s });
     });
 
@@ -21375,6 +21743,38 @@ document.addEventListener('change', (e) => {
           ${typeof window._buildEjesSeguimientoBadges === 'function' ? window._buildEjesSeguimientoBadges(seg, false) : ''}
           ${seg.motivoDificultad ? `<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">⚠️ Dificultad: ${escHtmlSafe(seg.motivoDificultad)}</div>` : ''}
           ${seg.observacionesDocente ? `<div class="text-[11px] text-slate-500">Obs.: ${escHtmlSafe(seg.observacionesDocente)}</div>` : ''}
+          ${(seg.temaFinalizado || seg.preguntasCompletas) ? (() => {
+            const unidadTxt = seg.unidadFinalizada || seg.temaEjecutado || seg.temaOficial || 'Tema finalizado';
+            const encTitle = encodeURIComponent(unidadTxt);
+            const encText = encodeURIComponent(seg.preguntasTexto || '');
+            const encFile = encodeURIComponent(seg.preguntasArchivoNombre || '');
+            const fileExt = (seg.preguntasArchivoNombre || '').split('.').pop().toLowerCase();
+            const canInline = fileExt === 'pdf' || fileExt === 'txt';
+            const sizeKb = seg.preguntasArchivoTamano ? ` (${Math.max(1, Math.round(seg.preguntasArchivoTamano / 1024))} KB)` : '';
+            return `
+              <div class="mt-2 p-2.5 rounded-lg border ${seg.preguntasCompletas ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'} space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="text-[10px] font-black uppercase ${seg.preguntasCompletas ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'}">
+                    ${seg.preguntasCompletas ? '✓ Tema Finalizado • Preguntas Cargadas' : '⚠️ Tema Finalizado • Sin Preguntas Cargadas'}
+                  </span>
+                </div>
+                <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-200">Unidad: ${escHtmlSafe(unidadTxt)}</div>
+                ${seg.preguntasArchivoNombre ? `
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span class="text-[10px] font-mono text-slate-600 dark:text-slate-300">📎 ${escHtmlSafe(seg.preguntasArchivoNombre)}${sizeKb}</span>
+                    ${canInline ? `<button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seg.id)}, false, decodeURIComponent('${encFile}'))" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer hover:bg-emerald-50">Ver</button>` : ''}
+                    <button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seg.id)}, true, decodeURIComponent('${encFile}'))" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Descargar</button>
+                  </div>
+                ` : ''}
+                ${seg.preguntasTexto ? `
+                  <div class="space-y-1">
+                    <div class="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-24 overflow-y-auto">${escHtmlSafe(seg.preguntasTexto)}</div>
+                    <button type="button" onclick="window.previewSeguimientoPreguntasModal(${seg.id || 'null'}, decodeURIComponent('${encTitle}'), decodeURIComponent('${encText}'), decodeURIComponent('${encFile}'))" class="text-[10px] font-bold text-[#4f39f6] hover:underline cursor-pointer">Ampliar vista de preguntas</button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })() : ''}
         </div>
       `;
     } else {
@@ -21715,6 +22115,9 @@ document.addEventListener('change', (e) => {
                     <td class="py-2.5 px-2 text-center font-mono">
                       <strong>${c.seguimientosCount || 0}</strong> seg.
                       <div class="text-[10px] text-slate-400">${(c.seguimientosCount || 0) > 0 ? (c.cumplimientoSeguimientoPct || 0).toFixed(0) + '%' : '—'}</div>
+                      ${(c.temasFinalizadosCount || 0) > 0
+                        ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${(c.temasConPreguntasCount || 0) >= c.temasFinalizadosCount ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">Preg: ${c.temasConPreguntasCount || 0}/${c.temasFinalizadosCount}</span></div>`
+                        : ''}
                     </td>
                     <td class="py-2.5 px-3 text-right">
                       <button type="button" onclick="window.openInspectorMateriaSesionModal({materiaCodigo:'${escHtmlSafe(c.materiaCodigo)}',comision:'${escHtmlSafe(c.comision)}',tipoClase:'${escHtmlSafe(c.tipoClase)}',docenteCi:'${escHtmlSafe(d.docenteCi || '')}'})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white font-bold text-[11px] cursor-pointer">Ver Sesiones</button>

@@ -73,6 +73,8 @@ public record SemaforoCarreraResponse(
             String campus,
             String horario,
             boolean multiDocenteMateria,
-            String modoDocenciaMateria
+            String modoDocenciaMateria,
+            Integer temasFinalizadosCount,
+            Integer temasConPreguntasCount
     ) {}
 }
