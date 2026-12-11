@@ -146,6 +146,20 @@ public class ScuGetSemaforoCarreraCmd {
         List<GrupoDocenteCatalogItem> gruposCatalogo = resolveGruposCatalogo(
                 cleanCarrera, cleanGestion, requestedSedeId, aggMap.keySet(), seguimientosPorMateria);
 
+        // Merge any legacy MAT-* / syllabusCourseId records into their canonical SEA code
+        Map<String, String> legacyAliases = ScuGrupoCatalogService.buildLegacyCodeAliasMap(gruposCatalogo);
+        for (Map.Entry<String, String> e : legacyAliases.entrySet()) {
+            String legacyCod = e.getKey();
+            String canonicalCod = e.getValue();
+            List<SeguimientoClase> legacySegs = seguimientosPorMateria.get(legacyCod);
+            if (legacySegs != null && !legacySegs.isEmpty()) {
+                seguimientosPorMateria.computeIfAbsent(canonicalCod, k -> new ArrayList<>()).addAll(legacySegs);
+            }
+            if (aggMap.containsKey(legacyCod) && !aggMap.containsKey(canonicalCod)) {
+                aggMap.put(canonicalCod, aggMap.get(legacyCod));
+            }
+        }
+
         // 3. Global expected progress: (W_corte / 20.0) * 100%
         BigDecimal semanasTotal = new BigDecimal("20.00");
         BigDecimal avancePlaneado = BigDecimal.valueOf(semanaCorte)
@@ -221,7 +235,9 @@ public class ScuGetSemaforoCarreraCmd {
             String keyUpper = g.materiaCodigo().toUpperCase();
             List<SeguimientoClase> groupSegs = seguimientosPorMateria.getOrDefault(keyUpper, Collections.emptyList()).stream()
                     .filter(s -> ScuGrupoCatalogService.matchesSessionToGroup(
-                            s.getMateriaCodigo(),
+                            legacyAliases.getOrDefault(
+                                    s.getMateriaCodigo() != null ? s.getMateriaCodigo().trim().toUpperCase() : "",
+                                    s.getMateriaCodigo()),
                             s.getTipoClase() != null ? s.getTipoClase().name() : "TEORICA",
                             s.getComision(),
                             s.getDocenteCi(),
@@ -458,9 +474,11 @@ public class ScuGetSemaforoCarreraCmd {
         for (GrupoDocenteCatalogItem g : list) {
             existingCodes.add(g.materiaCodigo().toUpperCase());
         }
+        Map<String, String> legacyAliases = ScuGrupoCatalogService.buildLegacyCodeAliasMap(list);
         for (String cod : codigosAggregados) {
             String upper = cod.toUpperCase();
-            if (!existingCodes.contains(upper)) {
+            String canonical = legacyAliases.getOrDefault(upper, upper);
+            if (!existingCodes.contains(upper) && !existingCodes.contains(canonical)) {
                 existingCodes.add(upper);
                 list.add(new GrupoDocenteCatalogItem(
                         upper, "Asignatura " + upper, 1, carreraCodigo, "CBB",

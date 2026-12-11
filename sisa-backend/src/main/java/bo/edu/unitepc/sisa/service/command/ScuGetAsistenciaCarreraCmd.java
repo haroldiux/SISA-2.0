@@ -122,6 +122,13 @@ public class ScuGetAsistenciaCarreraCmd {
 
         // 3. Load real course/group/teacher units (supporting multi-teacher Theory vs Practice)
         List<GrupoDocenteCatalogItem> catalogo = resolveGruposCatalogo(cleanCarrera, cleanGestion, requestedSedeId, sesionesPorMateria);
+        Map<String, String> legacyAliases = ScuGrupoCatalogService.buildLegacyCodeAliasMap(catalogo);
+        for (Map.Entry<String, String> e : legacyAliases.entrySet()) {
+            List<AsistenciaSesion> legacyList = sesionesPorMateria.get(e.getKey());
+            if (legacyList != null && !legacyList.isEmpty()) {
+                sesionesPorMateria.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).addAll(legacyList);
+            }
+        }
 
         Map<String, Integer> accionesEstPorClave = new HashMap<>();
         if (this.accionEstudianteRepository != null) {
@@ -156,7 +163,10 @@ public class ScuGetAsistenciaCarreraCmd {
 
             List<AsistenciaSesion> sesionesDelGrupo = candidateSessions.stream()
                     .filter(s -> ScuGrupoCatalogService.matchesSessionToGroup(
-                            s.getMateriaCodigo(), s.getTipoClase(), s.getComision(), s.getDocenteCi(), g))
+                            legacyAliases.getOrDefault(
+                                    s.getMateriaCodigo() != null ? s.getMateriaCodigo().trim().toUpperCase() : "",
+                                    s.getMateriaCodigo()),
+                            s.getTipoClase(), s.getComision(), s.getDocenteCi(), g))
                     .sorted(Comparator.comparing(AsistenciaSesion::getFecha).reversed())
                     .toList();
 
@@ -445,13 +455,14 @@ public class ScuGetAsistenciaCarreraCmd {
 
         // Also ensure any real recorded attendance sessions for this career appear even if SEA group cache missed them
         Set<String> careerAliases = new LinkedHashSet<>(ScuAccionCarreraService.resolveCarreraCodes(carreraCodigo));
+        Map<String, String> legacyAliases = ScuGrupoCatalogService.buildLegacyCodeAliasMap(base);
         Set<String> presentKeys = new HashSet<>();
         for (GrupoDocenteCatalogItem g : base) {
             presentKeys.add(g.materiaCodigo().toUpperCase() + "::" + g.comision().toUpperCase());
         }
 
         for (Map.Entry<String, List<AsistenciaSesion>> e : sesionesPorMateria.entrySet()) {
-            String matCode = e.getKey();
+            String matCode = legacyAliases.getOrDefault(e.getKey(), e.getKey());
             for (AsistenciaSesion s : e.getValue()) {
                 String sesCarrera = s.getCarreraCodigo();
                 boolean belongs = !hasText(sesCarrera)

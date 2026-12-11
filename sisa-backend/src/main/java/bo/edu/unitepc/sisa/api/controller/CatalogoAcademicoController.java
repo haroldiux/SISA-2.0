@@ -363,34 +363,85 @@ public class CatalogoAcademicoController {
         try {
             List<GroupItemDto> remote = this.gatewayClient.getGroups(term, branchOfficeId, careerId, syllabusCourseId);
             if (remote != null && !remote.isEmpty()) {
-                if (teacherCi != null && !teacherCi.isBlank()) {
-                    remote = remote.stream()
-                            .filter(g -> teacherCi.equalsIgnoreCase(g.teacherCi()))
-                            .toList();
+                Map<String, GroupItemDto> dedupedRemote = new LinkedHashMap<>();
+                int anonIdx = 0;
+                for (GroupItemDto g : remote) {
+                    if (teacherCi != null && !teacherCi.isBlank() && !teacherCi.equalsIgnoreCase(g.teacherCi())) {
+                        continue;
+                    }
+                    String key = (g.id() != null && !g.id().isBlank()) ? g.id().trim() : ("_anon_" + (anonIdx++));
+                    dedupedRemote.putIfAbsent(key, g);
                 }
-                return ResponseEntity.ok(remote);
+                return ResponseEntity.ok(new ArrayList<>(dedupedRemote.values()));
             }
         } catch (Exception ex) {
             log.warn("Gateway groups unreachable ({}), activating local mirror fallback", ex.getMessage());
         }
 
-        // Local mirror fallback
+        // Local mirror fallback enriched with SeaMateria / SeaCarrera metadata
         var query = (teacherCi != null && !teacherCi.isBlank())
                 ? this.seaGrupoRepository.findByDocenteCi(teacherCi)
                 : this.seaGrupoRepository.findAll();
 
+        Map<String, SeaMateria> matById = new HashMap<>();
+        if (this.seaMateriaRepository != null) {
+            for (SeaMateria sm : this.seaMateriaRepository.findAll()) {
+                if (sm.getId() != null) matById.put(sm.getId(), sm);
+            }
+        }
+        Map<String, SeaCarrera> carById = new HashMap<>();
+        boolean careerFilterMatchedLocal = false;
+        if (this.seaCarreraRepository != null) {
+            for (SeaCarrera sc : this.seaCarreraRepository.findAll()) {
+                if (sc.getId() != null) carById.put(sc.getId(), sc);
+                if (careerId != null && !careerId.isBlank()
+                        && (careerId.equalsIgnoreCase(sc.getId()) || careerId.equalsIgnoreCase(sc.getCodigo()))) {
+                    careerFilterMatchedLocal = true;
+                }
+            }
+        }
+        final boolean applyCareerFilter = careerFilterMatchedLocal;
+
         List<GroupItemDto> fallback = query.stream()
-                .map(g -> new GroupItemDto(
-                        g.getId(),
-                        g.getCodigoGrupo(),
-                        g.getTipoClase(),
-                        g.getDocenteNombre(),
-                        g.getDocenteCi(),
-                        g.getAula(),
-                        g.getHorario(),
-                        g.getCampus(),
-                        null
-                ))
+                .filter(g -> {
+                    SeaMateria mat = g.getMateriaId() != null ? matById.get(g.getMateriaId()) : null;
+                    if (syllabusCourseId != null && !syllabusCourseId.isBlank() && mat != null) {
+                        String syl = mat.getSyllabusCourseId() != null ? mat.getSyllabusCourseId() : mat.getId();
+                        if (!syllabusCourseId.equalsIgnoreCase(syl) && !syllabusCourseId.equalsIgnoreCase(mat.getId())) {
+                            return false;
+                        }
+                    }
+                    if (applyCareerFilter && mat != null && mat.getCarreraId() != null) {
+                        SeaCarrera sc = carById.get(mat.getCarreraId());
+                        if (sc != null && !careerId.equalsIgnoreCase(sc.getId()) && !careerId.equalsIgnoreCase(sc.getCodigo())) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .map(g -> {
+                    SeaMateria mat = g.getMateriaId() != null ? matById.get(g.getMateriaId()) : null;
+                    SeaCarrera sc = (mat != null && mat.getCarreraId() != null) ? carById.get(mat.getCarreraId()) : null;
+                    return new GroupItemDto(
+                            g.getId(),
+                            g.getCodigoGrupo(),
+                            g.getTipoClase(),
+                            g.getDocenteNombre(),
+                            g.getDocenteCi(),
+                            g.getAula(),
+                            g.getHorario(),
+                            g.getCampus(),
+                            mat != null ? mat.getNombre() : null,
+                            sc != null ? sc.getCodigo() : null,
+                            mat != null ? (mat.getSyllabusCourseId() != null ? mat.getSyllabusCourseId() : mat.getId()) : g.getMateriaId(),
+                            null,
+                            Collections.emptyList(),
+                            null,
+                            null,
+                            sc != null ? sc.getId() : null,
+                            branchOfficeId
+                    );
+                })
                 .toList();
         return ResponseEntity.ok(fallback);
     }
