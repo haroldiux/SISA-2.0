@@ -11746,8 +11746,10 @@ document.addEventListener('change', (e) => {
     const isRepEst = (tab === 'REPORTE_ESTUDIANTE');
     const isMallaView = !(isSemaforo || isHub || isAsistencia || isAcciones || isRepDoc || isRepEst);
 
-    const activeCls = 'sp-tab is-active font-semibold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-purple)] text-white transition-colors cursor-pointer';
-    const inactiveCls = 'sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] transition-colors cursor-pointer';
+    const activeCls = 'sp-tab is-active font-semibold text-xs px-3 py-2 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap';
+    const inactiveCls = 'sp-tab font-medium text-xs px-3 py-2 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap';
+    const repActiveCls = 'font-semibold text-xs px-3 py-1.5 rounded-lg border border-[var(--sp-purple)] bg-[var(--sp-purple)] text-white flex items-center gap-1.5 cursor-pointer transition-colors';
+    const repInactiveCls = 'font-medium text-xs px-3 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer transition-colors';
 
     const mainMallaBtn = document.getElementById('supervision-main-tab-malla');
     if (mainMallaBtn) {
@@ -11756,7 +11758,7 @@ document.addEventListener('change', (e) => {
 
     const repMenuBtn = document.getElementById('supervision-tab-reportes-menu-btn');
     if (repMenuBtn) {
-      repMenuBtn.className = (isRepDoc || isRepEst) ? activeCls : inactiveCls;
+      repMenuBtn.className = (isRepDoc || isRepEst) ? repActiveCls : repInactiveCls;
     }
 
     ['todos', 'analitico', 'pac', 'practico', 'clases'].forEach(t => {
@@ -13680,11 +13682,12 @@ document.addEventListener('change', (e) => {
     window.openBatchEndorsementModal(3);
   };
 
-  // Popover & Dropdown engine for unitepc-pro action/filter menus
+  // Popover & Dropdown engine for unitepc-pro action/filter menus (fixed viewport positioning avoids overflow clipping)
   window.toggleSpPopover = function(menuId, event) {
     if (event) event.stopPropagation();
     const target = document.getElementById(menuId);
     if (!target) return;
+    const trigger = (event && event.currentTarget) || target.closest('[data-sp-dropdown]')?.querySelector('button');
     const wasHidden = target.classList.contains('hidden');
     document.querySelectorAll('[data-sp-popover]').forEach(el => {
       if (el.id !== menuId) el.classList.add('hidden');
@@ -13693,11 +13696,38 @@ document.addEventListener('change', (e) => {
     if (userMenu && menuId !== 'user-dropdown-menu') userMenu.classList.add('hidden');
     if (wasHidden) {
       target.classList.remove('hidden');
+      if (!target.hasAttribute('data-sp-inline') && trigger) {
+        const rect = trigger.getBoundingClientRect();
+        target.style.position = 'fixed';
+        target.style.marginTop = '0px';
+        target.style.zIndex = '60';
+        const menuW = target.offsetWidth || 200;
+        const menuH = target.offsetHeight || 160;
+        const alignLeft = target.classList.contains('left-0') && !target.classList.contains('right-0');
+        let left = alignLeft ? rect.left : (rect.right - menuW);
+        left = Math.max(8, Math.min(left, window.innerWidth - menuW - 8));
+        let top = rect.bottom + 6;
+        if (top + menuH > window.innerHeight - 8 && rect.top - menuH - 6 > 8) {
+          top = rect.top - menuH - 6;
+        }
+        target.style.left = `${Math.round(left)}px`;
+        target.style.top = `${Math.round(top)}px`;
+        target.style.right = 'auto';
+      }
     } else {
       target.classList.add('hidden');
     }
     if (window.lucide) window.lucide.createIcons();
   };
+
+  window.addEventListener('scroll', function(e) {
+    if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-sp-popover]')) return;
+    document.querySelectorAll('[data-sp-popover]:not(.hidden):not([data-sp-inline])').forEach(el => el.classList.add('hidden'));
+  }, true);
+
+  window.addEventListener('resize', function() {
+    document.querySelectorAll('[data-sp-popover]:not(.hidden):not([data-sp-inline])').forEach(el => el.classList.add('hidden'));
+  });
 
   // Doc 5 sub-tabs (Llamado de lista | Control de clase y preguntas)
   window.switchDoc5Subtab = function(tab) {
@@ -17044,18 +17074,18 @@ document.addEventListener('change', (e) => {
       });
 
       if (res.ok) {
-        window.showToast('✓ Asistencia guardada correctamente en el sistema institucional');
+        window.showToast('Asistencia guardada correctamente en el sistema institucional');
         window.loadAttendanceHistory();
         window.loadAttendanceResumen(data.codigo || mKey);
       } else {
-        window.showToast('⚠️ Asistencia guardada en el navegador (Pendiente de sincronización)');
+        window.showToast('Asistencia guardada en el navegador (pendiente de sincronización)');
       }
     } catch (err) {
-      window.showToast('⚠️ Conexión no disponible. Asistencia guardada localmente en el navegador');
+      window.showToast('Conexión no disponible. Asistencia guardada localmente en el navegador');
     } finally {
       if (btn && btnText) {
         btn.disabled = false;
-        btnText.innerText = '💾 Guardar Asistencia';
+        btnText.innerText = 'Guardar Asistencia';
       }
     }
   };
@@ -19309,17 +19339,17 @@ document.addEventListener('change', (e) => {
       if (elBadge) {
         const color = data.colorSemaforo || 'CARGANDO';
         if (color === 'CARGANDO') {
-          elBadge.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300';
+          elBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)]';
           elBadge.textContent = 'CARGANDO...';
         } else if (color === 'VERDE') {
-          elBadge.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300';
-          elBadge.textContent = '🟢 AL DÍA';
+          elBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--sp-success-soft)] text-[var(--sp-success)]';
+          elBadge.textContent = 'AL DÍA';
         } else if (color === 'AMARILLO') {
-          elBadge.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300';
-          elBadge.textContent = '🟡 EN ATENCIÓN';
+          elBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]';
+          elBadge.textContent = 'EN ATENCIÓN';
         } else {
-          elBadge.className = 'px-2 py-0.5 rounded text-[10px] font-black uppercase bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300';
-          elBadge.textContent = '🔴 CRÍTICO';
+          elBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]';
+          elBadge.textContent = 'CRÍTICO';
         }
       }
 
@@ -21554,9 +21584,9 @@ document.addEventListener('change', (e) => {
       if (panels[k]) panels[k].classList.toggle('hidden', k !== validTab);
       if (buttons[k]) {
         if (k === validTab) {
-          buttons[k].className = 'sp-tab is-active px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sp-purple)] text-white flex items-center gap-1.5 cursor-pointer transition-colors';
+          buttons[k].className = 'sp-tab is-active px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
         } else {
-          buttons[k].className = 'sp-tab px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer transition-colors';
+          buttons[k].className = 'sp-tab px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
         }
       }
     });
@@ -21983,22 +22013,22 @@ document.addEventListener('change', (e) => {
 
     if (seg) {
       html += `
-        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900 space-y-1.5 text-xs">
+        <div class="p-3 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-1.5 text-xs">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">✓ Reporte de Seguimiento Docente</span>
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800">${escHtmlSafe(seg.estadoCumplimiento || '')}</span>
+            <span class="text-[10px] font-semibold uppercase text-[var(--sp-success)]">Reporte de seguimiento docente</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">${escHtmlSafe(seg.estadoCumplimiento || '')}</span>
           </div>
           <div><strong>Tema ejecutado:</strong> ${escHtmlSafe(seg.temaEjecutado || '')}</div>
-          <div class="flex flex-wrap gap-1.5 text-[10px]">
-            <span>Saberes: ${seg.saberesCumplidos ? '✅' : '❌'}</span>
-            <span>Instrumentos: ${seg.instrumentosCumplidos ? '✅' : '❌'}</span>
-            <span>Intro: ${seg.secuenciaIntroduccion ? '✅' : '❌'}</span>
-            <span>Desarrollo: ${seg.secuenciaCuerpo ? '✅' : '❌'}</span>
-            <span>Cierre: ${seg.secuenciaCierre ? '✅' : '❌'}</span>
+          <div class="flex flex-wrap gap-2 text-[10px] text-[var(--sp-ink-2)]">
+            <span>Saberes: <strong class="${seg.saberesCumplidos ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${seg.saberesCumplidos ? 'Sí' : 'No'}</strong></span>
+            <span>Instrumentos: <strong class="${seg.instrumentosCumplidos ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${seg.instrumentosCumplidos ? 'Sí' : 'No'}</strong></span>
+            <span>Intro: <strong class="${seg.secuenciaIntroduccion ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${seg.secuenciaIntroduccion ? 'Sí' : 'No'}</strong></span>
+            <span>Desarrollo: <strong class="${seg.secuenciaCuerpo ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${seg.secuenciaCuerpo ? 'Sí' : 'No'}</strong></span>
+            <span>Cierre: <strong class="${seg.secuenciaCierre ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${seg.secuenciaCierre ? 'Sí' : 'No'}</strong></span>
           </div>
           ${typeof window._buildEjesSeguimientoBadges === 'function' ? window._buildEjesSeguimientoBadges(seg, false) : ''}
-          ${seg.motivoDificultad ? `<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">⚠️ Dificultad: ${escHtmlSafe(seg.motivoDificultad)}</div>` : ''}
-          ${seg.observacionesDocente ? `<div class="text-[11px] text-slate-500">Obs.: ${escHtmlSafe(seg.observacionesDocente)}</div>` : ''}
+          ${seg.motivoDificultad ? `<div class="text-[11px] text-[var(--sp-warning)] font-semibold">Dificultad: ${escHtmlSafe(seg.motivoDificultad)}</div>` : ''}
+          ${seg.observacionesDocente ? `<div class="text-[11px] text-[var(--sp-ink-3)]">Obs.: ${escHtmlSafe(seg.observacionesDocente)}</div>` : ''}
           ${(seg.temaFinalizado || seg.preguntasCompletas) ? (() => {
             const unidadTxt = seg.unidadFinalizada || seg.temaEjecutado || seg.temaOficial || 'Tema finalizado';
             const inspKey = window.registerSeguimientoPreguntasEntry({
@@ -22011,24 +22041,24 @@ document.addEventListener('change', (e) => {
             const canInline = fileExt === 'pdf' || fileExt === 'txt';
             const sizeKb = seg.preguntasArchivoTamano ? ` (${Math.max(1, Math.round(seg.preguntasArchivoTamano / 1024))} KB)` : '';
             return `
-              <div class="mt-2 p-2.5 rounded-lg border ${seg.preguntasCompletas ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'} space-y-1.5">
+              <div class="mt-2 p-2.5 rounded-lg border border-[var(--sp-border)] ${seg.preguntasCompletas ? 'bg-[var(--sp-success-soft)]/50' : 'bg-[var(--sp-danger-soft)]/50'} space-y-1.5">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                  <span class="text-[10px] font-black uppercase ${seg.preguntasCompletas ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'}">
-                    ${seg.preguntasCompletas ? '✓ Tema Finalizado • Preguntas Cargadas' : '⚠️ Tema Finalizado • Sin Preguntas Cargadas'}
+                  <span class="text-[10px] font-semibold uppercase ${seg.preguntasCompletas ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">
+                    ${seg.preguntasCompletas ? 'Tema finalizado · Preguntas cargadas' : 'Tema finalizado · Sin preguntas cargadas'}
                   </span>
                 </div>
-                <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-200">Unidad: ${escHtmlSafe(unidadTxt)}</div>
+                <div class="text-[11px] font-semibold text-[var(--sp-ink)]">Unidad: ${escHtmlSafe(unidadTxt)}</div>
                 ${seg.preguntasArchivoNombre ? `
                   <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span class="text-[10px] font-mono text-slate-600 dark:text-slate-300">📎 ${escHtmlSafe(seg.preguntasArchivoNombre)}${sizeKb}</span>
-                    ${canInline ? `<button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${inspKey}', false)" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer hover:bg-emerald-50">Ver</button>` : ''}
-                    <button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${inspKey}', true)" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Descargar</button>
+                    <span class="text-[10px] font-mono text-[var(--sp-ink-2)] flex items-center gap-1"><i data-lucide="paperclip" class="w-3 h-3"></i>${escHtmlSafe(seg.preguntasArchivoNombre)}${sizeKb}</span>
+                    ${canInline ? `<button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${inspKey}', false)" class="px-2 py-0.5 rounded bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-teal-dark)] text-[10px] font-semibold cursor-pointer hover:bg-[var(--sp-surface-hover)]">Ver</button>` : ''}
+                    <button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${inspKey}', true)" class="px-2 py-0.5 rounded bg-[var(--sp-teal)] hover:bg-[var(--sp-teal-dark)] text-white text-[10px] font-semibold cursor-pointer">Descargar</button>
                   </div>
                 ` : ''}
                 ${seg.preguntasTexto ? `
                   <div class="space-y-1">
-                    <div class="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-24 overflow-y-auto">${escHtmlSafe(seg.preguntasTexto)}</div>
-                    <button type="button" onclick="window.openSeguimientoPreguntasByKey('${inspKey}')" class="text-[10px] font-bold text-[#4f39f6] hover:underline cursor-pointer">Ampliar vista de preguntas</button>
+                    <div class="p-2 rounded bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] whitespace-pre-wrap max-h-24 overflow-y-auto">${escHtmlSafe(seg.preguntasTexto)}</div>
+                    <button type="button" onclick="window.openSeguimientoPreguntasByKey('${inspKey}')" class="text-[10px] font-semibold text-[var(--sp-purple)] hover:underline cursor-pointer">Ampliar vista de preguntas</button>
                   </div>
                 ` : ''}
               </div>

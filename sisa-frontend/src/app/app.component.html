@@ -670,7 +670,7 @@
           </div>
 
           <!-- Compact Export Dropdown -->
-          <div class="relative pt-2 border-t border-[var(--sp-border)] sp-dropdown" data-sp-dropdown>
+          <div class="relative w-full block pt-2 border-t border-[var(--sp-border)] sp-dropdown" data-sp-dropdown>
             <button type="button" onclick="window.toggleSpPopover('sidebar-export-popover', event)" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-[var(--sp-surface-2)] hover:bg-[var(--sp-surface-hover)] border border-[var(--sp-border)] text-xs font-semibold text-[var(--sp-ink-2)] transition-colors cursor-pointer">
               <span class="flex items-center gap-2 truncate">
                 <i data-lucide="download" class="w-3.5 h-3.5 text-[var(--sp-purple)] flex-shrink-0"></i>
@@ -679,7 +679,7 @@
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[var(--sp-ink-3)] flex-shrink-0"></i>
             </button>
 
-            <div id="sidebar-export-popover" data-sp-popover class="hidden sp-dropdown-menu sp-menu mt-1.5 w-full rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-lg p-1.5 space-y-0.5 text-[11px] z-40">
+            <div id="sidebar-export-popover" data-sp-popover data-sp-inline class="hidden sp-dropdown-menu sp-menu mt-1.5 w-full rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-lg p-1.5 space-y-0.5 text-[11px] z-40">
               <button id="btn-export-programa-docx" data-roles="ROLE_DIR_CARRERA,ROLE_DIR_ACADEMICA,ROLE_ADMIN,ROLE_VICERRECTOR_SEDE,ROLE_VICERRECTOR_NACIONAL" onclick="window.exportExactFile('programa_docx')" class="w-full text-left px-2 py-1.5 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-1.5 truncate cursor-pointer">
                 <i data-lucide="file-text" class="w-3.5 h-3.5 text-[var(--sp-ink-3)] flex-shrink-0"></i> <span class="truncate">1. Programa Analítico (.docx)</span>
               </button>
@@ -3296,51 +3296,51 @@
               </div>
             </div>
 
-            <!-- Single-Line Segmented Module Bar + Grouped Reportes Dropdown -->
-            <div class="pt-2.5 border-t border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
-              <div class="sp-tabs flex flex-wrap items-center gap-1">
-                <button type="button" id="supervision-main-tab-malla" onclick="window.setSupervisionActiveTab('TODOS')" class="sp-tab is-active font-semibold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-purple)] text-white cursor-pointer transition-colors">
+            <!-- Single-Line Segmented Module Bar + Grouped Reportes Dropdown (sibling outside .sp-tabs to avoid overflow clipping) -->
+            <div class="pt-2 border-t border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
+              <div class="sp-tabs flex items-center gap-1 border-b border-[var(--sp-border)] flex-1 min-w-0">
+                <button type="button" id="supervision-main-tab-malla" onclick="window.setSupervisionActiveTab('TODOS')" class="sp-tab is-active font-semibold text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
                   <span>Malla y Documentos</span>
                 </button>
 
-                <button type="button" id="supervision-tab-hub-carga" onclick="window.setSupervisionActiveTab('HUB_CARGA')" class="sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] cursor-pointer transition-colors">
+                <button type="button" id="supervision-tab-hub-carga" onclick="window.setSupervisionActiveTab('HUB_CARGA')" class="sp-tab font-medium text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
                   <span>Carga Masiva</span>
                 </button>
 
-                <button type="button" id="supervision-tab-semaforo" onclick="window.setSupervisionActiveTab('SEMAFORO')" class="sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] cursor-pointer transition-colors">
+                <button type="button" id="supervision-tab-semaforo" onclick="window.setSupervisionActiveTab('SEMAFORO')" class="sp-tab font-medium text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <i data-lucide="traffic-cone" class="w-3.5 h-3.5"></i>
                   <span>Semáforo</span>
                 </button>
 
-                <button type="button" id="supervision-tab-asistencia" onclick="window.setSupervisionActiveTab('ASISTENCIA_SUPERVISION')" class="sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] cursor-pointer transition-colors">
+                <button type="button" id="supervision-tab-asistencia" onclick="window.setSupervisionActiveTab('ASISTENCIA_SUPERVISION')" class="sp-tab font-medium text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <i data-lucide="users" class="w-3.5 h-3.5"></i>
                   <span>Asistencia</span>
                 </button>
 
-                <button type="button" id="supervision-tab-acciones" onclick="window.setSupervisionActiveTab('ACCIONES_CARRERA')" class="sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] cursor-pointer transition-colors">
+                <button type="button" id="supervision-tab-acciones" onclick="window.setSupervisionActiveTab('ACCIONES_CARRERA')" class="sp-tab font-medium text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
                   <span>Acciones</span>
                   <span id="badge-acciones-carrera-tab" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-[var(--sp-danger)] text-white">0</span>
                 </button>
+              </div>
 
-                <div class="relative sp-dropdown" data-sp-dropdown>
-                  <button type="button" id="supervision-tab-reportes-menu-btn" onclick="window.toggleSpPopover('view2-reportes-popover', event)" class="sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] cursor-pointer transition-colors">
-                    <i data-lucide="file-bar-chart" class="w-3.5 h-3.5"></i>
-                    <span>Reportes</span>
-                    <i data-lucide="chevron-down" class="w-3 h-3"></i>
+              <div class="relative sp-dropdown flex-shrink-0" data-sp-dropdown>
+                <button type="button" id="supervision-tab-reportes-menu-btn" onclick="window.toggleSpPopover('view2-reportes-popover', event)" class="font-medium text-xs px-3 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <i data-lucide="file-bar-chart" class="w-3.5 h-3.5"></i>
+                  <span>Reportes</span>
+                  <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+                <div id="view2-reportes-popover" data-sp-popover class="hidden sp-dropdown-menu sp-menu fixed w-52 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-lg p-1.5 space-y-1 z-50 text-xs">
+                  <button type="button" id="supervision-tab-reporte-docente" onclick="window.setSupervisionActiveTab('REPORTE_DOCENTE')" class="w-full text-left px-2.5 py-2 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
+                    <span>Reporte por Docente</span>
                   </button>
-                  <div id="view2-reportes-popover" data-sp-popover class="hidden sp-dropdown-menu sp-menu absolute left-0 mt-1.5 w-52 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-lg p-1.5 space-y-1 z-40 text-xs">
-                    <button type="button" id="supervision-tab-reporte-docente" onclick="window.setSupervisionActiveTab('REPORTE_DOCENTE')" class="w-full text-left px-2.5 py-2 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-2 cursor-pointer">
-                      <i data-lucide="user-check" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
-                      <span>Reporte por Docente</span>
-                    </button>
-                    <button type="button" id="supervision-tab-reporte-estudiante" onclick="window.setSupervisionActiveTab('REPORTE_ESTUDIANTE')" class="w-full text-left px-2.5 py-2 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-2 cursor-pointer">
-                      <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
-                      <span>Reporte por Estudiante</span>
-                    </button>
-                  </div>
+                  <button type="button" id="supervision-tab-reporte-estudiante" onclick="window.setSupervisionActiveTab('REPORTE_ESTUDIANTE')" class="w-full text-left px-2.5 py-2 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
+                    <span>Reporte por Estudiante</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -3701,28 +3701,28 @@
           </header>
 
           <div class="flex-1 overflow-y-auto p-5 lg:p-6 space-y-4 custom-scrollbar">
-            <!-- Sub-Tabs Bar (.sp-tabs without emojis) -->
-            <div class="sp-tabs flex flex-wrap items-center gap-1 border-b border-[var(--sp-border)] pb-2">
-              <button type="button" id="btn-audit-tab-LIVE" onclick="window.setAuditActiveTab('LIVE')" class="sp-tab is-active px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sp-purple)] text-white flex items-center gap-1.5 cursor-pointer transition-colors">
+            <!-- Sub-Tabs Bar (.sp-tabs without emojis, flush bottom border) -->
+            <div class="sp-tabs flex items-center gap-1 border-b border-[var(--sp-border)]">
+              <button type="button" id="btn-audit-tab-LIVE" onclick="window.setAuditActiveTab('LIVE')" class="sp-tab is-active px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i data-lucide="radio" class="w-3.5 h-3.5"></i>
                 <span>Clases en curso</span>
-                <span id="audit-count-live" class="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px] font-mono">0</span>
+                <span id="audit-count-live" class="px-1.5 py-0.2 rounded-full bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] text-[10px] font-mono font-semibold">0</span>
               </button>
-              <button type="button" id="btn-audit-tab-REINCIDENCIAS" onclick="window.setAuditActiveTab('REINCIDENCIAS')" class="sp-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] flex items-center gap-1.5 cursor-pointer transition-colors">
+              <button type="button" id="btn-audit-tab-REINCIDENCIAS" onclick="window.setAuditActiveTab('REINCIDENCIAS')" class="sp-tab px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i data-lucide="alert-octagon" class="w-3.5 h-3.5 text-[var(--sp-danger)]"></i>
                 <span>Reincidencias</span>
                 <span id="audit-count-reinc" class="px-1.5 py-0.2 rounded-full bg-[var(--sp-danger-soft)] text-[var(--sp-danger)] text-[10px] font-mono font-semibold">0</span>
               </button>
-              <button type="button" id="btn-audit-tab-HISTORIAL" onclick="window.setAuditActiveTab('HISTORIAL')" class="sp-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] flex items-center gap-1.5 cursor-pointer transition-colors">
+              <button type="button" id="btn-audit-tab-HISTORIAL" onclick="window.setAuditActiveTab('HISTORIAL')" class="sp-tab px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i data-lucide="history" class="w-3.5 h-3.5"></i>
                 <span>Bitácora</span>
                 <span id="audit-count-hist" class="px-1.5 py-0.2 rounded-full bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)] text-[10px] font-mono">0</span>
               </button>
-              <button type="button" id="btn-audit-tab-REPORTE_DOCENTE" onclick="window.setAuditActiveTab('REPORTE_DOCENTE')" class="sp-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] flex items-center gap-1.5 cursor-pointer transition-colors">
+              <button type="button" id="btn-audit-tab-REPORTE_DOCENTE" onclick="window.setAuditActiveTab('REPORTE_DOCENTE')" class="sp-tab px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
                 <span>Reporte docente</span>
               </button>
-              <button type="button" id="btn-audit-tab-REPORTE_ESTUDIANTE" onclick="window.setAuditActiveTab('REPORTE_ESTUDIANTE')" class="sp-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] flex items-center gap-1.5 cursor-pointer transition-colors">
+              <button type="button" id="btn-audit-tab-REPORTE_ESTUDIANTE" onclick="window.setAuditActiveTab('REPORTE_ESTUDIANTE')" class="sp-tab px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
                 <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
                 <span>Reporte estudiante</span>
               </button>
