@@ -1213,14 +1213,14 @@
             <!-- TEACHER'S SUBJECTS SELECTOR STRIP (no-print) -->
             <div class="space-y-2 no-print">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
                   <h3 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--sp-ink-3)]">Mis asignaturas</h3>
-                  <span id="docente-summary-badge" class="text-[11px] font-semibold text-[var(--sp-ink-2)] bg-[var(--sp-surface)] px-2.5 py-0.5 rounded-full border border-[var(--sp-border)]">Cargando cátedras...</span>
+                  <span id="docente-summary-badge" class="text-[11px] font-semibold text-[var(--sp-ink-2)] bg-[var(--sp-surface)] px-2.5 py-0.5 rounded-full border border-[var(--sp-border)] max-w-full whitespace-normal leading-snug">Cargando cátedras...</span>
                 </div>
                 <span class="text-[11px] text-[var(--sp-ink-3)]">Selecciona una asignatura para gestionar su documentación</span>
               </div>
 
-              <div id="doc-materia-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              <div id="doc-materia-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-2.5 animate-pulse">
                   <div class="h-20 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)] p-3"></div>
                   <div class="h-20 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)] p-3"></div>

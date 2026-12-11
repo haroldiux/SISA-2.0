@@ -9152,19 +9152,19 @@ document.addEventListener('change', (e) => {
 
       // HTML for Top Horizontal Card (unitepc-pro compact surface):
       cardsHtml += `
-        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}')" class="doc-materia-card ${isAuditMode ? 'col-span-full' : ''} p-3.5 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:border-[var(--sp-purple)]/50 cursor-pointer relative transition-colors flex flex-col justify-between">
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}')" class="doc-materia-card ${isAuditMode ? 'col-span-full' : ''} p-3.5 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:border-[var(--sp-purple)]/50 cursor-pointer relative transition-colors flex flex-col justify-between min-w-0 overflow-hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch min-w-0">
             
             <!-- Columna Izquierda (sm:col-span-7): Carrera, Título, Códigos y Grupos -->
             <div class="sm:col-span-7 space-y-1.5 min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'} truncate max-w-[280px]">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'} truncate max-w-full">
                   ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (LÍDER: ${item.leadTag}): ` + item.allCarrerasTags : item.allCarrerasTags)}
                 </span>
                 ${shiftBadgeHtml}
                 ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
                 <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] flex-shrink-0">
-                  ${item.totalPhysicalSessions} Comisiones · ${item.totalHours}h
+                  ${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'Comisión' : 'Comisiones'} · ${item.totalHours}h
                 </span>
               </div>
 
@@ -9186,24 +9186,24 @@ document.addEventListener('change', (e) => {
             </div>
 
             <!-- Columna Derecha (sm:col-span-5): Campus, Aulas y Días -->
-            <div class="sm:col-span-5 bg-[var(--sp-surface-2)] p-2.5 rounded-lg border border-[var(--sp-border)] text-[10px] space-y-1">
-              <div class="flex items-center justify-between text-[9.5px]">
-                <span class="font-semibold text-[var(--sp-ink-3)] uppercase tracking-wider flex items-center gap-1">
+            <div class="sm:col-span-5 bg-[var(--sp-surface-2)] p-2.5 rounded-lg border border-[var(--sp-border)] text-[10px] space-y-1 min-w-0 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 text-[9.5px]">
+                <span class="font-semibold text-[var(--sp-ink-3)] uppercase tracking-wider flex items-center gap-1 shrink-0">
                   <i data-lucide="map-pin" class="w-3 h-3 text-[var(--sp-purple)]"></i> Campus
                 </span>
-                <span class="font-semibold text-[var(--sp-ink)] truncate max-w-[120px]">${item.campusesStr}</span>
+                <span class="font-semibold text-[var(--sp-ink)] truncate min-w-0 text-right">${item.campusesStr}</span>
               </div>
-              <div class="flex items-center justify-between text-[9.5px]">
-                <span class="text-[var(--sp-ink-3)] font-medium">Teoría:</span>
-                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate max-w-[130px]">${item.teoRoomsStr}</span>
+              <div class="flex items-center justify-between gap-2 text-[9.5px]">
+                <span class="text-[var(--sp-ink-3)] font-medium shrink-0">Teoría:</span>
+                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate min-w-0 text-right">${item.teoRoomsStr}</span>
               </div>
-              <div class="flex items-center justify-between text-[9.5px]">
-                <span class="text-[var(--sp-ink-3)] font-medium">Práctica:</span>
-                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate max-w-[130px]">${item.pracRoomsStr}</span>
+              <div class="flex items-center justify-between gap-2 text-[9.5px]">
+                <span class="text-[var(--sp-ink-3)] font-medium shrink-0">Práctica:</span>
+                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate min-w-0 text-right">${item.pracRoomsStr}</span>
               </div>
-              <div class="flex items-center justify-between pt-1 border-t border-[var(--sp-border)] text-[9px]">
-                <div class="flex items-center gap-1">${daysBadges}</div>
-                <span class="font-semibold text-[var(--sp-purple-dark)]">${item.groupedSchedules.length} bloques</span>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--sp-border)] text-[9px]">
+                <div class="flex flex-wrap items-center gap-1 min-w-0">${daysBadges}</div>
+                <span class="font-semibold text-[var(--sp-purple-dark)] whitespace-nowrap ml-auto">${item.groupedSchedules.length} ${item.groupedSchedules.length === 1 ? 'bloque' : 'bloques'}</span>
               </div>
             </div>
 
@@ -9366,7 +9366,7 @@ document.addEventListener('change', (e) => {
           const shift = item.shiftLabel || 'Regular';
 
           return `
-            <div class="p-4 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] hover:border-[var(--sp-purple)]/50 transition-colors flex flex-col justify-between space-y-3 group">
+            <div class="p-4 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] hover:border-[var(--sp-purple)]/50 transition-colors flex flex-col justify-between space-y-3 group min-w-0 overflow-hidden">
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-mono">${code}</span>
