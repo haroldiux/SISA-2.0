@@ -232,6 +232,12 @@
           }
         }
       });
+      ['doc1-actions-trigger', 'doc2-actions-trigger', 'doc3-actions-trigger'].forEach(triggerId => {
+        const trig = document.getElementById(triggerId);
+        if (trig) {
+          trig.classList.toggle('hidden', isDocente && !canDownload);
+        }
+      });
 
       // 5. Lock/Unlock inputs & textareas inside master tabs
       const masterTabIds = ['tab-analitico', 'tab-pac-matrix', 'tab-cronograma-semanas'];
@@ -400,11 +406,11 @@
         topSwitcher.classList.remove('hidden');
         topSwitcher.innerHTML = roles.map(r => {
           const isActive = (r === activeRole);
-          const icon = (r === 'ROLE_DOCENTE') ? '📘' : '🎓';
+          const iconName = (r === 'ROLE_DOCENTE') ? 'book-open' : 'graduation-cap';
           const cls = isActive
-            ? 'bg-[var(--sp-purple)] text-white shadow-xs font-bold'
-            : 'text-slate-600 hover:bg-white hover:text-slate-900 font-medium';
-          return `<button type="button" onclick="window.switchUserRole('${r}')" class="px-2.5 py-1 rounded-lg text-[11px] transition-all flex items-center gap-1 cursor-pointer ${cls}" title="Cambiar a vista ${window.getRoleShortLabel(r)}"><span>${icon}</span><span>${window.getRoleShortLabel(r)}</span></button>`;
+            ? 'bg-[var(--sp-purple)] text-white shadow-xs font-semibold'
+            : 'text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface)] hover:text-[var(--sp-ink)] font-medium';
+          return `<button type="button" onclick="window.switchUserRole('${r}')" class="px-2.5 py-1 rounded-lg text-[11px] transition-all flex items-center gap-1 cursor-pointer ${cls}" title="Cambiar a vista ${window.getRoleShortLabel(r)}"><i data-lucide="${iconName}" class="w-3 h-3"></i><span>${window.getRoleShortLabel(r)}</span></button>`;
         }).join('');
       }
 
@@ -412,8 +418,8 @@
         menuSection.classList.remove('hidden');
         menuButtons.innerHTML = roles.map(r => {
           const isActive = (r === activeRole);
-          const icon = (r === 'ROLE_DOCENTE') ? '📘' : '🎓';
-          return `<button type="button" onclick="window.switchUserRole('${r}'); if(typeof window.toggleUserDropdown==='function'){window.toggleUserDropdown();}" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer transition-colors ${isActive ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-bold' : 'hover:bg-[var(--sp-surface-hover)] text-[var(--sp-ink)] font-medium'}"><span class="flex items-center gap-2"><span>${icon}</span><span>Modo ${window.getRoleShortLabel(r)}</span></span>${isActive ? '<span class="text-[10px] font-extrabold">ACTIVO</span>' : ''}</button>`;
+          const iconName = (r === 'ROLE_DOCENTE') ? 'book-open' : 'graduation-cap';
+          return `<button type="button" onclick="window.switchUserRole('${r}'); if(typeof window.toggleUserDropdown==='function'){window.toggleUserDropdown();}" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer transition-colors ${isActive ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-semibold' : 'hover:bg-[var(--sp-surface-hover)] text-[var(--sp-ink)] font-medium'}"><span class="flex items-center gap-2"><i data-lucide="${iconName}" class="w-3.5 h-3.5"></i><span>Modo ${window.getRoleShortLabel(r)}</span></span>${isActive ? '<span class="text-[10px] font-bold">ACTIVO</span>' : ''}</button>`;
         }).join('');
       }
     };
@@ -547,14 +553,14 @@
     window.__SISA_NAV_RESTORING__ = false;
 
     const NAV_VIEW_LABELS = {
-      'view-dashboard': 'Dashboard',
-      'view1': 'Carpeta Docente',
-      'view2': 'Seguimiento Curricular',
-      'view3': 'Auditoría In Situ',
-      'view4': 'Panel Regional',
-      'view5': 'Panel Nacional',
-      'view6': 'Usuarios y Accesos',
-      'view7': 'Parámetros del Sistema'
+      'view-dashboard': 'Resumen principal',
+      'view1': 'Carpeta docente',
+      'view2': 'Seguimiento curricular',
+      'view3': 'Auditoría en aula',
+      'view4': 'Panel regional',
+      'view5': 'Panel nacional',
+      'view6': 'Usuarios y accesos',
+      'view7': 'Parámetros del sistema'
     };
 
     const NAV_SUBTAB_LABELS = {
@@ -655,9 +661,14 @@
       const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
       if (currentUser && currentUser.role === 'ROLE_DOCENTE' && ['view2', 'view3', 'view4', 'view5', 'view6', 'view7'].includes(viewId)) {
         if (typeof window.showToast === 'function') {
-          window.showToast('⚠️ No tienes permisos para acceder a este módulo institucional');
+          window.showToast('No tiene permisos para acceder a este módulo institucional.');
         }
         viewId = 'view-dashboard';
+      }
+
+      const topbarTitleEl = document.getElementById('topbar-view-title');
+      if (topbarTitleEl) {
+        topbarTitleEl.textContent = NAV_VIEW_LABELS[viewId] || 'Sistema Integrado de Seguimiento Académico';
       }
 
       // 1. Hide all views and reveal target
@@ -818,28 +829,22 @@
       const target = document.getElementById(tabId);
       if (target) target.classList.remove('hidden');
 
-      // Top Tab Navigation Bar (Segmented High Visibility Control)
+      // Top Tab Navigation Bar (unitepc-pro quiet tabs)
       document.querySelectorAll('.doc-main-tab-btn').forEach(btn => {
-        btn.className = 'doc-main-tab-btn px-4 py-2 rounded-xl text-xs flex items-center gap-2 cursor-pointer transition-all duration-200 bg-transparent hover:bg-white/60 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-semibold border border-transparent';
+        btn.className = 'doc-main-tab-btn sp-tab px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors text-[var(--sp-ink-3)] hover:text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] font-medium whitespace-nowrap';
       });
       const activeBtn = document.getElementById('btn-' + tabId);
       if (activeBtn) {
-        let ringColor = 'ring-blue-500/20';
-        if (tabId === 'tab-pac-matrix') ringColor = 'ring-emerald-500/20';
-        else if (tabId === 'tab-cronograma-semanas') ringColor = 'ring-amber-500/20';
-        else if (tabId === 'tab-cronograma-planes') ringColor = 'ring-purple-500/20';
-        else if (tabId === 'tab-asistencia') ringColor = 'ring-teal-500/20';
-
-        activeBtn.className = 'doc-main-tab-btn px-4 py-2 rounded-xl text-xs flex items-center gap-2 cursor-pointer transition-all duration-200 bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md border border-slate-300/80 dark:border-slate-700 font-bold scale-[1.02] ring-2 ' + ringColor;
+        activeBtn.className = 'doc-main-tab-btn sp-tab is-active px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-semibold whitespace-nowrap';
       }
 
       // Sidebar Tab Highlights
       document.querySelectorAll('.sidebar-tab-nav').forEach(btn => {
-        btn.className = 'sidebar-tab-nav w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 font-medium text-xs text-left cursor-pointer transition-all';
+        btn.className = 'sidebar-tab-nav w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium text-xs text-left cursor-pointer transition-colors';
       });
       const activeSidebarTab = document.getElementById('sidebar-' + tabId);
       if (activeSidebarTab) {
-        activeSidebarTab.className = 'sidebar-tab-nav w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-teal-100 dark:bg-teal-950/80 text-teal-900 dark:text-teal-200 border border-teal-300 dark:border-teal-700/60 font-bold text-xs text-left cursor-pointer transition-all';
+        activeSidebarTab.className = 'sidebar-tab-nav w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-semibold text-xs text-left cursor-pointer transition-colors';
       }
 
       // Update contextual clear button label
@@ -2394,23 +2399,23 @@
         panel.classList.remove('hidden');
 
         if (toggleBtn) {
-          toggleBtn.className = 'px-3.5 py-2 rounded-xl bg-purple-700 text-white border border-purple-800 font-bold text-xs flex items-center gap-1.5 shadow-md ring-2 ring-purple-400/50 cursor-pointer';
-          toggleBtn.innerHTML = '<i data-lucide="check-check" class="w-4 h-4"></i><span>✓ Vista Consolidada Activa</span>';
+          toggleBtn.className = 'w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[var(--sp-purple-dark)] bg-[var(--sp-purple-soft)] flex items-center gap-2 cursor-pointer transition-colors';
+          toggleBtn.innerHTML = '<i data-lucide="check-check" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i><span id="director-toggle-label">Vista consolidada activa</span>';
         }
 
         window.renderDirectorConsolidatedView();
-        window.showToast('🏛️ Vista Dirección de Carrera activada: Supervisión Consolidada de Cátedra');
+        window.showToast('Vista de supervisión consolidada activada.');
       } else {
         panel.classList.add('hidden');
         const activeTab = document.getElementById(activeTabId || 'tab-analitico');
         if (activeTab) activeTab.classList.remove('hidden');
 
         if (toggleBtn) {
-          toggleBtn.className = 'px-3.5 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 dark:bg-purple-950/70 dark:text-purple-200 border border-purple-300 dark:border-purple-700/80 font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer';
-          toggleBtn.innerHTML = '<i data-lucide="building-2" class="w-4 h-4"></i><span>Vista Cátedra Consolidada</span>';
+          toggleBtn.className = 'w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-2 cursor-pointer transition-colors';
+          toggleBtn.innerHTML = '<i data-lucide="building-2" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i><span id="director-toggle-label">Vista cátedra consolidada</span>';
         }
 
-        window.showToast('Volviendo a la vista docente');
+        window.showToast('Volviendo a la vista docente.');
       }
 
       if (window.lucide) window.lucide.createIcons();
@@ -2610,15 +2615,15 @@
       activeAsignacionId = data.asignacionId || 1;
       
       // Update Main Subject Cards Highlight
-      const activeCardClasses = ['border-2', 'border-brand-600', 'bg-brand-50/60', 'dark:bg-brand-950/40', 'ring-4', 'ring-brand-500/20', 'shadow-lg', 'scale-[1.02]'];
-      const inactiveCardClasses = ['border', 'border-slate-200', 'dark:border-slate-800', 'bg-white', 'dark:bg-slate-900', 'shadow-sm', 'hover:border-brand-400', 'dark:hover:border-brand-500', 'hover:shadow-md'];
+      const activeCardClasses = ['border-2', 'border-[var(--sp-purple)]', 'bg-[var(--sp-purple-tint)]', 'shadow-sm'];
+      const inactiveCardClasses = ['border', 'border-[var(--sp-border)]', 'bg-[var(--sp-surface)]', 'hover:border-[var(--sp-purple)]/50'];
 
       document.querySelectorAll('.doc-materia-card').forEach(card => {
         card.classList.remove(...activeCardClasses);
         card.classList.add(...inactiveCardClasses);
         const badge = card.querySelector('.doc-card-action-badge');
         if (badge) {
-          badge.outerHTML = '<span class="doc-card-action-badge text-slate-400 text-[10px] font-semibold hover:text-brand-600 dark:hover:text-brand-400 transition-colors flex items-center gap-1">Ver Carga ➔</span>';
+          badge.outerHTML = '<span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1">Ver carga →</span>';
         }
       });
       const selectedCard = document.getElementById('doc-materia-card-' + activeMateriaKey);
@@ -2627,17 +2632,17 @@
         selectedCard.classList.add(...activeCardClasses);
         const badge = selectedCard.querySelector('.doc-card-action-badge');
         if (badge) {
-          badge.outerHTML = '<span class="doc-card-action-badge px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-600 text-white shadow-sm flex items-center gap-1.5 ring-2 ring-brand-500/30"><span class="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span> Activa</span>';
+          badge.outerHTML = '<span class="doc-card-action-badge px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple)] text-white flex items-center gap-1.5"><span class="w-1.5 h-1.5 bg-white rounded-full"></span> Activa</span>';
         }
       }
 
       // Update Sidebar Subject Buttons Highlight
       document.querySelectorAll('.sidebar-materia-btn').forEach(btn => {
-        btn.className = 'sidebar-materia-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-all cursor-pointer';
+        btn.className = 'sidebar-materia-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] transition-colors cursor-pointer';
       });
       const selectedSidebarBtn = document.getElementById('sidebar-materia-' + activeMateriaKey);
       if (selectedSidebarBtn) {
-        selectedSidebarBtn.className = 'sidebar-materia-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between bg-brand-600 text-white shadow-sm transition-all cursor-pointer';
+        selectedSidebarBtn.className = 'sidebar-materia-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] transition-colors cursor-pointer';
       }
 
       // Update Breadcrumbs & Banner
@@ -2654,8 +2659,8 @@
         const comp = data.components || (typeof window.detectComponentTypes === 'function' ? window.detectComponentTypes(data.groups || []) : null);
         if (comp && comp.types && comp.types.length > 0) {
           bannerBadgesContainer.innerHTML = `
-            <span class="text-[10.5px] font-bold text-slate-300 uppercase tracking-wider mr-1">Componentes SEA:</span>
-            ${comp.types.map(t => window.renderComponentBadge(t, false, true)).join(' ')}
+            <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] uppercase tracking-wider mr-1">Componentes:</span>
+            ${comp.types.map(t => window.renderComponentBadge(t, false, false)).join(' ')}
           `;
         } else {
           bannerBadgesContainer.innerHTML = '';
@@ -9120,11 +9125,11 @@ document.addEventListener('change', (e) => {
         horasTeoricas: String(item.standardTeoHours || 2),
         horasPracticas: String(item.standardPracHours || 4),
         carrera: item.allCarrerasNames,
-        carreraTag: item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `⚡ COMÚN (LÍDER: ${item.leadTag}): ${item.allCarrerasTags}` : item.allCarrerasTags),
+        carreraTag: item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (LÍDER: ${item.leadTag}): ${item.allCarrerasTags}` : item.allCarrerasTags),
         grupoTag: `${item.totalPhysicalSessions} Comisiones (${item.teoList.length} Teoría • ${item.pracList.length} Práctica) • ${item.shiftLabel}`,
         breadcrumb: `${item.code} ${item.name} (${item.shiftLabel})`,
         title: `${item.code} • ${item.name} (${item.shiftLabel})`,
-        meta: `<span><strong class="text-white">${item.totalHours}</strong> Horas Semanales</span><span>•</span><span>Campus: <strong class="text-white">${item.campusesStr}</strong></span><span>•</span><span><strong class="text-white">${item.groupedSchedules.length}</strong> Bloques Horarios Oficiales</span><span>•</span><span class="${item.isNight ? 'text-amber-300 font-extrabold' : 'text-slate-300'}">${item.isNight ? '🌙 ' : ''}${item.shiftLabel}</span>`,
+        meta: `<span><strong class="text-[var(--sp-ink)]">${item.totalHours}</strong> Horas semanales</span><span>·</span><span>Campus: <strong class="text-[var(--sp-ink)]">${item.campusesStr}</strong></span><span>·</span><span><strong class="text-[var(--sp-ink)]">${item.groupedSchedules.length}</strong> Bloques horarios</span><span>·</span><span class="font-medium text-[var(--sp-ink-2)]">${item.shiftLabel}</span>`,
         isScopedDirector: Boolean(item.isScopedDirector),
         otherCareersNames: item.otherCareersNames,
         isCommon: item.isCommon,
@@ -9154,102 +9159,96 @@ document.addEventListener('change', (e) => {
         : '<span class="text-[9px] text-slate-400">Regular</span>';
 
       const shiftBadgeHtml = item.isNight
-        ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-indigo-950 text-indigo-200 border border-indigo-700/80 shadow-xs flex items-center gap-1"><span class="text-amber-300">🌙</span> NOCTURNO</span>`
+        ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex items-center gap-1">Nocturno</span>`
         : (item.shiftLabel === 'Turno Tarde'
-          ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1">⛅ Tarde</span>`
-          : `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700 flex items-center gap-1">☀️ Mañana</span>`);
+          ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] flex items-center gap-1">Tarde</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)] flex items-center gap-1">Mañana</span>`);
 
-      // HTML for Top Horizontal Card (Expanded horizontally, compact vertically):
+      // HTML for Top Horizontal Card (unitepc-pro compact surface):
       cardsHtml += `
-        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}')" class="doc-materia-card ${isAuditMode ? 'col-span-full' : ''} p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:border-brand-400 dark:hover:border-brand-500 hover:shadow-md cursor-pointer relative transition-all duration-200 flex flex-col justify-between">
+        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}')" class="doc-materia-card ${isAuditMode ? 'col-span-full' : ''} p-3.5 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:border-[var(--sp-purple)]/50 cursor-pointer relative transition-colors flex flex-col justify-between">
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
             
             <!-- Columna Izquierda (sm:col-span-7): Carrera, Título, Códigos y Grupos -->
             <div class="sm:col-span-7 space-y-1.5 min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${item.isCommon ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700' : 'bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60'} truncate max-w-[280px]">
-                  ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `⚡ COMÚN (LÍDER: ${item.leadTag}): ` + item.allCarrerasTags : item.allCarrerasTags)}
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'} truncate max-w-[280px]">
+                  ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (LÍDER: ${item.leadTag}): ` + item.allCarrerasTags : item.allCarrerasTags)}
                 </span>
                 ${shiftBadgeHtml}
                 ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
-                <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-brand-100 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 flex-shrink-0">
-                  ${item.totalPhysicalSessions} Comisiones • ${item.totalHours}h
+                <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] flex-shrink-0">
+                  ${item.totalPhysicalSessions} Comisiones · ${item.totalHours}h
                 </span>
               </div>
 
               <!-- Nombre Principal de la Materia -->
-              <h3 class="text-sm font-black text-slate-900 dark:text-white tracking-tight leading-snug line-clamp-1 flex items-center gap-1.5" title="${item.name} (${item.shiftLabel})">
+              <h3 class="text-sm font-bold text-[var(--sp-ink)] tracking-tight leading-snug line-clamp-1 flex items-center gap-1.5" title="${item.name} (${item.shiftLabel})">
                 <span class="truncate">${item.name}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${item.isNight ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'}">
-                  ${item.shiftLabel}
-                </span>
               </h3>
 
               <!-- Códigos & Grupos a Cargo -->
               <div class="flex items-center gap-2 flex-wrap text-[10.5px]">
                 <div class="flex items-center gap-1">
-                  ${item.codesList.map(c => `<span class="px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-400 font-mono font-bold text-[10px] border border-brand-200/70 dark:border-brand-800/70">${c}</span>`).join('')}
+                  ${item.codesList.map(c => `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-mono font-semibold text-[10px]">${c}</span>`).join('')}
                 </div>
-                <div class="flex items-center gap-1 font-mono text-[9.5px] font-bold flex-wrap">
-                  ${item.teoDisplayCodes ? `<span class="px-1.5 py-0.5 rounded ${item.isNight ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800' : 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60'}">Teo: ${item.teoDisplayCodes}</span>` : ''}
-                  ${item.pracDisplayCodes ? `<span class="px-1.5 py-0.5 rounded ${item.isNight ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60'}">Prác: ${item.pracDisplayCodes}</span>` : ''}
+                <div class="flex items-center gap-1 font-mono text-[9.5px] font-medium flex-wrap">
+                  ${item.teoDisplayCodes ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)]">Teo: ${item.teoDisplayCodes}</span>` : ''}
+                  ${item.pracDisplayCodes ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]">Prác: ${item.pracDisplayCodes}</span>` : ''}
                 </div>
               </div>
             </div>
 
             <!-- Columna Derecha (sm:col-span-5): Campus, Aulas y Días -->
-            <div class="sm:col-span-5 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800/80 text-[10px] space-y-1">
+            <div class="sm:col-span-5 bg-[var(--sp-surface-2)] p-2.5 rounded-lg border border-[var(--sp-border)] text-[10px] space-y-1">
               <div class="flex items-center justify-between text-[9.5px]">
-                <span class="font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <i data-lucide="map-pin" class="w-3 h-3 text-brand-600"></i> CAMPUS:
+                <span class="font-semibold text-[var(--sp-ink-3)] uppercase tracking-wider flex items-center gap-1">
+                  <i data-lucide="map-pin" class="w-3 h-3 text-[var(--sp-purple)]"></i> Campus
                 </span>
-                <span class="font-black text-slate-800 dark:text-slate-200 truncate max-w-[120px]">${item.campusesStr}</span>
+                <span class="font-semibold text-[var(--sp-ink)] truncate max-w-[120px]">${item.campusesStr}</span>
               </div>
               <div class="flex items-center justify-between text-[9.5px]">
-                <span class="text-slate-500 font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>TEORÍA:</span>
-                <span class="font-bold font-mono text-slate-900 dark:text-white truncate max-w-[130px]">${item.teoRoomsStr}</span>
+                <span class="text-[var(--sp-ink-3)] font-medium">Teoría:</span>
+                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate max-w-[130px]">${item.teoRoomsStr}</span>
               </div>
               <div class="flex items-center justify-between text-[9.5px]">
-                <span class="text-slate-500 font-medium flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>PRÁCTICA:</span>
-                <span class="font-bold font-mono text-slate-900 dark:text-white truncate max-w-[130px]">${item.pracRoomsStr}</span>
+                <span class="text-[var(--sp-ink-3)] font-medium">Práctica:</span>
+                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate max-w-[130px]">${item.pracRoomsStr}</span>
               </div>
-              <div class="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-slate-700/60 text-[9px]">
+              <div class="flex items-center justify-between pt-1 border-t border-[var(--sp-border)] text-[9px]">
                 <div class="flex items-center gap-1">${daysBadges}</div>
-                <span class="font-bold text-brand-700 dark:text-brand-400">${item.groupedSchedules.length} Bloques</span>
+                <span class="font-semibold text-[var(--sp-purple-dark)]">${item.groupedSchedules.length} bloques</span>
               </div>
             </div>
 
           </div>
 
           <!-- Footer -->
-          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px]">
-            <span class="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1"><i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Carpeta Docente</span>
-            <span class="doc-card-action-badge text-slate-400 font-semibold hover:text-brand-600 dark:hover:text-brand-400 transition-colors flex items-center gap-1">Ver Carga ➔</span>
+          <div class="mt-2.5 pt-2 border-t border-[var(--sp-border)] flex items-center justify-between text-[10px]">
+            <span class="text-[var(--sp-teal-dark)] font-semibold flex items-center gap-1"><i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Carpeta docente</span>
+            <span class="doc-card-action-badge text-[var(--sp-ink-3)] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1">Ver carga →</span>
           </div>
         </div>
       `;
 
       // HTML for Sidebar Button
       sidebarHtml += `
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden mb-2.5">
-          <div class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700/60">
-            <span class="flex items-center gap-1.5"><i data-lucide="book-open" class="w-3.5 h-3.5 text-brand-600"></i> ${item.code}</span>
-            <div class="flex items-center gap-1.5">
-              ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join('') : ''}
-              <span class="text-[10px] text-brand-700 dark:text-brand-400 font-bold">${item.totalPhysicalSessions} Grupos</span>
-            </div>
+        <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] overflow-hidden mb-2">
+          <div class="px-2.5 py-1.5 bg-[var(--sp-surface-2)] flex items-center justify-between text-[11px] font-semibold text-[var(--sp-ink)] border-b border-[var(--sp-border)]">
+            <span class="flex items-center gap-1.5"><i data-lucide="book-open" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i> ${item.code}</span>
+            <span class="text-[10px] text-[var(--sp-purple-dark)] font-semibold">${item.totalPhysicalSessions} grupos</span>
           </div>
           <div class="p-1">
-            <button onclick="window.selectDocenteMateria('${mKey}')" id="sidebar-materia-${mKey}" class="sidebar-materia-btn w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition-all cursor-pointer text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800">
+            <button onclick="window.selectDocenteMateria('${mKey}')" id="sidebar-materia-${mKey}" class="sidebar-materia-btn w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)]">
               <div class="truncate w-full pr-1">
-                <div class="truncate font-bold text-slate-900 dark:text-white flex items-center justify-between gap-1">
+                <div class="truncate font-semibold text-[var(--sp-ink)] flex items-center justify-between gap-1">
                   <span class="truncate">${item.name}</span>
-                  <span class="text-[9px] font-extrabold px-1 rounded flex-shrink-0 ${item.isNight ? 'bg-indigo-900 text-indigo-100' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}">
-                    ${item.shiftLabel === 'Turno Noche' ? '🌙 Noche' : (item.shiftLabel === 'Turno Tarde' ? '⛅ Tarde' : '☀️ Mañana')}
+                  <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded flex-shrink-0 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">
+                    ${item.shiftLabel === 'Turno Noche' ? 'Noche' : (item.shiftLabel === 'Turno Tarde' ? 'Tarde' : 'Mañana')}
                   </span>
                 </div>
-                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${item.teoList.length} Teo • ${item.pracList.length} Prác (${item.totalHours}h) ${item.isNight ? '• <strong class="text-indigo-600 dark:text-indigo-400 font-bold">Nocturno</strong>' : ''}</div>
-                <div class="text-[9px] text-brand-600 dark:text-brand-400 truncate mt-0.5">${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `⚡ COMÚN (LÍDER: ${item.leadTag}): ` + item.allCarrerasNames : item.allCarrerasNames)}</div>
+                <div class="text-[10px] text-[var(--sp-ink-3)] mt-0.5">${item.teoList.length} Teo · ${item.pracList.length} Prác (${item.totalHours}h)</div>
+                <div class="text-[9px] text-[var(--sp-purple-dark)] truncate mt-0.5">${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (${item.leadTag}): ` + item.allCarrerasNames : item.allCarrerasNames)}</div>
               </div>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 flex-shrink-0"></i>
             </button>
@@ -9371,8 +9370,8 @@ document.addEventListener('change', (e) => {
         `;
       } else {
         gridEl.innerHTML = items.map((item) => {
-          const carTags = item.isCommon 
-            ? `⚡ COMÚN (LÍDER: ${item.leadTag}): ${item.allCarrerasTags}` 
+          const carTags = item.isCommon
+            ? `COMÚN (LÍDER: ${item.leadTag}): ${item.allCarrerasTags}`
             : (item.allCarrerasTags || (item.carrerasResolved && item.carrerasResolved[0] ? item.carrerasResolved[0].tag : 'UNITEPC'));
           const hours = item.totalHours || 4;
           const code = item.code || 'DOC-101';
@@ -9381,27 +9380,19 @@ document.addEventListener('change', (e) => {
           const shift = item.shiftLabel || 'Regular';
 
           return `
-            <div class="p-5 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] hover:border-[var(--sp-purple)]/40 hover:shadow-md transition-all flex flex-col justify-between space-y-4 group">
-              <div class="space-y-2">
+            <div class="p-4 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] hover:border-[var(--sp-purple)]/50 transition-colors flex flex-col justify-between space-y-3 group">
+              <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] border border-[var(--sp-purple)]/20 font-mono">${code}</span>
-                  <span class="text-[10px] font-bold text-[var(--sp-ink-3)] bg-[var(--sp-surface)] px-2 py-0.5 rounded border border-[var(--sp-border)]">${hours} hrs/sem</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-mono">${code}</span>
+                  <span class="text-[10px] font-medium text-[var(--sp-ink-3)]">${hours} hrs/sem · ${item.totalGroupsInCluster || 1} grupo(s)</span>
                 </div>
                 <div>
-                  <h4 class="text-xs font-bold text-[var(--sp-ink)] group-hover:text-[var(--sp-purple-dark)] transition-colors leading-tight font-display">${name}</h4>
-                  <p class="text-[10px] text-[var(--sp-ink-3)] mt-0.5">${carTags} • ${shift}</p>
-                </div>
-                <div class="pt-2 flex flex-wrap gap-1.5 text-[10px]">
-                  <span class="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 font-semibold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> ${item.totalGroupsInCluster || 1} grupo(s) SEA
-                  </span>
-                  <span class="px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-300 font-semibold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span> ${item.componenteGeneral || 'Asignatura'}
-                  </span>
+                  <h4 class="text-xs font-semibold text-[var(--sp-ink)] group-hover:text-[var(--sp-purple-dark)] transition-colors leading-tight font-display">${name}</h4>
+                  <p class="text-[10px] text-[var(--sp-ink-3)] mt-0.5">${carTags} · ${shift}</p>
                 </div>
               </div>
-              <button onclick="window.selectDocenteMateriaAndGo('${mKey}')" class="w-full py-2 px-3 rounded-lg bg-[var(--sp-surface)] hover:bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] border border-[var(--sp-purple)]/20 hover:border-[var(--sp-purple)]/40 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                <span>Abrir Carpeta Docente</span>
+              <button onclick="window.selectDocenteMateriaAndGo('${mKey}')" class="w-full py-1.5 px-3 rounded-lg bg-[var(--sp-surface-2)] hover:bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] border border-[var(--sp-border)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                <span>Abrir carpeta</span>
                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -9599,7 +9590,7 @@ document.addEventListener('change', (e) => {
               <span class="text-xs font-extrabold text-brand-900 dark:text-brand-200 flex items-center gap-1.5">
                 <i data-lucide="layers" class="w-4 h-4 text-brand-600"></i> Vista Previa / Carátula de Carrera:
               </span>
-              <span class="text-[11px] text-slate-600 dark:text-slate-400 font-medium">Hacé clic en una carrera para ver sus códigos y membrete específico (sin re-subir documentos):</span>
+              <span class="text-[11px] text-[var(--sp-ink-3)] font-medium">Haga clic en una carrera para ver sus códigos y membrete específico (sin re-subir documentos):</span>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" data-career-code="ALL" onclick="window.selectCarreraContext('${mKey}', 'ALL', this)" class="carrera-subtab-btn-${mKey} px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 ${activeCode === 'ALL' ? 'bg-brand-600 text-white ring-2 ring-brand-500/30' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-brand-400 hover:text-brand-600'} cursor-pointer">
@@ -11048,16 +11039,16 @@ document.addEventListener('change', (e) => {
 
   window.renderDocStateBadge = function(state, detail) {
     if (state === 'COMPLETO') {
-      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Completo${detail ? ' <span class="font-normal opacity-75">(' + detail + ')</span>' : ''}</span>`;
+      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="h-1.5 w-1.5 rounded-full bg-[var(--sp-success)]"></span>Completo${detail ? ' <span class="font-normal opacity-80">(' + detail + ')</span>' : ''}</span>`;
     }
     if (state === 'INCOMPLETO') {
-      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Incompleto${detail ? ' <span class="font-normal opacity-75">(' + detail + ')</span>' : ''}</span>`;
+      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]"><span class="h-1.5 w-1.5 rounded-full bg-[var(--sp-warning)]"></span>Incompleto${detail ? ' <span class="font-normal opacity-80">(' + detail + ')</span>' : ''}</span>`;
     }
     if (state === 'VACIO') {
-      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80"><span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>Vacío${detail ? ' <span class="font-normal opacity-75">(' + detail + ')</span>' : ''}</span>`;
+      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]"><span class="h-1.5 w-1.5 rounded-full bg-[var(--sp-danger)]"></span>Vacío${detail ? ' <span class="font-normal opacity-80">(' + detail + ')</span>' : ''}</span>`;
     }
     // N/A
-    return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">N/A (Teórica)</span>`;
+    return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)] border border-[var(--sp-border)]">N/A</span>`;
   };
 
   window.renderSupervisionAccordions = function() {
@@ -11134,358 +11125,197 @@ document.addEventListener('change', (e) => {
         statusBadgeHtml = `<span class="px-2.5 py-1 rounded-md bg-slate-400 text-white font-bold text-xs shadow-xs whitespace-nowrap inline-flex items-center">PENDIENTE</span>`;
       }
 
-      // If collapsed (matches Evaluaciones accordion header)
+      // If collapsed
       if (!isExpanded) {
         return `
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-            <div onclick="window.toggleSupervisionSemester(${sem.number})" class="p-4 bg-white dark:bg-slate-900 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 flex items-center justify-between cursor-pointer transition-colors select-none">
+          <div class="bg-[var(--sp-surface)] border border-[var(--sp-border)] rounded-xl overflow-hidden">
+            <div onclick="window.toggleSupervisionSemester(${sem.number})" class="px-4 py-3 bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] flex items-center justify-between cursor-pointer transition-colors select-none">
               <div class="flex items-center gap-3">
-                <div class="h-8 w-8 rounded-full bg-[#4f39f6] text-white flex items-center justify-center font-black text-xs font-mono shadow-xs">
+                <div class="h-7 w-7 rounded-full bg-[var(--sp-purple)] text-white flex items-center justify-center font-bold text-xs font-mono">
                   ${sem.number}°
                 </div>
                 <div>
-                  <h3 class="text-sm font-black text-slate-900 dark:text-white">${sem.number}º Semestre</h3>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    ${displayCount} asignaturas · ${displayCount} registros por grupo · ${totalHours} horas
+                  <h3 class="text-sm font-bold text-[var(--sp-ink)]">${sem.number}º Semestre</h3>
+                  <p class="text-[11px] text-[var(--sp-ink-3)] font-medium">
+                    ${displayCount} asignaturas · ${totalHours} horas
                   </p>
                 </div>
               </div>
               <div class="flex items-center gap-3">
-                <span class="text-xs font-bold ${sem.compliancePct === 100 ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60' : 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700'} px-2.5 py-1 rounded-full border">
+                <span class="text-xs font-semibold ${sem.compliancePct === 100 ? 'text-[var(--sp-success)] bg-[var(--sp-success-soft)]' : 'text-[var(--sp-ink-2)] bg-[var(--sp-surface-2)] border border-[var(--sp-border)]'} px-2.5 py-1 rounded-full">
                   ${sem.approvedCount} de ${sem.courses.length} validadas (${sem.compliancePct}%)
                 </span>
-                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-[var(--sp-ink-3)]"></i>
               </div>
             </div>
           </div>
         `;
       }
 
-      // If expanded (matches Evaluaciones expanded table view)
+      // Helper for compact 1-line 4-doc pill matrix
+      const miniPill = (abbr, titleText, docObj) => {
+        const st = docObj && docObj.state ? docObj.state : 'VACIO';
+        const cls = st === 'COMPLETO'
+          ? 'bg-[var(--sp-success-soft)] text-[var(--sp-success)]'
+          : (st === 'INCOMPLETO'
+            ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]'
+            : (st === 'N/A'
+              ? 'bg-[var(--sp-surface-2)] text-[var(--sp-ink-4)]'
+              : 'bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]'));
+        const dot = st === 'COMPLETO' ? 'bg-[var(--sp-success)]' : (st === 'INCOMPLETO' ? 'bg-[var(--sp-warning)]' : (st === 'N/A' ? 'bg-[var(--sp-ink-4)]' : 'bg-[var(--sp-danger)]'));
+        return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${cls}" title="${titleText}: ${st}"><span class="w-1.5 h-1.5 rounded-full ${dot}"></span>${abbr}</span>`;
+      };
+
+      // If expanded
       return `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+        <div class="bg-[var(--sp-surface)] border border-[var(--sp-border)] rounded-xl overflow-hidden">
           
           <!-- Accordion Header -->
-          <div onclick="window.toggleSupervisionSemester(${sem.number})" class="p-4 bg-white dark:bg-slate-900 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between cursor-pointer transition-colors select-none">
+          <div onclick="window.toggleSupervisionSemester(${sem.number})" class="px-4 py-3 bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] border-b border-[var(--sp-border)] flex items-center justify-between cursor-pointer transition-colors select-none">
             <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-full bg-[#4f39f6] text-white flex items-center justify-center font-black text-xs font-mono shadow-xs">
+              <div class="h-7 w-7 rounded-full bg-[var(--sp-purple)] text-white flex items-center justify-center font-bold text-xs font-mono">
                 ${sem.number}°
               </div>
               <div>
-                <h3 class="text-sm font-black text-slate-900 dark:text-white">${sem.number}º Semestre</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  ${displayCount} asignaturas · ${displayCount} registros por grupo · ${totalHours} horas
+                <h3 class="text-sm font-bold text-[var(--sp-ink)]">${sem.number}º Semestre</h3>
+                <p class="text-[11px] text-[var(--sp-ink-3)] font-medium">
+                  ${displayCount} asignaturas · ${totalHours} horas
                 </p>
               </div>
             </div>
             <div class="flex items-center gap-3">
-              <span class="text-xs font-bold ${sem.compliancePct === 100 ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/60' : 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700'} px-2.5 py-1 rounded-full border">
+              <span class="text-xs font-semibold ${sem.compliancePct === 100 ? 'text-[var(--sp-success)] bg-[var(--sp-success-soft)]' : 'text-[var(--sp-ink-2)] bg-[var(--sp-surface-2)] border border-[var(--sp-border)]'} px-2.5 py-1 rounded-full">
                 ${sem.approvedCount} de ${sem.courses.length} validadas (${sem.compliancePct}%)
               </span>
-              <i data-lucide="chevron-up" class="w-4 h-4 text-[#4f39f6]"></i>
+              <i data-lucide="chevron-up" class="w-4 h-4 text-[var(--sp-purple)]"></i>
             </div>
           </div>
 
-          <!-- Table of Subjects (Complete Official Academic Dossier View) -->
+          <!-- Table of Subjects (Compact unitepc-pro 7-column view) -->
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  <th class="p-3.5 whitespace-nowrap min-w-[90px]">Código</th>
-                  <th class="p-3.5 min-w-[180px]">Plan de Estudios</th>
-                  <th class="p-3.5 text-center whitespace-nowrap">Horas</th>
-                  <th class="p-3.5 whitespace-nowrap">Docente / Grupo</th>
-                  <th class="p-3.5 text-center whitespace-nowrap">Modalidad</th>
-                  <th class="p-3.5 w-[310px] min-w-[280px] max-w-[330px]">Información de la Planificación</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[130px]">Estado</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[95px]">Asignación</th>
-                  <th class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Acciones</th>
+                <tr class="border-b border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-[10px] font-semibold uppercase tracking-wider text-[var(--sp-ink-3)]">
+                  <th class="p-3 whitespace-nowrap min-w-[86px]">Código</th>
+                  <th class="p-3 min-w-[190px]">Plan de estudios</th>
+                  <th class="p-3 text-center whitespace-nowrap">Horas</th>
+                  <th class="p-3 whitespace-nowrap min-w-[170px]">Docente / Grupo</th>
+                  <th class="p-3 min-w-[230px]">Planificación</th>
+                  <th class="p-3 text-center whitespace-nowrap min-w-[110px]">Estado</th>
+                  <th class="p-3 text-right whitespace-nowrap min-w-[130px]">Acciones</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              <tbody class="divide-y divide-[var(--sp-border)] text-xs">
                 ${filteredCourses.map(item => {
                   const teacher = item.teachers[0] || { name: 'Por Designar', ci: '' };
                   const isAssigned = teacher.name && teacher.name !== 'Por Designar';
-                  const isCommon = item.isCommon;
                   const groupName = (item.groups && item.groups[0]) ? (item.groups[0].groupName || 'TA-01') : 'TA-01';
+                  const modalityLabel = item.modality === 'PRACTICA_PURA' ? 'Práctica pura' : (item.modality === 'TEORICA_PURA' ? 'Teórica pura' : 'Teórico-práctica');
 
                   let estadoPill = '';
                   if (item.status === 'APROBADO') {
-                    estadoPill = `<span class="inline-flex items-center justify-center whitespace-nowrap bg-emerald-600 text-white font-black text-[10px] px-2.5 py-1 rounded-md uppercase shadow-2xs">APROBADO</span>`;
+                    estadoPill = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap bg-[var(--sp-success-soft)] text-[var(--sp-success)] font-semibold text-[10px] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>Aprobado</span>`;
                   } else if (item.status === 'OBSERVADO') {
-                    estadoPill = `<span class="inline-flex items-center justify-center whitespace-nowrap bg-rose-700 text-white font-black text-[10px] px-2.5 py-1 rounded-md uppercase shadow-2xs">OBSERVADO</span>`;
+                    estadoPill = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap bg-[var(--sp-danger-soft)] text-[var(--sp-danger)] font-semibold text-[10px] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-danger)]"></span>Observado</span>`;
                   } else {
-                    estadoPill = `<span class="inline-flex items-center justify-center whitespace-nowrap bg-amber-600 text-white font-black text-[10px] px-2.5 py-1 rounded-md uppercase shadow-2xs">EN REVISIÓN</span>`;
+                    estadoPill = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] font-semibold text-[10px] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span>En revisión</span>`;
                   }
 
                   const d = item.docs || {
-                    analitico: { estado: 'PENDIENTE' },
-                    pacTeorico: { estado: 'PENDIENTE' },
-                    pacPractico: { tienePractica: false, estado: 'N/A', label: 'N/A' },
-                    planesClase: { completados: 0, total: 40, estado: 'PENDIENTE', pct: 0 }
+                    analitico: { state: 'VACIO', unidades: 0 },
+                    pacTeorico: { state: 'VACIO', semanas: 0 },
+                    pacPractico: { state: 'N/A', guias: 0 },
+                    planesClase: { completados: 0, total: 40, state: 'VACIO', pct: 0 },
+                    planesTeorico: { completados: 0, total: 20, state: 'VACIO' },
+                    planesPractico: { completados: 0, total: 20, state: 'VACIO' }
                   };
 
+                  let planCellHtml = '';
+                  if (docTab === 'ANALITICO') {
+                    planCellHtml = `
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Prog. Analítico</span>
+                        ${window.renderDocStateBadge(d.analitico.state, d.analitico.state === 'VACIO' ? '0 Unid' : `${d.analitico.unidades} Unid`)}
+                      </div>`;
+                  } else if (docTab === 'PAC') {
+                    planCellHtml = item.modality === 'PRACTICA_PURA'
+                      ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC Teórico</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (Práctica pura)</span></div>`
+                      : `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium text-[var(--sp-ink-2)]">PAC Teórico</span>${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}</div>`;
+                  } else if (docTab === 'PRACTICO') {
+                    planCellHtml = item.modality === 'TEORICA_PURA'
+                      ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC Práctico</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (Teórica pura)</span></div>`
+                      : `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium text-[var(--sp-ink-2)]">PAC Práctico</span>${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}</div>`;
+                  } else if (docTab === 'CLASES') {
+                    planCellHtml = `
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Planes (${d.planesClase.pct}%)</span>
+                        ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
+                      </div>`;
+                  } else {
+                    const summaryParts = [
+                      miniPill('Analítico', `Programa Analítico (${d.analitico.unidades || 0} unid.)`, d.analitico),
+                      item.tieneTeoria ? miniPill('PAC T', `PAC Teórico (${d.pacTeorico.semanas || 0} sem.)`, d.pacTeorico) : '',
+                      item.tienePractica ? miniPill('PAC P', `PAC Práctico (${d.pacPractico.guias || 0} guías)`, d.pacPractico) : '',
+                      miniPill(`Planes ${d.planesClase.pct || 0}%`, `Planes de Clase (${d.planesClase.completados || 0}/${d.planesClase.total || 20})`, d.planesClase)
+                    ].filter(Boolean).join('');
+                    planCellHtml = `<div class="flex flex-wrap items-center gap-1">${summaryParts}</div>`;
+                  }
+
                   return `
-                    <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
+                    <tr class="hover:bg-[var(--sp-surface-hover)] transition-colors">
                       
                       <!-- Código -->
-                      <td class="p-3.5 font-mono font-bold text-[#4f39f6] whitespace-nowrap min-w-[90px]">
+                      <td class="p-3 font-mono font-semibold text-[var(--sp-purple)] whitespace-nowrap">
                         ${item.code}
                       </td>
 
                       <!-- Plan de Estudios -->
-                      <td class="p-3.5">
-                        <div class="font-black text-slate-900 dark:text-white">${item.courseName}</div>
-                        ${item.isCommon && item.commonCareersText ? `
-                          <div class="mt-1">
-                            <span class="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-[10px] font-bold px-2 py-0.5 rounded-md shadow-2xs" title="Asignatura común cursada en paralelo con otras carreras">
-                              <i data-lucide="users" class="w-3 h-3 text-[#4f39f6]"></i>
-                              Común con: <span class="font-black text-slate-800 dark:text-slate-100">${item.commonCareersText}</span>
-                            </span>
-                          </div>
-                        ` : ''}
+                      <td class="p-3">
+                        <div class="font-semibold text-[var(--sp-ink)]">${item.courseName}</div>
+                        <div class="text-[10px] text-[var(--sp-ink-3)] mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span>${modalityLabel}</span>
+                          ${item.isCommon && item.commonCareersText ? `<span>· Común: <strong class="text-[var(--sp-ink-2)]">${item.commonCareersText}</strong></span>` : ''}
+                        </div>
                       </td>
 
                       <!-- Horas -->
-                      <td class="p-3.5 text-center font-mono font-bold text-slate-400">
+                      <td class="p-3 text-center font-mono text-[var(--sp-ink-3)]">
                         ${item.totalHours || 4}
                       </td>
 
                       <!-- Docente / Grupo -->
-                      <td class="p-3.5">
+                      <td class="p-3">
                         ${isAssigned ? `
-                          <div class="flex items-center gap-2">
-                            <div class="h-7 w-7 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-bold shrink-0">
-                              <i data-lucide="user" class="w-3.5 h-3.5"></i>
-                            </div>
-                            <div class="min-w-0">
-                              <div class="font-bold text-slate-900 dark:text-white text-[11px] truncate">${teacher.name}</div>
-                              <span class="text-[10px] text-[#4f39f6] font-bold">
-                                👥 ${groupName}
-                              </span>
-                              <span class="text-[9px] font-black uppercase tracking-wide text-slate-400 ml-1">
-                                ${item.modality === 'PRACTICA_PURA' ? 'PRÁCTICO • TALLER' : (item.modality === 'TEORICA_PURA' ? 'TEÓRICO • TA' : 'TEÓRICO-PRÁCTICO')}
-                              </span>
-                            </div>
+                          <div class="min-w-0">
+                            <div class="font-semibold text-[var(--sp-ink)] text-[11px] truncate">${teacher.name}</div>
+                            <div class="text-[10px] text-[var(--sp-ink-3)] font-medium">${groupName}</div>
                           </div>
                         ` : `
-                          <div class="flex items-center gap-1.5 text-amber-600 text-xs italic font-medium">
-                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                          <span class="inline-flex items-center gap-1 text-[var(--sp-warning)] text-[11px] font-medium">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span>
                             <span>Sin asignar</span>
-                          </div>
+                          </span>
                         `}
                       </td>
 
-                      <!-- Modalidad -->
-                      <td class="p-3.5 text-center whitespace-nowrap">
-                        ${item.modality === 'PRACTICA_PURA' ? `
-                          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70" title="Asignatura de Práctica Pura (100% práctica: talleres, clínicas o pasantías sin teoría)">
-                            <i data-lucide="wrench" class="w-3.5 h-3.5 text-amber-600"></i>
-                            Práctica Pura
-                          </span>
-                        ` : (item.modality === 'TEORICA_PURA' ? `
-                          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70" title="Asignatura Teórica Pura (100% teórica, sin prácticas en aula ni laboratorio)">
-                            <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-600"></i>
-                            Teórica Pura
-                          </span>
-                        ` : `
-                          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800/70" title="Asignatura Teórico-Práctica (Clases de aula y sesiones prácticas/laboratorio)">
-                            <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-teal-600"></i>
-                            Teórico-Práctica
-                          </span>
-                        `)}
+                      <!-- Planificación -->
+                      <td class="p-3">
+                        ${planCellHtml}
                       </td>
 
-                      <!-- Información de la Planificación (Estado explícito por cada documento) -->
-                      <td class="p-2 w-[310px] min-w-[280px] max-w-[330px]">
-                        ${docTab === 'ANALITICO' ? `
-                          <div class="rounded-lg border px-2.5 py-2 ${d.analitico.state === 'COMPLETO' ? 'border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/30' : (d.analitico.state === 'INCOMPLETO' ? 'border-amber-200 bg-amber-50/50 dark:bg-amber-950/30' : 'border-rose-200 bg-rose-50/50 dark:bg-rose-950/30')}">
-                            <div class="flex items-center justify-between gap-2 min-w-0">
-                              <span class="text-[10px] font-black text-[#4f39f6] truncate flex items-center gap-1">
-                                <span>📑</span> Programa Analítico
-                              </span>
-                              ${window.renderDocStateBadge(d.analitico.state, d.analitico.state === 'VACIO' ? '0 Unid' : `${d.analitico.unidades} Unid`)}
-                            </div>
-                            <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-500">
-                              <span>${d.analitico.state === 'VACIO' ? 'Sin unidades registradas' : `${d.analitico.unidades} Unidades Temáticas`} • Competencias</span>
-                              <span class="font-bold text-slate-700 dark:text-slate-300">Normas APA</span>
-                            </div>
-                          </div>
-                        ` : (docTab === 'PAC' ? `
-                          ${item.modality === 'PRACTICA_PURA' ? `
-                            <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-2.5 py-2">
-                              <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-[10px] font-black text-slate-500 truncate flex items-center gap-1">
-                                  <span>📘</span> PAC Teórico
-                                </span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">N/A (Práctica Pura)</span>
-                              </div>
-                              <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-400">
-                                <span>Exenta de Planificación Teórica</span>
-                                <span class="font-bold text-slate-500">100% Práctica</span>
-                              </div>
-                            </div>
-                          ` : `
-                            <div class="rounded-lg border px-2.5 py-2 ${d.pacTeorico.state === 'COMPLETO' ? 'border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/30' : (d.pacTeorico.state === 'INCOMPLETO' ? 'border-amber-200 bg-amber-50/50 dark:bg-amber-950/30' : 'border-rose-200 bg-rose-50/50 dark:bg-rose-950/30')}">
-                              <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-[10px] font-black text-indigo-700 dark:text-indigo-300 truncate flex items-center gap-1">
-                                  <span>📘</span> PAC Teórico (Matriz 7)
-                                </span>
-                                ${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}
-                              </div>
-                              <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-500">
-                                <span>7 Columnas Didácticas Oficiales</span>
-                                <span class="font-bold text-slate-700 dark:text-slate-300">${d.pacTeorico.state === 'VACIO' ? '0 Semanas' : `${d.pacTeorico.semanas} Semanas`}</span>
-                              </div>
-                            </div>
-                          `}
-                        ` : (docTab === 'PRACTICO' ? `
-                          ${item.modality === 'TEORICA_PURA' ? `
-                            <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-2.5 py-2">
-                              <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-[10px] font-black text-slate-500 truncate flex items-center gap-1">
-                                  <span>🔬</span> PAC Práctico
-                                </span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">N/A (Teórica Pura)</span>
-                              </div>
-                              <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-400">
-                                <span>Exenta de Prácticas (Aula o Laboratorio)</span>
-                                <span class="font-bold text-slate-500">100% Teórica</span>
-                              </div>
-                            </div>
-                          ` : `
-                            <div class="rounded-lg border px-2.5 py-2 ${d.pacPractico.state === 'COMPLETO' ? 'border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/30' : (d.pacPractico.state === 'INCOMPLETO' ? 'border-amber-200 bg-amber-50/50 dark:bg-amber-950/30' : 'border-rose-200 bg-rose-50/50 dark:bg-rose-950/30')}">
-                              <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-[10px] font-black text-teal-700 dark:text-teal-300 truncate flex items-center gap-1">
-                                  <span>🔬</span> PAC Práctico ${item.modality === 'PRACTICA_PURA' ? '(Pura)' : '/ Talleres'}
-                                </span>
-                                ${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}
-                              </div>
-                              <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-500">
-                                <span>${d.pacPractico.state === 'VACIO' ? 'Sin guías registradas' : (item.modality === 'PRACTICA_PURA' ? `${d.pacPractico.guias} Guías / Casos / Rúbricas Clínicas` : `${d.pacPractico.guias} Guías Prácticas`)}</span>
-                                <span class="font-bold text-slate-700 dark:text-slate-300">${item.modality === 'PRACTICA_PURA' ? 'Práctica Pura' : 'Laboratorios'}</span>
-                              </div>
-                            </div>
-                          `}
-                        ` : (docTab === 'CLASES' ? `
-                          ${(item.tieneTeoria && item.tienePractica) ? `
-                            <div class="rounded-lg border border-purple-200 bg-purple-50/30 dark:bg-purple-950/20 p-2 space-y-1.5 shadow-2xs">
-                              <div class="flex items-center justify-between text-[10px] gap-2">
-                                <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                  <span>📅</span> Plan Teórico:
-                                </span>
-                                ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
-                              </div>
-                              <div class="flex items-center justify-between text-[10px] gap-2">
-                                <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                  <span>📋</span> Plan Práctico:
-                                </span>
-                                ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
-                              </div>
-                              <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-500">
-                                <span>Total: ${d.planesClase.completados} de 40 Sesiones</span>
-                                <span class="font-bold text-purple-700 dark:text-purple-300">${d.planesClase.pct}%</span>
-                              </div>
-                            </div>
-                          ` : `
-                            <div class="rounded-lg border px-2.5 py-2 ${d.planesClase.state === 'COMPLETO' ? 'border-purple-200 bg-purple-50/50 dark:bg-purple-950/30' : (d.planesClase.state === 'INCOMPLETO' ? 'border-amber-200 bg-amber-50/50 dark:bg-amber-950/30' : 'border-rose-200 bg-rose-50/50 dark:bg-rose-950/30')}">
-                              <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-[10px] font-black text-purple-700 dark:text-purple-300 truncate flex items-center gap-1">
-                                  <span>📅</span> ${item.tienePractica ? 'Plan Clase Práctico' : 'Plan Clase Teórico'}
-                                </span>
-                                ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
-                              </div>
-                              <div class="mt-1 flex items-center justify-between gap-2 min-w-0 text-[9px] text-slate-500">
-                                <span>Avance: ${d.planesClase.completados} de ${d.planesClase.total} Sesiones</span>
-                                <span class="font-bold text-slate-700 dark:text-slate-300">${d.planesClase.pct}%</span>
-                              </div>
-                            </div>
-                          `}
-                        ` : `
-                          <!-- DOSSIER COMPLETO (TODOS): Desglose explícito de los documentos que corresponden a la materia -->
-                          <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-2 space-y-1.5 shadow-2xs">
-                            
-                            <!-- 1. Programa Analítico -->
-                            <div class="flex items-center justify-between text-[10px] gap-2">
-                              <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                <span class="text-xs">📑</span> Prog. Analítico:
-                              </span>
-                              ${window.renderDocStateBadge(d.analitico.state, d.analitico.state === 'VACIO' ? '0 Unid' : `${d.analitico.unidades} Unid`)}
-                            </div>
-
-                            <!-- 2. PAC Teórico (Solo si corresponde a la materia) -->
-                            ${item.tieneTeoria ? `
-                            <div class="flex items-center justify-between text-[10px] gap-2">
-                              <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                <span class="text-xs">📘</span> PAC Teórico:
-                              </span>
-                              ${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}
-                            </div>
-                            ` : ''}
-
-                            <!-- 3. PAC Práctico (Solo si corresponde a la materia) -->
-                            ${item.tienePractica ? `
-                            <div class="flex items-center justify-between text-[10px] gap-2">
-                              <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                <span class="text-xs">🔬</span> PAC Práctico:
-                              </span>
-                              ${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}
-                            </div>
-                            ` : ''}
-
-                            <!-- 4. Plan de Clase Teórico (Solo si corresponde a la materia) -->
-                            ${item.tieneTeoria ? `
-                            <div class="flex items-center justify-between text-[10px] gap-2">
-                              <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                <span class="text-xs">📅</span> Plan Clase Teórico:
-                              </span>
-                              ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
-                            </div>
-                            ` : ''}
-
-                            <!-- 5. Plan de Clase Práctico (Solo si corresponde a la materia) -->
-                            ${item.tienePractica ? `
-                            <div class="flex items-center justify-between text-[10px] gap-2">
-                              <span class="text-slate-600 dark:text-slate-300 font-semibold truncate flex items-center gap-1">
-                                <span class="text-xs">📋</span> Plan Clase Práctico:
-                              </span>
-                              ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
-                            </div>
-                            ` : ''}
-
-                          </div>
-                        `)))}
-                      </td>
-
-                      <!-- Estado del documento -->
-                      <td class="p-3.5 text-center whitespace-nowrap min-w-[130px]">
+                      <!-- Estado -->
+                      <td class="p-3 text-center whitespace-nowrap">
                         ${estadoPill}
                       </td>
 
-                      <!-- Estado de Asignación -->
-                      <td class="p-3.5 text-center whitespace-nowrap min-w-[95px]">
-                        ${isAssigned ? `
-                          <span class="inline-flex items-center justify-center whitespace-nowrap bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-black text-[10px] px-2 py-0.5 rounded-md">
-                            Asignada
-                          </span>
-                        ` : `
-                          <span class="inline-flex items-center justify-center whitespace-nowrap bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 font-black text-[10px] px-2 py-0.5 rounded-md">
-                            Vacante
-                          </span>
-                        `}
-                      </td>
-
-                      <!-- Acciones (Botones compactos exactos) -->
-                      <td class="p-3.5 text-right">
-                        <div class="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1" role="group" aria-label="Acciones de planificación">
-                          <button type="button" onclick="window.openPacReviewModal('${item.code}', ${sem.number})" class="p-1 rounded text-slate-500 hover:text-[#4f39f6] hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Revisar expediente y actualizar estado">
-                            <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                      <!-- Acciones -->
+                      <td class="p-3 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1.5">
+                          <button type="button" onclick="window.openPacReviewModal('${item.code}', ${sem.number})" class="px-2.5 py-1 rounded-lg bg-[var(--sp-purple-soft)] hover:bg-[var(--sp-purple)] text-[var(--sp-purple-dark)] hover:text-white font-semibold text-[11px] transition-colors cursor-pointer" title="Revisar expediente y actualizar estado">
+                            Revisar
                           </button>
-                          <button type="button" onclick="window.openTeacherFolderFromSupervision('${item.code}', '${teacher.ci}', null, '${(item.courseName || '').replace(/'/g, "\\'")}')" class="p-1 rounded text-slate-500 hover:text-[#4f39f6] hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Ver Carpeta Docente en Sistema">
-                            <i data-lucide="folder-open" class="w-4 h-4"></i>
-                          </button>
-                          <button type="button" onclick="window.showToast('Asignatura ${item.code} sincronizada con catálogo')" class="p-1 rounded text-slate-500 hover:text-[#4f39f6] hover:bg-white dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Sincronización SEA">
-                            <i data-lucide="monitor" class="w-4 h-4"></i>
+                          <button type="button" onclick="window.openTeacherFolderFromSupervision('${item.code}', '${teacher.ci}', null, '${(item.courseName || '').replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-ink-2)] hover:text-[var(--sp-purple)] hover:bg-[var(--sp-surface-hover)] transition-colors cursor-pointer" title="Abrir carpeta docente">
+                            <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
                           </button>
                         </div>
                       </td>
@@ -11498,13 +11328,13 @@ document.addEventListener('change', (e) => {
           </div>
 
           <!-- Accordion Footer (Batch Approval) -->
-          <div class="p-4 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div class="text-xs text-slate-500 dark:text-slate-400">
-              Al completar la validación de las asignaturas del semestre podrás emitir la resolución curricular correspondiente.
+          <div class="px-4 py-3 bg-[var(--sp-surface-2)] border-t border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-[var(--sp-ink-3)]">
+              Al completar la validación de las asignaturas del semestre podrá emitir la resolución curricular correspondiente.
             </div>
-            <button onclick="window.openBatchEndorsementModal(${sem.number})" class="bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs py-2 px-4 rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5">
-              <i data-lucide="check-check" class="w-4 h-4"></i>
-              Aprobar y Finalizar Planificación del Semestre
+            <button onclick="window.openBatchEndorsementModal(${sem.number})" class="bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white font-semibold text-xs py-1.5 px-3.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+              <span>Aprobar planificación del semestre</span>
             </button>
           </div>
 
@@ -11513,10 +11343,13 @@ document.addEventListener('change', (e) => {
     }).join('');
 
     container.innerHTML = html || `
-      <div class="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs font-medium">
+      <div class="p-8 text-center bg-[var(--sp-surface)] rounded-xl border border-[var(--sp-border)] text-[var(--sp-ink-3)] text-xs font-medium">
         No se encontraron asignaturas que coincidan con el filtro aplicado.
       </div>
     `;
+    if (typeof window.updateSupervisionFilterCountBadge === 'function') {
+      window.updateSupervisionFilterCountBadge();
+    }
     if (window.lucide) window.lucide.createIcons();
   };
 
@@ -11533,8 +11366,10 @@ document.addEventListener('change', (e) => {
 
   window.handleSupervisionGestionChange = function(newGestion) {
     window.__SUPERVISION_ACTIVE_GESTION__ = newGestion;
+    const pill = document.getElementById('view2-active-gestion-pill');
+    if (pill) pill.textContent = `Gestión ${newGestion}`;
     if (typeof window.showToast === 'function') {
-      window.showToast(`📅 Gestión Académica activa: ${newGestion}`);
+      window.showToast(`Gestión académica activa: ${newGestion}`);
     }
     if (typeof window.renderSupervisionCurricular === 'function') {
       window.renderSupervisionCurricular();
@@ -11833,28 +11668,68 @@ document.addEventListener('change', (e) => {
     }
   };
 
+  window.updateSupervisionFilterCountBadge = function() {
+    let count = 0;
+    const sedeEl = document.getElementById('supervision-sede-select');
+    const planEl = document.getElementById('supervision-plan-filter');
+    const hideEl = document.getElementById('supervision-filter-hide-unassigned');
+    if (sedeEl && sedeEl.value && sedeEl.value !== 'CBA') count++;
+    if (planEl && planEl.value && planEl.value !== 'todos') count++;
+    if (hideEl && hideEl.checked) count++;
+    if (window.__SUPERVISION_GROUP_TYPE__ && window.__SUPERVISION_GROUP_TYPE__ !== 'todos') count++;
+    if (['ANALITICO', 'PAC', 'PRACTICO', 'CLASES'].includes(window.__SUPERVISION_DOC_TAB__)) count++;
+
+    const badge = document.getElementById('supervision-filters-active-count');
+    if (badge) {
+      badge.textContent = String(count);
+      badge.classList.toggle('hidden', count === 0);
+    }
+  };
+
+  window.resetSupervisionFilters = function() {
+    window.__SUPERVISION_GROUP_TYPE__ = 'todos';
+    window.__SUPERVISION_HIDE_UNASSIGNED__ = false;
+    window.__SUPERVISION_PLAN_FILTER__ = 'todos';
+    window.__SUPERVISION_SEARCH_QUERY__ = '';
+    const planEl = document.getElementById('supervision-plan-filter');
+    const hideEl = document.getElementById('supervision-filter-hide-unassigned');
+    const searchEl = document.getElementById('supervision-search-input');
+    if (planEl) planEl.value = 'todos';
+    if (hideEl) hideEl.checked = false;
+    if (searchEl) searchEl.value = '';
+    window.filterSupervisionGroupType('todos');
+    if (['ANALITICO', 'PAC', 'PRACTICO', 'CLASES'].includes(window.__SUPERVISION_DOC_TAB__)) {
+      window.setSupervisionActiveTab('TODOS');
+    } else {
+      window.renderSupervisionAccordions();
+    }
+  };
+
   window.filterSupervisionGroupType = function(type) {
     window.__SUPERVISION_GROUP_TYPE__ = type || 'todos';
     ['all', 'ta', 'tp'].forEach(k => {
       const btn = document.getElementById('supervision-btn-grp-' + k);
       if (btn) {
         if ((k === 'all' && type === 'todos') || (k === 'ta' && type === 'teorico') || (k === 'tp' && type === 'practico')) {
-          btn.className = 'font-bold text-xs px-3 py-1.5 rounded-lg bg-[#4f39f6] text-white shadow-xs transition-colors cursor-pointer';
+          btn.className = 'font-semibold text-[11px] px-2.5 py-1 rounded-md bg-[var(--sp-purple)] text-white cursor-pointer transition-colors';
         } else {
-          btn.className = 'font-bold text-xs px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer';
+          btn.className = 'font-medium text-[11px] px-2.5 py-1 rounded-md bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] cursor-pointer transition-colors';
         }
       }
     });
+    window.updateSupervisionFilterCountBadge();
     window.renderSupervisionAccordions();
   };
 
   window.filterSupervisionUnassigned = function(hide) {
     window.__SUPERVISION_HIDE_UNASSIGNED__ = !!hide;
+    window.updateSupervisionFilterCountBadge();
     window.renderSupervisionAccordions();
   };
 
   window.filterSupervisionByPlan = function(plan) {
     window.__SUPERVISION_PLAN_FILTER__ = (plan || 'todos').trim();
+    window.updateSupervisionFilterCountBadge();
     window.renderSupervisionAccordions();
   };
 
@@ -11871,26 +11746,50 @@ document.addEventListener('change', (e) => {
     const isRepEst = (tab === 'REPORTE_ESTUDIANTE');
     const isMallaView = !(isSemaforo || isHub || isAsistencia || isAcciones || isRepDoc || isRepEst);
 
-    const activeCls = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[#4f39f6] text-white shadow-xs transition-colors cursor-pointer';
-    const inactiveCls = 'font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-colors cursor-pointer';
+    const activeCls = 'sp-tab is-active font-semibold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-purple)] text-white transition-colors cursor-pointer';
+    const inactiveCls = 'sp-tab font-medium text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] transition-colors cursor-pointer';
 
     const mainMallaBtn = document.getElementById('supervision-main-tab-malla');
     if (mainMallaBtn) {
       mainMallaBtn.className = isMallaView ? activeCls : inactiveCls;
     }
 
-    ['todos', 'analitico', 'pac', 'practico', 'clases', 'semaforo', 'hub-carga', 'asistencia', 'acciones', 'reporte-docente', 'reporte-estudiante'].forEach(t => {
+    const repMenuBtn = document.getElementById('supervision-tab-reportes-menu-btn');
+    if (repMenuBtn) {
+      repMenuBtn.className = (isRepDoc || isRepEst) ? activeCls : inactiveCls;
+    }
+
+    ['todos', 'analitico', 'pac', 'practico', 'clases'].forEach(t => {
+      const btn = document.getElementById('supervision-tab-' + t);
+      if (btn) {
+        const isMatch = (t.toUpperCase() === (tab || 'TODOS').toUpperCase());
+        btn.className = isMatch
+          ? 'font-semibold text-[11px] px-2.5 py-1 rounded-md bg-[var(--sp-purple)] text-white cursor-pointer'
+          : 'font-medium text-[11px] px-2.5 py-1 rounded-md bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] cursor-pointer';
+      }
+    });
+
+    ['semaforo', 'hub-carga', 'asistencia', 'acciones'].forEach(t => {
       const btn = document.getElementById('supervision-tab-' + t);
       if (btn) {
         const isMatch = (t === 'hub-carga' && isHub) ||
                         (t === 'asistencia' && isAsistencia) ||
                         (t === 'acciones' && isAcciones) ||
-                        (t === 'reporte-docente' && isRepDoc) ||
-                        (t === 'reporte-estudiante' && isRepEst) ||
                         (t.toUpperCase() === (tab || 'TODOS').toUpperCase());
         btn.className = isMatch ? activeCls : inactiveCls;
       }
     });
+
+    ['reporte-docente', 'reporte-estudiante'].forEach(t => {
+      const btn = document.getElementById('supervision-tab-' + t);
+      if (btn) {
+        const isMatch = (t === 'reporte-docente' && isRepDoc) || (t === 'reporte-estudiante' && isRepEst);
+        btn.className = isMatch
+          ? 'w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[var(--sp-purple-dark)] bg-[var(--sp-purple-soft)] flex items-center gap-2 cursor-pointer transition-colors'
+          : 'w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-2 cursor-pointer transition-colors';
+      }
+    });
+    window.updateSupervisionFilterCountBadge();
 
     const mallaSubfilters = document.getElementById('supervision-malla-subfilters');
     if (mallaSubfilters) {
@@ -12112,9 +12011,9 @@ document.addEventListener('change', (e) => {
                 ondragover="event.preventDefault(); this.classList.add('border-[#4f39f6]', 'bg-indigo-50/50');"
                 ondragleave="this.classList.remove('border-[#4f39f6]', 'bg-indigo-50/50');"
                 ondrop="event.preventDefault(); this.classList.remove('border-[#4f39f6]', 'bg-indigo-50/50'); if(event.dataTransfer.files[0]) window.auditAndUploadCurricularFile(event.dataTransfer.files[0], '${tipoDoc}', ${asigId}, '${c.code}', '${safeCourseName}');"
-                class="border border-dashed border-slate-200 dark:border-slate-800 rounded-xl py-1 px-2 text-center text-[10px] text-slate-400 font-medium select-none"
-                title="Arrastrá el archivo aquí">
-                o arrastrá archivo acá
+                class="border border-dashed border-[var(--sp-border)] rounded-lg py-1 px-2 text-center text-[10px] text-[var(--sp-ink-3)] font-medium select-none"
+                title="Arrastre el archivo aquí">
+                o arrastre archivo aquí
               </div>
             </div>
           </div>
@@ -12125,15 +12024,15 @@ document.addEventListener('change', (e) => {
       const doc1State = (c.docs && c.docs.analitico && c.docs.analitico.state) ? c.docs.analitico.state : 'VACIO';
       const doc1Units = (c.docs && c.docs.analitico && c.docs.analitico.unidades) ? c.docs.analitico.unidades : 0;
       let doc1Badge = (doc1State === 'COMPLETO')
-        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>✓ Cargado (${doc1Units || 6} Unid.)</span>`
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>Cargado (${doc1Units || 6} Unid.)</span>`
         : ((doc1State === 'INCOMPLETO')
-          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Incompleto (${doc1Units} Unid.)</span>`
-          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Pendiente</span>`);
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span>Incompleto (${doc1Units} Unid.)</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)] border border-[var(--sp-border)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-ink-4)]"></span>Pendiente</span>`);
 
       const doc2State = (c.docs && c.docs.pacTeorico && c.docs.pacTeorico.state) ? c.docs.pacTeorico.state : 'VACIO';
       const doc2Weeks = (c.docs && c.docs.pacTeorico && c.docs.pacTeorico.semanas) ? c.docs.pacTeorico.semanas : 0;
       let doc2Badge = (doc2State === 'COMPLETO')
-        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>✓ Cargado (${doc2Weeks || 20} Sem.)</span>`
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>Cargado (${doc2Weeks || 20} Sem.)</span>`
         : ((doc2State === 'INCOMPLETO')
           ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Incompleto (${doc2Weeks} Sem.)</span>`
           : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Pendiente</span>`);
@@ -12752,7 +12651,7 @@ document.addEventListener('change', (e) => {
     Object.values(kpiCardMap).forEach(cardId => {
       const el = document.getElementById(cardId);
       if (el) {
-        el.classList.remove('ring-2', 'ring-[#4f39f6]', 'dark:ring-indigo-400');
+        el.classList.remove('ring-1', 'ring-2', 'ring-[var(--sp-purple)]', 'ring-[#4f39f6]', 'dark:ring-indigo-400');
       }
     });
 
@@ -12760,14 +12659,14 @@ document.addEventListener('change', (e) => {
     if (targetCardId) {
       const el = document.getElementById(targetCardId);
       if (el) {
-        el.classList.add('ring-2', 'ring-[#4f39f6]', 'dark:ring-indigo-400');
+        el.classList.add('ring-1', 'ring-[var(--sp-purple)]');
       }
     }
 
     const btns = document.querySelectorAll('.supervision-filter-btn');
     btns.forEach(b => {
-      b.classList.remove('bg-brand-600', 'text-white', 'shadow-sm');
-      b.classList.add('text-slate-700', 'dark:text-slate-300', 'hover:bg-slate-100');
+      b.classList.remove('bg-[var(--sp-purple)]', 'bg-brand-600', 'text-white', 'shadow-sm');
+      b.classList.add('text-[var(--sp-ink-2)]', 'hover:bg-[var(--sp-surface-hover)]');
     });
 
     const activeMap = {
@@ -12779,8 +12678,8 @@ document.addEventListener('change', (e) => {
 
     const activeBtn = document.getElementById(activeMap[filterType]);
     if (activeBtn) {
-      activeBtn.classList.remove('text-slate-700', 'dark:text-slate-300', 'hover:bg-slate-100');
-      activeBtn.classList.add('bg-brand-600', 'text-white', 'shadow-sm');
+      activeBtn.classList.remove('text-[var(--sp-ink-2)]', 'hover:bg-[var(--sp-surface-hover)]');
+      activeBtn.classList.add('bg-[var(--sp-purple)]', 'text-white');
     }
 
     window.renderSupervisionAccordions();
@@ -13781,9 +13680,48 @@ document.addEventListener('change', (e) => {
     window.openBatchEndorsementModal(3);
   };
 
+  // Popover & Dropdown engine for unitepc-pro action/filter menus
+  window.toggleSpPopover = function(menuId, event) {
+    if (event) event.stopPropagation();
+    const target = document.getElementById(menuId);
+    if (!target) return;
+    const wasHidden = target.classList.contains('hidden');
+    document.querySelectorAll('[data-sp-popover]').forEach(el => {
+      if (el.id !== menuId) el.classList.add('hidden');
+    });
+    const userMenu = document.getElementById('user-dropdown-menu');
+    if (userMenu && menuId !== 'user-dropdown-menu') userMenu.classList.add('hidden');
+    if (wasHidden) {
+      target.classList.remove('hidden');
+    } else {
+      target.classList.add('hidden');
+    }
+    if (window.lucide) window.lucide.createIcons();
+  };
+
+  // Doc 5 sub-tabs (Llamado de lista | Control de clase y preguntas)
+  window.switchDoc5Subtab = function(tab) {
+    const isSeg = (tab === 'seguimiento');
+    const listaPanel = document.getElementById('doc5-subpanel-lista');
+    const segPanel = document.getElementById('panel-seguimiento-sesion');
+    const btnLista = document.getElementById('btn-doc5-subtab-lista');
+    const btnSeg = document.getElementById('btn-doc5-subtab-seguimiento');
+
+    if (listaPanel) listaPanel.classList.toggle('hidden', isSeg);
+    if (segPanel) segPanel.classList.toggle('hidden', !isSeg);
+
+    const activeCls = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sp-surface)] text-[var(--sp-purple-dark)] border border-[var(--sp-border)] shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors';
+    const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-[var(--sp-ink-3)] hover:text-[var(--sp-ink)] flex items-center gap-1.5 cursor-pointer transition-colors';
+
+    if (btnLista) btnLista.className = isSeg ? inactiveCls : activeCls;
+    if (btnSeg) btnSeg.className = isSeg ? activeCls : inactiveCls;
+    if (window.lucide) window.lucide.createIcons();
+  };
+
   // Dropdown toggle
   window.toggleUserDropdown = function(event) {
     if (event) event.stopPropagation();
+    document.querySelectorAll('[data-sp-popover]').forEach(el => el.classList.add('hidden'));
     const menu = document.getElementById('user-dropdown-menu');
     if (menu) {
       menu.classList.toggle('hidden');
@@ -13791,12 +13729,26 @@ document.addEventListener('change', (e) => {
     }
   };
 
-  // Close dropdown on outside click
+  // Close dropdowns and popovers on outside click or Escape
   document.addEventListener('click', function(e) {
     const dropdown = document.getElementById('user-profile-header-dropdown');
     const menu = document.getElementById('user-dropdown-menu');
     if (menu && !menu.classList.contains('hidden') && dropdown && !dropdown.contains(e.target)) {
       menu.classList.add('hidden');
+    }
+
+    const insidePopover = e.target.closest('[data-sp-popover]');
+    const clickedActionBtn = insidePopover && e.target.closest('button') && insidePopover.id !== 'supervision-filters-popover' && insidePopover.id !== 'view3-horario-popover';
+    if (!e.target.closest('[data-sp-dropdown]') || clickedActionBtn) {
+      document.querySelectorAll('[data-sp-popover]').forEach(el => el.classList.add('hidden'));
+    }
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('[data-sp-popover]').forEach(el => el.classList.add('hidden'));
+      const menu = document.getElementById('user-dropdown-menu');
+      if (menu) menu.classList.add('hidden');
     }
   });
 
@@ -17246,14 +17198,14 @@ document.addEventListener('change', (e) => {
     activeAttendanceRiskFilter = level || 'ALL';
     const styles = {
       ALL: activeAttendanceRiskFilter === 'ALL'
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 cursor-pointer transition-colors'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors',
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--sp-ink)] text-[var(--sp-surface)] cursor-pointer transition-colors'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--sp-surface)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] cursor-pointer transition-colors',
       CRITICO: activeAttendanceRiskFilter === 'CRITICO'
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-600 text-white shadow-xs cursor-pointer transition-colors'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 cursor-pointer transition-colors',
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--sp-danger)] text-white cursor-pointer transition-colors'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--sp-surface)] text-[var(--sp-danger)] border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors',
       ATENCION: activeAttendanceRiskFilter === 'ATENCION'
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-white shadow-xs cursor-pointer transition-colors'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 cursor-pointer transition-colors'
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--sp-warning)] text-white cursor-pointer transition-colors'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--sp-surface)] text-[var(--sp-warning)] border border-amber-200 dark:border-amber-900/60 hover:bg-amber-50 dark:hover:bg-amber-950/30 cursor-pointer transition-colors'
     };
     ['ALL', 'CRITICO', 'ATENCION'].forEach(k => {
       const btn = document.getElementById('btn-risk-filter-' + k);
@@ -18469,14 +18421,18 @@ document.addEventListener('change', (e) => {
       }
 
       const badge = document.getElementById('badge-seguimiento-status');
+      const pendingDot = document.getElementById('doc5-seg-pending-dot');
+      if (pendingDot) {
+        pendingDot.classList.toggle('hidden', Boolean(data.isPersisted));
+      }
       if (badge) {
         if (data.isPersisted) {
           const labelEstado = data.estadoCumplimiento === 'NO_CUMPLIDO' ? 'No Cumplido' : (data.estadoCumplimiento === 'PARCIALMENTE_CUMPLIDO' ? 'Parcialmente Cumplido' : 'Totalmente Cumplido');
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1.5';
-          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Registrado (${labelEstado})</span>`;
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)] flex items-center gap-1.5';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span><span>Registrado (${labelEstado})</span>`;
         } else {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 flex items-center gap-1.5';
-          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Pendiente de Registro</span>`;
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] flex items-center gap-1.5';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span><span>Pendiente de Registro</span>`;
         }
       }
     };
@@ -19149,20 +19105,20 @@ document.addEventListener('change', (e) => {
       const lista = materiasPorSemestre[semNum];
 
       return `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-          <div class="p-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between select-none">
+        <div class="bg-[var(--sp-surface)] border border-[var(--sp-border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-3 bg-[var(--sp-surface)] border-b border-[var(--sp-border)] flex items-center justify-between select-none">
             <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-full bg-[#4f39f6] text-white flex items-center justify-center font-black text-xs font-mono shadow-xs">
+              <div class="h-7 w-7 rounded-full bg-[var(--sp-purple)] text-white flex items-center justify-center font-bold text-xs font-mono">
                 ${semNum}°
               </div>
               <div>
-                <h3 class="text-sm font-black text-slate-900 dark:text-white">${semNum}º Semestre • Semáforo Curricular</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  ${lista.length} asignaturas evaluadas con corte a Semana ${data.semanaCorte || 13} (${Number(data.avancePlaneadoPorcentaje || 0).toFixed(1)}% Planeado)
+                <h3 class="text-sm font-bold text-[var(--sp-ink)]">${semNum}º Semestre · Semáforo curricular</h3>
+                <p class="text-[11px] text-[var(--sp-ink-3)] font-medium">
+                  ${lista.length} asignaturas evaluadas · Corte Semana ${data.semanaCorte || 13} (${Number(data.avancePlaneadoPorcentaje || 0).toFixed(1)}% planeado)
                 </p>
               </div>
             </div>
-            <span class="text-xs font-bold text-[#4f39f6] bg-[#4f39f6]/10 px-2.5 py-1 rounded-full">
+            <span class="text-xs font-semibold text-[var(--sp-purple-dark)] bg-[var(--sp-purple-soft)] px-2.5 py-1 rounded-full">
               Semana ${data.semanaCorte || 13} / ${data.totalSemanasPlan || 20}
             </span>
           </div>
@@ -19170,124 +19126,139 @@ document.addEventListener('change', (e) => {
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  <th class="p-3.5 whitespace-nowrap min-w-[220px]">Asignatura / Docente</th>
-                  <th class="p-3.5 whitespace-nowrap text-center">Turno / Grupo</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[120px]">Avance Planeado</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[170px]">Avance Real</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[100px]">Delta Δ%</th>
-                  <th class="p-3.5 text-center whitespace-nowrap min-w-[140px]">Semáforo Curricular</th>
-                  <th class="p-3.5 text-right whitespace-nowrap min-w-[110px]">Acciones</th>
+                <tr class="border-b border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-[10px] font-semibold uppercase tracking-wider text-[var(--sp-ink-3)]">
+                  <th class="p-3 whitespace-nowrap min-w-[230px]">Asignatura / Docente</th>
+                  <th class="p-3 whitespace-nowrap text-center">Turno / Grupo</th>
+                  <th class="p-3 text-center whitespace-nowrap min-w-[100px]">Planeado</th>
+                  <th class="p-3 text-center whitespace-nowrap min-w-[160px]">Avance real</th>
+                  <th class="p-3 text-center whitespace-nowrap min-w-[85px]">Delta %</th>
+                  <th class="p-3 text-center whitespace-nowrap min-w-[125px]">Semáforo</th>
+                  <th class="p-3 text-right whitespace-nowrap min-w-[145px]">Acciones</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                ${lista.map(m => {
+              <tbody class="divide-y divide-[var(--sp-border)]">
+                ${lista.map((m, idx) => {
                   let badgeHtml = '';
                   let deltaClass = '';
                   const delta = m.diferenciaPorcentaje || 0;
                   const deltaSign = delta > 0 ? `+${delta.toFixed(1)}%` : `${delta.toFixed(1)}%`;
 
                   if (m.colorSemaforo === 'VERDE') {
-                    badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 uppercase shadow-2xs">🟢 AL DÍA</span>`;
-                    deltaClass = 'text-emerald-600 dark:text-emerald-400 font-bold';
+                    badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>Al día</span>`;
+                    deltaClass = 'text-[var(--sp-success)] font-semibold';
                   } else if (m.colorSemaforo === 'AMARILLO') {
-                    badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800 uppercase shadow-2xs">🟡 EN ATENCIÓN</span>`;
-                    deltaClass = 'text-amber-600 dark:text-amber-400 font-bold';
+                    badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span>En atención</span>`;
+                    deltaClass = 'text-[var(--sp-warning)] font-semibold';
                   } else {
-                    const label = !m.tienePlanClase ? '🔴 SIN PLAN' : '🔴 CRÍTICO';
-                    badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300 dark:border-rose-800 uppercase shadow-2xs">${label}</span>`;
-                    deltaClass = 'text-rose-600 dark:text-rose-400 font-bold';
+                    const label = !m.tienePlanClase ? 'Sin plan' : 'Crítico';
+                    badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-danger)]"></span>${label}</span>`;
+                    deltaClass = 'text-[var(--sp-danger)] font-semibold';
                   }
 
                   const avanceReal = (m.avanceRealPorcentaje || 0).toFixed(1);
-                  const colorBar = m.colorSemaforo === 'VERDE' ? 'bg-emerald-500' : (m.colorSemaforo === 'AMARILLO' ? 'bg-amber-500' : 'bg-rose-500');
+                  const colorBar = m.colorSemaforo === 'VERDE' ? 'bg-[var(--sp-success)]' : (m.colorSemaforo === 'AMARILLO' ? 'bg-[var(--sp-warning)]' : 'bg-[var(--sp-danger)]');
                   const mc = m.momentosCumplimiento || {};
                   const sabPct = mc.saberesPorcentaje !== undefined ? Number(mc.saberesPorcentaje).toFixed(0) : null;
                   const instPct = mc.instrumentosPorcentaje !== undefined ? Number(mc.instrumentosPorcentaje).toFixed(0) : null;
                   const difCount = m.sesionesConDificultadCount || 0;
                   const accCount = m.accionesCarreraCount || 0;
                   const tipoLabel = (m.tipoClase && m.tipoClase !== 'TEORICA') ? m.tipoClase : 'TEÓRICA';
-                  const grupoLabel = `${m.comision || 'TA-01'} • ${tipoLabel}`;
-                  const multiBadge = m.multiDocenteMateria
-                    ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 text-[9px] font-bold">⚖️ Multi-docente Teo/Prác</span>`
-                    : (m.modoDocenciaMateria === 'MISMO_DOCENTE_TEO_PRAC'
-                      ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-bold">👤 Mismo doc. Teo+Prác</span>`
-                      : '');
+                  const grupoLabel = `${m.comision || 'TA-01'} · ${tipoLabel}`;
+                  const multiNote = m.multiDocenteMateria ? 'Multi-docente Teo/Prác' : (m.modoDocenciaMateria === 'MISMO_DOCENTE_TEO_PRAC' ? 'Mismo doc. Teo+Prác' : '');
+
                   const escaladoBadge = m.escaladoReincidencia
-                    ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">🚨 Reincidencia Escalada</span>`
-                    : (accCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[9px] font-bold">📋 ${accCount} acción(es)</span>` : '');
+                    ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-danger)] text-white text-[9px] font-semibold">Reincidencia escalada</span>`
+                    : (accCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] text-[9px] font-semibold">${accCount} acción(es)</span>` : '');
                   const temasFin = m.temasFinalizadosCount || 0;
                   const temasPreg = m.temasConPreguntasCount || 0;
                   const preguntasBadge = temasFin > 0
                     ? (temasPreg >= temasFin
-                      ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[9px] font-bold" title="Todos los temas finalizados cuentan con su banco de preguntas">✓ Preguntas: ${temasPreg}/${temasFin}</span>`
-                      : `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 text-[9px] font-black" title="Hay temas finalizados sin banco de preguntas cargado">⚠️ Preguntas: ${temasPreg}/${temasFin}</span>`)
+                      ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-success-soft)] text-[var(--sp-success)] text-[9px] font-semibold" title="Temas finalizados con banco de preguntas">Preguntas: ${temasPreg}/${temasFin}</span>`
+                      : `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-danger-soft)] text-[var(--sp-danger)] text-[9px] font-semibold" title="Temas finalizados sin banco de preguntas">Preguntas: ${temasPreg}/${temasFin}</span>`)
                     : '';
+                  const metaLineParts = [
+                    sabPct !== null ? `Saberes: ${sabPct}%` : '',
+                    instPct !== null ? `Instr.: ${instPct}%` : '',
+                    multiNote
+                  ].filter(Boolean).join(' · ');
+                  const menuId = `sem-row-menu-${semNum}-${idx}`;
 
                   return `
-                    <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
-                      <td class="p-3.5">
+                    <tr class="hover:bg-[var(--sp-surface-hover)] transition-colors">
+                      <td class="p-3">
                         <div class="flex items-center gap-2 flex-wrap">
-                          <span class="font-mono font-bold text-[#4f39f6] text-[11px]">${escHtmlSafe(m.materiaCodigo)}</span>
-                          <span class="font-black text-slate-900 dark:text-white text-xs">${escHtmlSafe(m.materiaNombre)}</span>
-                          ${multiBadge}
+                          <span class="font-mono font-semibold text-[var(--sp-purple)] text-[11px]">${escHtmlSafe(m.materiaCodigo)}</span>
+                          <span class="font-semibold text-[var(--sp-ink)] text-xs">${escHtmlSafe(m.materiaNombre)}</span>
                         </div>
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
-                          <i data-lucide="user" class="w-3 h-3 text-slate-400"></i>
+                        <div class="text-[11px] text-[var(--sp-ink-2)] mt-0.5 flex items-center gap-1">
+                          <i data-lucide="user" class="w-3 h-3 text-[var(--sp-ink-4)]"></i>
                           ${m.docenteCi
-                            ? `<button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="hover:underline hover:text-[#4f39f6] font-semibold cursor-pointer">${escHtmlSafe(m.docenteNombre || '')} (CI: ${escHtmlSafe(m.docenteCi)})</button>`
+                            ? `<button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="hover:underline hover:text-[var(--sp-purple)] font-medium cursor-pointer">${escHtmlSafe(m.docenteNombre || '')} (CI: ${escHtmlSafe(m.docenteCi)})</button>`
                             : `<span>${escHtmlSafe(m.docenteNombre || 'Docente por asignar')}</span>`}
                         </div>
-                        <div class="text-[10px] text-slate-400 italic mt-0.5">${escHtmlSafe(m.motivoAlerta || '')}</div>
-                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                          ${sabPct !== null ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">Saberes: ${sabPct}%</span>` : ''}
-                          ${instPct !== null ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold">Instr.: ${instPct}%</span>` : ''}
-                          ${preguntasBadge}
-                          ${difCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[9px] font-bold">⚠️ ${difCount} ses. con dificultad</span>` : ''}
-                          ${escaladoBadge}
-                        </div>
+                        ${metaLineParts ? `<div class="text-[10px] text-[var(--sp-ink-3)] mt-0.5">${metaLineParts}</div>` : ''}
+                        ${m.motivoAlerta ? `<div class="text-[10px] text-[var(--sp-ink-4)] italic mt-0.5">${escHtmlSafe(m.motivoAlerta)}</div>` : ''}
+                        ${(preguntasBadge || difCount > 0 || escaladoBadge) ? `
+                          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                            ${preguntasBadge}
+                            ${difCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] text-[9px] font-semibold">${difCount} ses. con dificultad</span>` : ''}
+                            ${escaladoBadge}
+                          </div>` : ''}
                       </td>
 
-                      <td class="p-3.5 text-center whitespace-nowrap">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${tipoLabel === 'TEÓRICA' ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'}">
+                      <td class="p-3 text-center whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${tipoLabel === 'TEÓRICA' ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]' : 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]'}">
                           ${escHtmlSafe(grupoLabel)}
                         </span>
-                        ${m.campus ? `<div class="text-[9px] text-slate-400 mt-0.5">${escHtmlSafe(m.campus)}</div>` : ''}
+                        ${m.campus ? `<div class="text-[9px] text-[var(--sp-ink-3)] mt-0.5">${escHtmlSafe(m.campus)}</div>` : ''}
                       </td>
 
-                      <td class="p-3.5 text-center font-mono font-bold text-slate-600 dark:text-slate-300">
+                      <td class="p-3 text-center font-mono font-semibold text-[var(--sp-ink-2)]">
                         <div>65.0%</div>
-                        <span class="text-[10px] text-slate-400 font-normal">Sem 13</span>
+                        <span class="text-[10px] text-[var(--sp-ink-4)] font-normal">Sem 13</span>
                       </td>
 
-                      <td class="p-3.5 text-center font-mono">
+                      <td class="p-3 text-center font-mono">
                         <div class="flex items-center justify-between text-[11px] mb-1">
-                          <span class="font-bold text-slate-800 dark:text-slate-200">${avanceReal}%</span>
-                          <span class="text-[10px] text-slate-400">(${m.totalSesionesRegistradas || 0}/${m.totalSesionesProgramadas || 36} ses)</span>
+                          <span class="font-semibold text-[var(--sp-ink)]">${avanceReal}%</span>
+                          <span class="text-[10px] text-[var(--sp-ink-3)]">(${m.totalSesionesRegistradas || 0}/${m.totalSesionesProgramadas || 36} ses)</span>
                         </div>
-                        <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                        <div class="w-full h-1.5 rounded-full bg-[var(--sp-surface-2)] overflow-hidden">
                           <div class="h-full rounded-full ${colorBar}" style="width: ${Math.min(100, Math.max(0, m.avanceRealPorcentaje || 0))}%"></div>
                         </div>
                       </td>
 
-                      <td class="p-3.5 text-center font-mono text-xs ${deltaClass}">
+                      <td class="p-3 text-center font-mono text-xs ${deltaClass}">
                         ${deltaSign}
                       </td>
 
-                      <td class="p-3.5 text-center whitespace-nowrap">
+                      <td class="p-3 text-center whitespace-nowrap">
                         ${badgeHtml}
                       </td>
 
-                      <td class="p-3.5 text-right whitespace-nowrap">
+                      <td class="p-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
-                          <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${escHtmlSafe(m.materiaCodigo)}', '${escHtmlSafe(m.comision || '')}', '${escHtmlSafe(m.tipoClase || '')}', '${escHtmlSafe(m.docenteCi || '')}')" class="px-2.5 py-1.5 rounded-lg bg-[#4f39f6]/10 hover:bg-[#4f39f6]/20 text-[#4f39f6] font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="Inspeccionar sesiones y planificación Teórica/Práctica">
-                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                          <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${escHtmlSafe(m.materiaCodigo)}', '${escHtmlSafe(m.comision || '')}', '${escHtmlSafe(m.tipoClase || '')}', '${escHtmlSafe(m.docenteCi || '')}')" class="px-2.5 py-1 rounded-lg bg-[var(--sp-purple-soft)] hover:bg-[var(--sp-purple)] text-[var(--sp-purple-dark)] hover:text-white font-semibold text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer" title="Inspeccionar sesiones y planificación">
+                            <i data-lucide="search" class="w-3 h-3"></i>
                             <span>Sesiones</span>
                           </button>
-                          <button type="button" onclick="window.openModalAccionCarrera('${escHtmlSafe(m.materiaCodigo)}')" class="px-2.5 py-1.5 rounded-lg ${m.colorSemaforo === 'ROJO' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'} font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="Registrar acción con el docente o escalar reincidencia">
-                            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
-                            <span>Acción</span>
-                          </button>
+                          <div class="relative sp-dropdown" data-sp-dropdown>
+                            <button type="button" onclick="window.toggleSpPopover('${menuId}', event)" class="px-2 py-1 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] text-[var(--sp-ink-2)] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors" title="Más acciones">
+                              <span>Acciones</span>
+                              <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                            </button>
+                            <div id="${menuId}" data-sp-popover class="hidden sp-dropdown-menu sp-menu absolute right-0 mt-1 w-44 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-xl p-1.5 space-y-0.5 z-40 text-left">
+                              <button type="button" onclick="window.openModalAccionCarrera('${escHtmlSafe(m.materiaCodigo)}')" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
+                                <span>Registrar acción</span>
+                              </button>
+                              ${m.docenteCi ? `
+                              <button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="user-check" class="w-3.5 h-3.5 text-[var(--sp-teal)]"></i>
+                                <span>Ficha docente</span>
+                              </button>` : ''}
+                            </div>
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -20074,8 +20045,8 @@ document.addEventListener('change', (e) => {
             <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isCritico ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-amber-100 text-amber-800 border-amber-300'} border">
               ${(e.porcentajeAsistencia || 0).toFixed(1)}%
             </span>
-            <button type="button" onclick="window.openCareerStudentApoyoModal(${realIdx})" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${accCount > 0 ? 'bg-teal-600 text-white' : 'bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 border border-teal-300 dark:border-teal-700'} hover:opacity-90 cursor-pointer transition-opacity">
-              🩺 ${accCount > 0 ? 'Apoyo (' + accCount + ')' : 'Registrar Apoyo'}
+            <button type="button" onclick="window.openCareerStudentApoyoModal(${realIdx})" class="px-2.5 py-1 rounded-md text-[10px] font-semibold ${accCount > 0 ? 'bg-[var(--sp-teal)] text-white' : 'bg-[var(--sp-surface)] text-[var(--sp-teal-dark)] border border-[var(--sp-border)]'} hover:opacity-90 cursor-pointer transition-opacity">
+              ${accCount > 0 ? 'Apoyo (' + accCount + ')' : 'Registrar apoyo'}
             </button>
           </div>
         </div>
@@ -20195,7 +20166,7 @@ document.addEventListener('change', (e) => {
     if (materias.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="11" class="py-8 text-center text-slate-400 text-xs">
+          <td colspan="10" class="py-8 text-center text-[var(--sp-ink-3)] text-xs">
             No se encontraron asignaturas o grupos con los filtros aplicados.
           </td>
         </tr>
@@ -20206,72 +20177,72 @@ document.addEventListener('change', (e) => {
     tbody.innerHTML = materias.map(m => {
       let plazoBadge = '';
       if (m.estadoPlazo === 'A_TIEMPO') {
-        plazoBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">En Plazo</span>';
+        plazoBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]">En plazo</span>';
       } else if (m.estadoPlazo === 'PROXIMO_A_VENCER') {
-        plazoBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">Por Vencer</span>';
+        plazoBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]">Por vencer</span>';
       } else if (m.estadoPlazo === 'VENCIDO') {
-        plazoBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 animate-pulse">Vencido</span>';
+        plazoBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]">Vencido</span>';
       } else {
-        plazoBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Sin Registro</span>';
+        plazoBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)]">Sin registro</span>';
       }
 
       let normBadge = '';
       if (m.estadoNormativo === 'AL_DIA') {
-        normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">🟢 Al Día</span>';
+        normBadge = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>Al día</span>';
       } else if (m.estadoNormativo === 'EN_OBSERVACION') {
-        normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800">🟡 En Obs.</span>';
+        normBadge = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span>En obs.</span>';
       } else if (m.estadoNormativo === 'SIN_REGISTRO') {
-        normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">⚪ Sin Registro</span>';
+        normBadge = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)] border border-[var(--sp-border)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-ink-4)]"></span>Sin registro</span>';
       } else {
-        normBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800">🔴 Crítico</span>';
+        normBadge = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-danger)]"></span>Crítico</span>';
       }
 
       const riesgoHtml = (m.estudiantesEnRiesgoCount > 0)
-        ? `<span class="px-2 py-0.5 rounded font-black text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 font-mono">${m.estudiantesEnRiesgoCount} alumnos</span>`
-        : '<span class="text-[11px] text-slate-400 font-semibold">0 alumnos</span>';
+        ? `<span class="px-2 py-0.5 rounded-full font-semibold text-[10px] bg-[var(--sp-danger-soft)] text-[var(--sp-danger)] font-mono">${m.estudiantesEnRiesgoCount} alumnos</span>`
+        : '<span class="text-[11px] text-[var(--sp-ink-4)] font-medium">0</span>';
 
-      const dateStr = m.ultimaFechaRegistro ? m.ultimaFechaRegistro.split('-').reverse().join('/') : '<span class="text-slate-400 italic">Sin clases</span>';
+      const dateStr = m.ultimaFechaRegistro ? m.ultimaFechaRegistro.split('-').reverse().join('/') : '<span class="text-[var(--sp-ink-4)] italic">Sin clases</span>';
       const hasSessions = (m.totalSesionesRegistradas || 0) > 0;
-      const pctText = hasSessions ? `${(m.porcentajeAsistencia || 0).toFixed(1)}%` : '<span class="text-slate-400">—</span>';
-      const pctClass = !hasSessions ? 'text-slate-400' : (m.porcentajeAsistencia >= 85 ? 'text-emerald-600' : (m.porcentajeAsistencia >= 80 ? 'text-amber-600' : 'text-rose-600'));
+      const pctText = hasSessions ? `${(m.porcentajeAsistencia || 0).toFixed(1)}%` : '<span class="text-[var(--sp-ink-4)]">—</span>';
+      const pctClass = !hasSessions ? 'text-[var(--sp-ink-4)]' : (m.porcentajeAsistencia >= 85 ? 'text-[var(--sp-success)]' : (m.porcentajeAsistencia >= 80 ? 'text-[var(--sp-warning)]' : 'text-[var(--sp-danger)]'));
       const tipoLabel = (m.tipoClase && m.tipoClase !== 'TEORICA') ? m.tipoClase : 'TEÓRICA';
       const isTeo = tipoLabel === 'TEÓRICA';
       const multiTag = m.multiDocenteMateria
-        ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300">⚖️ Multi-docente</span>`
+        ? `<span class="inline-block px-1.5 py-0.2 rounded text-[9px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">Multi-docente</span>`
         : (m.modoDocenciaMateria === 'MISMO_DOCENTE_TEO_PRAC'
-          ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">👤 Mismo doc. Teo+Prác</span>`
+          ? `<span class="inline-block px-1.5 py-0.2 rounded text-[9px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">Teo+Prác</span>`
           : '');
 
       return `
-        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+        <tr class="hover:bg-[var(--sp-surface-hover)] transition-colors">
           <td class="py-3 px-4">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-mono font-bold text-slate-900 dark:text-white text-xs">${escHtmlSafe(m.materiaCodigo)}</span>
+              <span class="font-mono font-semibold text-[var(--sp-ink)] text-xs">${escHtmlSafe(m.materiaCodigo)}</span>
+              <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)] border border-[var(--sp-border)]">${m.semestre || 1}º Sem.</span>
               ${multiTag}
             </div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${escHtmlSafe(m.materiaNombre)}</div>
+            <div class="text-[11px] text-[var(--sp-ink-2)] font-medium mt-0.5">${escHtmlSafe(m.materiaNombre)}</div>
           </td>
           <td class="py-3 px-3 text-center whitespace-nowrap">
-            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isTeo ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300' : 'bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300'}">
-              ${escHtmlSafe(m.comision || 'TA-01')} • ${escHtmlSafe(tipoLabel)}
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${isTeo ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]' : 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]'}">
+              ${escHtmlSafe(m.comision || 'TA-01')} · ${escHtmlSafe(tipoLabel)}
             </span>
-            ${m.campus ? `<div class="text-[9px] text-slate-400 mt-0.5">${escHtmlSafe(m.campus)}</div>` : ''}
+            ${m.campus ? `<div class="text-[9px] text-[var(--sp-ink-3)] mt-0.5">${escHtmlSafe(m.campus)}</div>` : ''}
           </td>
-          <td class="py-3 px-3 text-center font-bold text-slate-700 dark:text-slate-300 text-xs">${m.semestre || 1}º</td>
-          <td class="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 text-xs">
+          <td class="py-3 px-4 font-medium text-[var(--sp-ink)] text-xs">
             ${m.docenteCi
-              ? `<button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="text-left hover:underline hover:text-[#4f39f6] cursor-pointer">${escHtmlSafe(m.docenteNombre || '')}<div class="text-[10px] font-mono text-slate-400 font-normal">CI: ${escHtmlSafe(m.docenteCi)}</div></button>`
+              ? `<button type="button" onclick="window.openReporteDocenteQuick('${escHtmlSafe(m.docenteCi)}')" class="text-left hover:underline hover:text-[var(--sp-purple)] cursor-pointer">${escHtmlSafe(m.docenteNombre || '')}<div class="text-[10px] font-mono text-[var(--sp-ink-3)] font-normal">CI: ${escHtmlSafe(m.docenteCi)}</div></button>`
               : `<span>${escHtmlSafe(m.docenteNombre || 'Docente por asignar')}</span>`}
           </td>
-          <td class="py-3 px-3 text-center font-mono font-bold text-slate-900 dark:text-white text-xs">${m.totalSesionesRegistradas || 0}</td>
-          <td class="py-3 px-4 text-center font-mono text-slate-600 dark:text-slate-300 text-[11px]">${dateStr}</td>
+          <td class="py-3 px-3 text-center font-mono font-semibold text-[var(--sp-ink)] text-xs">${m.totalSesionesRegistradas || 0}</td>
+          <td class="py-3 px-4 text-center font-mono text-[var(--sp-ink-2)] text-[11px]">${dateStr}</td>
           <td class="py-3 px-3 text-center">${plazoBadge}</td>
-          <td class="py-3 px-4 text-center font-black font-mono text-xs ${pctClass}">${pctText}</td>
+          <td class="py-3 px-4 text-center font-semibold font-mono text-xs ${pctClass}">${pctText}</td>
           <td class="py-3 px-3 text-center">${riesgoHtml}</td>
           <td class="py-3 px-3 text-center">${normBadge}</td>
-          <td class="py-3 px-4 text-center">
-            <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${escHtmlSafe(m.materiaCodigo)}', '${escHtmlSafe(m.comision || '')}', '${escHtmlSafe(m.tipoClase || '')}', '${escHtmlSafe(m.docenteCi || '')}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white font-bold text-xs transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs" title="Revisar sesiones puntuales y cruzar con planificación Teórica/Práctica">
-              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+          <td class="py-3 px-4 text-right">
+            <button type="button" onclick="window.openSupervisionMateriaAsistenciaModal('${escHtmlSafe(m.materiaCodigo)}', '${escHtmlSafe(m.comision || '')}', '${escHtmlSafe(m.tipoClase || '')}', '${escHtmlSafe(m.docenteCi || '')}')" class="px-2.5 py-1 rounded-lg bg-[var(--sp-purple-soft)] hover:bg-[var(--sp-purple)] text-[var(--sp-purple-dark)] hover:text-white font-semibold text-[11px] transition-colors inline-flex items-center gap-1 cursor-pointer" title="Revisar sesiones puntuales">
+              <i data-lucide="eye" class="w-3 h-3"></i>
               <span>Sesiones</span>
             </button>
           </td>
@@ -20297,13 +20268,9 @@ document.addEventListener('change', (e) => {
       const btn = document.getElementById(ids[f]);
       if (btn) {
         if (f === status) {
-          btn.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#4f39f6] text-white shadow-2xs transition-colors cursor-pointer';
+          btn.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-md bg-[var(--sp-purple)] text-white transition-colors cursor-pointer';
         } else {
-          let textColor = 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
-          if (f === 'AL_DIA') textColor = 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60';
-          if (f === 'EN_OBSERVACION') textColor = 'text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/60';
-          if (f === 'CRITICO') textColor = 'text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60';
-          btn.className = `text-[11px] font-bold px-2.5 py-1 rounded-lg ${textColor} transition-colors cursor-pointer`;
+          btn.className = 'text-[11px] font-medium px-2.5 py-1 rounded-md text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] transition-colors cursor-pointer';
         }
       }
     });
@@ -20379,12 +20346,12 @@ document.addEventListener('change', (e) => {
 
   window.setAccionesCarreraFilter = function(filter) {
     window.__ACCIONES_CARRERA_FILTER__ = filter || 'ALL';
-    const base = 'px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ';
+    const base = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ';
     const map = {
-      ALL: filter === 'ALL' ? base + 'bg-[#4f39f6] text-white' : base + 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
-      ACTIVAS: filter === 'ACTIVAS' ? base + 'bg-amber-500 text-white' : base + 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-300',
-      ESCALADO: filter === 'ESCALADO' ? base + 'bg-rose-600 text-white' : base + 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300',
-      CUMPLIDO: filter === 'CUMPLIDO' ? base + 'bg-emerald-600 text-white' : base + 'bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300'
+      ALL: filter === 'ALL' ? base + 'bg-[var(--sp-purple)] text-white' : base + 'bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)]',
+      ACTIVAS: filter === 'ACTIVAS' ? base + 'bg-[var(--sp-warning)] text-white' : base + 'bg-[var(--sp-surface-2)] text-[var(--sp-warning)] hover:bg-[var(--sp-surface-hover)]',
+      ESCALADO: filter === 'ESCALADO' ? base + 'bg-[var(--sp-danger)] text-white' : base + 'bg-[var(--sp-surface-2)] text-[var(--sp-danger)] hover:bg-[var(--sp-surface-hover)]',
+      CUMPLIDO: filter === 'CUMPLIDO' ? base + 'bg-[var(--sp-success)] text-white' : base + 'bg-[var(--sp-surface-2)] text-[var(--sp-success)] hover:bg-[var(--sp-surface-hover)]'
     };
     ['ALL', 'ACTIVAS', 'ESCALADO', 'CUMPLIDO'].forEach(k => {
       const btn = document.getElementById('btn-acc-car-filter-' + k);
@@ -20429,9 +20396,9 @@ document.addEventListener('change', (e) => {
 
     if (visible.length === 0) {
       listEl.innerHTML = `
-        <div class="p-8 text-center text-slate-400">
-          <p class="font-bold text-slate-600 dark:text-slate-300">No hay acciones registradas en esta vista</p>
-          <p class="text-[11px] mt-1">Podés registrar acciones correctivas o escalamientos desde la pestaña <strong>Semáforo de Avance</strong>.</p>
+        <div class="p-8 text-center text-[var(--sp-ink-3)]">
+          <p class="font-semibold text-[var(--sp-ink)]">No hay acciones registradas en esta vista</p>
+          <p class="text-[11px] mt-1">Puede registrar acciones correctivas o escalamientos desde la pestaña <strong>Semáforo</strong>.</p>
         </div>
       `;
       return;
@@ -20441,44 +20408,57 @@ document.addEventListener('change', (e) => {
       const isCumplido = (it.estado === 'CUMPLIDO');
       const esEsc = Boolean(!isCumplido && (it.escaladoDirAcademica || it.estado === 'ESCALADO'));
       const statusBadge = esEsc
-        ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-rose-600 text-white">🚨 ESCALADO A DIR. ACADÉMICA</span>'
+        ? '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-danger)]"></span>Escalado a Dir. Académica</span>'
         : (isCumplido
-          ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">✓ CUMPLIDO</span>'
+          ? '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>Cumplido</span>'
           : (it.estado === 'EN_SEGUIMIENTO'
-            ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">EN SEGUIMIENTO</span>'
-            : '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">PENDIENTE</span>'));
+            ? '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-purple)]"></span>En seguimiento</span>'
+            : '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span>Pendiente</span>'));
 
       const priorEscalationBadge = (isCumplido && it.escaladoDirAcademica)
-        ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Escalado previamente</span>'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">Escalado previamente</span>'
         : '';
 
       const fechaTxt = it.creadoEn ? new Date(it.creadoEn).toLocaleDateString('es-BO') : '';
+      const hasSecondary = (!isCumplido && (it.estado === 'PENDIENTE' || !esEsc));
+      const accMenuId = `acc-row-menu-${it.id}`;
+
       return `
-        <div class="p-4 rounded-xl border ${esEsc ? 'border-rose-300 dark:border-rose-800 bg-rose-50/30 dark:bg-rose-950/15' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'} space-y-2">
+        <div class="p-4 rounded-xl border border-[var(--sp-border)] ${esEsc ? 'border-l-[3px] border-l-[var(--sp-danger)]' : ''} bg-[var(--sp-surface)] space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               ${statusBadge}
               ${priorEscalationBadge}
-              <span class="px-2 py-0.5 rounded font-mono font-bold bg-indigo-50 dark:bg-indigo-950 text-[#4f39f6]">${escHtmlSafe(it.materiaCodigo)}</span>
-              <span class="font-black text-slate-900 dark:text-white">${escHtmlSafe(it.materiaNombre || it.materiaCodigo)}</span>
-              <span class="text-slate-400">• Docente: <strong class="text-slate-700 dark:text-slate-300">${escHtmlSafe(it.docenteNombre || it.docenteCi || 'Docente Titular')}</strong></span>
+              <span class="px-2 py-0.5 rounded font-mono font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">${escHtmlSafe(it.materiaCodigo)}</span>
+              <span class="font-semibold text-[var(--sp-ink)]">${escHtmlSafe(it.materiaNombre || it.materiaCodigo)}</span>
+              <span class="text-[var(--sp-ink-3)]">· Docente: <strong class="text-[var(--sp-ink-2)]">${escHtmlSafe(it.docenteNombre || it.docenteCi || 'Docente Titular')}</strong></span>
             </div>
-            <span class="text-[11px] font-mono text-slate-400">${escHtmlSafe(fechaTxt)}</span>
+            <span class="text-[11px] font-mono text-[var(--sp-ink-3)]">${escHtmlSafe(fechaTxt)}</span>
           </div>
-          <div class="font-bold text-slate-800 dark:text-slate-200">${escHtmlSafe(it.tipoAccion)}: ${escHtmlSafe(it.motivoResumen)}</div>
-          <p class="text-slate-600 dark:text-slate-300 whitespace-pre-line">${escHtmlSafe(it.detalle)}</p>
-          ${it.respuestaSeguimiento ? `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-line"><strong>Seguimiento:</strong> ${escHtmlSafe(it.respuestaSeguimiento)}</div>` : ''}
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span class="text-[10px] text-slate-400">Registrado por: ${escHtmlSafe(it.registradoPorNombre || it.registradoPorUsername || 'Dirección de Carrera')} ${it.fechaCompromiso ? '• Compromiso: ' + escHtmlSafe(it.fechaCompromiso) : ''}</span>
-            <div class="flex flex-wrap items-center gap-1.5">
-              ${it.estado === 'PENDIENTE' ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'EN_SEGUIMIENTO', false)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 text-[10px] font-bold cursor-pointer">En Seguimiento</button>` : ''}
-              ${!isCumplido ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'CUMPLIDO', false)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold cursor-pointer">✓ Marcar Cumplido</button>` : ''}
-              ${(!isCumplido && !esEsc) ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'ESCALADO', true)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer">🚨 Escalar Reincidencia</button>` : ''}
+          <div class="font-semibold text-[var(--sp-ink)]">${escHtmlSafe(it.tipoAccion)}: ${escHtmlSafe(it.motivoResumen)}</div>
+          <p class="text-[var(--sp-ink-2)] whitespace-pre-line">${escHtmlSafe(it.detalle)}</p>
+          ${it.respuestaSeguimiento ? `<div class="p-2.5 rounded-lg bg-[var(--sp-surface-2)] text-[11px] text-[var(--sp-ink-2)] whitespace-pre-line"><strong>Seguimiento:</strong> ${escHtmlSafe(it.respuestaSeguimiento)}</div>` : ''}
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--sp-border)]">
+            <span class="text-[10px] text-[var(--sp-ink-3)]">Registrado por: ${escHtmlSafe(it.registradoPorNombre || it.registradoPorUsername || 'Dirección de Carrera')} ${it.fechaCompromiso ? '· Compromiso: ' + escHtmlSafe(it.fechaCompromiso) : ''}</span>
+            <div class="flex items-center gap-1.5">
+              ${!isCumplido ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'CUMPLIDO', false)" class="px-2.5 py-1 rounded-lg bg-[var(--sp-success-soft)] hover:opacity-90 text-[var(--sp-success)] text-[11px] font-semibold cursor-pointer">Marcar cumplido</button>` : ''}
+              ${hasSecondary ? `
+              <div class="relative sp-dropdown" data-sp-dropdown>
+                <button type="button" onclick="window.toggleSpPopover('${accMenuId}', event)" class="px-2 py-1 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] text-[var(--sp-ink-2)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer">
+                  <span>Más</span>
+                  <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+                <div id="${accMenuId}" data-sp-popover class="hidden sp-dropdown-menu sp-menu absolute right-0 mt-1 w-48 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-xl p-1.5 space-y-0.5 z-40 text-left">
+                  ${it.estado === 'PENDIENTE' ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'EN_SEGUIMIENTO', false)" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] cursor-pointer">Pasar a seguimiento</button>` : ''}
+                  ${(!isCumplido && !esEsc) ? `<button type="button" onclick="window.updateAccionCarreraEstado(${it.id}, 'ESCALADO', true)" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[var(--sp-danger)] hover:bg-[var(--sp-danger-soft)] cursor-pointer">Escalar reincidencia</button>` : ''}
+                </div>
+              </div>` : ''}
             </div>
           </div>
         </div>
       `;
     }).join('');
+    if (window.lucide) window.lucide.createIcons();
   };
 
   window.openModalAccionCarrera = function(materiaCodigo, overrideInfo) {
@@ -21055,12 +21035,12 @@ document.addEventListener('change', (e) => {
 
     if (clases.length === 0) {
       grid.innerHTML = `
-        <div class="col-span-full p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center space-y-2">
-          <div class="text-sm font-bold text-slate-700 dark:text-slate-200">No hay clases coincidentes en este filtro</div>
-          <p class="text-xs text-slate-500 dark:text-slate-400">
-            Campus: <span class="font-bold">${escHtmlSafe(document.getElementById('audit-campus-select')?.value || 'ALL')}</span> •
-            Horario evaluado: <span class="font-mono font-bold">${escHtmlSafe(data.diaEvaluado || '')} ${escHtmlSafe(data.horaEvaluada || '')}</span>.
-            Prueba desmarcando "Solo en curso a esta hora" o cambiando campus/hora.
+        <div class="col-span-full p-8 rounded-xl border border-dashed border-[var(--sp-border)] bg-[var(--sp-surface)] text-center space-y-2">
+          <div class="text-sm font-bold text-[var(--sp-ink)]">No hay clases coincidentes en este filtro</div>
+          <p class="text-xs text-[var(--sp-ink-3)]">
+            Campus: <span class="font-semibold">${escHtmlSafe(document.getElementById('audit-campus-select')?.value || 'ALL')}</span> ·
+            Horario evaluado: <span class="font-mono font-semibold">${escHtmlSafe(data.diaEvaluado || '')} ${escHtmlSafe(data.horaEvaluada || '')}</span>.
+            Pruebe desmarcando "Solo en curso a esta hora" o ajustando el horario en el filtro.
           </p>
         </div>
       `;
@@ -21071,53 +21051,53 @@ document.addEventListener('change', (e) => {
       const isEscalated = Boolean(c.esReincidencia);
       const isLive = Boolean(c.enCursoAhora);
       const cardBorder = isEscalated
-        ? 'border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/20'
-        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
+        ? 'border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-danger)] bg-[var(--sp-surface)]'
+        : 'border-[var(--sp-border)] bg-[var(--sp-surface)]';
 
       return `
-        <article onclick="window.openAuditDrawerForClass(${idx})" class="p-4 rounded-2xl border ${cardBorder} shadow-xs hover:shadow-md hover:border-[#4f39f6] transition-all cursor-pointer flex flex-col justify-between gap-3">
+        <article onclick="window.openAuditDrawerForClass(${idx})" class="p-4 rounded-xl border ${cardBorder} hover:border-[var(--sp-purple)] transition-colors cursor-pointer flex flex-col justify-between gap-2.5">
           <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-black font-mono bg-slate-900 dark:bg-slate-800 text-white">
+            <!-- Line 1: Aula · Campus · Hora · Estado -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold font-mono bg-[var(--sp-surface-2)] text-[var(--sp-ink)] border border-[var(--sp-border)]">
                   Aula ${escHtmlSafe(c.classroom || 'S/A')}
                 </span>
-                <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300">
-                  ${escHtmlSafe(c.campus || 'Campus')}
-                </span>
+                <span class="text-[11px] text-[var(--sp-ink-3)] font-medium truncate">${escHtmlSafe(c.campus || 'Campus')}</span>
                 ${isLive
-                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">● EN CURSO</span>'
-                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Programada</span>'}
+                  ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>En curso</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-3)]">Programada</span>'}
+                ${isEscalated
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]" title="' + escHtmlSafe(c.escalamientoMotivo || 'Reincidencia escalada') + '">Reincidencia</span>'
+                  : ''}
               </div>
-              <span class="text-[11px] font-mono font-bold text-[#4f39f6]">${escHtmlSafe(c.horario || '')}</span>
+              <span class="text-[11px] font-mono font-semibold text-[var(--sp-purple)] flex-shrink-0">${escHtmlSafe(c.horario || '')}</span>
             </div>
 
+            <!-- Line 2: Materia · Carrera/Código/Grupo -->
             <div>
-              <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/70 text-[#4f39f6]">${escHtmlSafe(c.careerCode || 'GENERAL')}</span>
-                <span class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">${escHtmlSafe(c.materiaCodigo || 'SEA')}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escHtmlSafe(c.codigoGrupo || '')} ${c.tipoClase ? `• ${escHtmlSafe(c.tipoClase)}` : ''}</span>
-              </div>
-              <h4 class="text-sm font-black text-slate-900 dark:text-white leading-snug">${escHtmlSafe(c.materiaNombre || '')}</h4>
-              <div class="text-xs text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-1.5">
-                <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-400"></i>
-                <span class="font-semibold">${escHtmlSafe(c.teacherName || 'Docente sin asignar')}</span>
-                ${c.teacherCi ? `<span class="text-[10px] font-mono text-slate-400">(${escHtmlSafe(c.teacherCi)})</span>` : ''}
+              <h4 class="text-sm font-bold text-[var(--sp-ink)] leading-snug line-clamp-1" title="${escHtmlSafe(c.materiaNombre || '')}">${escHtmlSafe(c.materiaNombre || '')}</h4>
+              <div class="text-[11px] text-[var(--sp-ink-3)] mt-0.5 truncate">
+                <span class="font-semibold text-[var(--sp-purple-dark)]">${escHtmlSafe(c.careerCode || 'GENERAL')}</span>
+                <span> · </span>
+                <span class="font-mono">${escHtmlSafe(c.materiaCodigo || 'SEA')}</span>
+                <span> · ${escHtmlSafe(c.codigoGrupo || '')}${c.tipoClase ? ` (${escHtmlSafe(c.tipoClase)})` : ''}</span>
               </div>
             </div>
 
-            ${isEscalated ? `
-              <div class="p-2 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-800 dark:text-rose-200 font-semibold">
-                ⚠️ Caso escalado por Dirección de Carrera: ${escHtmlSafe(c.escalamientoMotivo || 'Reincidencia de incumplimiento / seguimiento')}
-              </div>
-            ` : ''}
+            <!-- Line 3: Docente -->
+            <div class="text-xs text-[var(--sp-ink-2)] flex items-center gap-1.5 truncate">
+              <i data-lucide="user-check" class="w-3.5 h-3.5 text-[var(--sp-ink-4)] flex-shrink-0"></i>
+              <span class="font-medium truncate">${escHtmlSafe(c.teacherName || 'Docente sin asignar')}</span>
+            </div>
           </div>
 
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
-            <span class="text-slate-500 dark:text-slate-400 font-semibold">
+          <!-- Line 4: Conteo + Auditar CTA -->
+          <div class="pt-2 border-t border-[var(--sp-border)] flex items-center justify-between text-[11px]">
+            <span class="text-[var(--sp-ink-3)] font-medium">
               ${(c.auditoriasPreviasCount || 0) > 0 ? `${c.auditoriasPreviasCount} auditoría(s) previa(s)` : 'Sin auditoría previa'}
             </span>
-            <span class="font-extrabold text-[#4f39f6]">Ver planificación y auditar →</span>
+            <span class="font-semibold text-[var(--sp-purple)]">Auditar →</span>
           </div>
         </article>
       `;
@@ -21171,7 +21151,7 @@ document.addEventListener('change', (e) => {
 
     if (casos.length === 0) {
       listEl.innerHTML = `
-        <div class="p-8 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
+        <div class="p-8 rounded-xl border border-dashed border-[var(--sp-border)] bg-[var(--sp-surface)] text-center text-xs text-[var(--sp-ink-3)]">
           No existen casos escalados por Dirección de Carrera pendientes en este filtro/sede.
         </div>
       `;
@@ -21179,34 +21159,34 @@ document.addEventListener('change', (e) => {
     }
 
     listEl.innerHTML = casos.map((cs, idx) => `
-      <div onclick="window.openAuditDrawerForCase(${idx})" class="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 hover:border-[#4f39f6] shadow-xs hover:shadow-md transition-all cursor-pointer space-y-2.5">
+      <div onclick="window.openAuditDrawerForCase(${idx})" class="p-4 rounded-xl border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-danger)] bg-[var(--sp-surface)] hover:border-[var(--sp-purple)] transition-colors cursor-pointer space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 uppercase">
-              ${escHtmlSafe(cs.severidad || 'ALTA')} • ${escHtmlSafe(cs.estado || 'ABIERTA')}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)] uppercase">
+              ${escHtmlSafe(cs.severidad || 'ALTA')} · ${escHtmlSafe(cs.estado || 'ABIERTA')}
             </span>
-            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/70 text-[#4f39f6]">${escHtmlSafe(cs.carreraCodigo || '')}</span>
-            ${cs.enCursoAhora ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">● EN AULA AHORA</span>' : ''}
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">${escHtmlSafe(cs.carreraCodigo || '')}</span>
+            ${cs.enCursoAhora ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]"><span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-success)]"></span>En aula ahora</span>' : ''}
           </div>
-          <span class="text-[11px] font-mono font-bold text-slate-500">${escHtmlSafe(cs.campus || '')} • Aula ${escHtmlSafe(cs.classroom || 'S/A')}</span>
+          <span class="text-[11px] font-mono font-medium text-[var(--sp-ink-3)]">${escHtmlSafe(cs.campus || '')} · Aula ${escHtmlSafe(cs.classroom || 'S/A')}</span>
         </div>
 
         <div>
-          <h4 class="text-sm font-black text-slate-900 dark:text-white">${escHtmlSafe(cs.materiaNombre || cs.materiaCodigo || '')} <span class="font-mono text-xs text-slate-500">(${escHtmlSafe(cs.materiaCodigo || '')})</span></h4>
-          <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-            Docente: <span class="font-bold">${escHtmlSafe(cs.docenteNombre || '')}</span> (${escHtmlSafe(cs.docenteCi || '')}) • Grupo ${escHtmlSafe(cs.codigoGrupo || 'TA-01')} • ${escHtmlSafe(cs.horario || '')}
+          <h4 class="text-sm font-bold text-[var(--sp-ink)]">${escHtmlSafe(cs.materiaNombre || cs.materiaCodigo || '')} <span class="font-mono text-xs text-[var(--sp-ink-3)]">(${escHtmlSafe(cs.materiaCodigo || '')})</span></h4>
+          <div class="text-xs text-[var(--sp-ink-2)] mt-0.5">
+            Docente: <span class="font-semibold">${escHtmlSafe(cs.docenteNombre || '')}</span> (${escHtmlSafe(cs.docenteCi || '')}) · Grupo ${escHtmlSafe(cs.codigoGrupo || 'TA-01')} · ${escHtmlSafe(cs.horario || '')}
           </div>
         </div>
 
-        <div class="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 text-xs space-y-1">
-          <div class="font-bold text-rose-800 dark:text-rose-200">${escHtmlSafe(cs.motivoResumen || '')}</div>
-          ${cs.detalle ? `<p class="text-slate-700 dark:text-slate-300 text-[11px]">${escHtmlSafe(cs.detalle)}</p>` : ''}
-          ${cs.respuestaSeguimiento ? `<p class="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">Descargo/Respuesta previa: ${escHtmlSafe(cs.respuestaSeguimiento)}</p>` : ''}
+        <div class="p-3 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-xs space-y-1">
+          <div class="font-semibold text-[var(--sp-danger)]">${escHtmlSafe(cs.motivoResumen || '')}</div>
+          ${cs.detalle ? `<p class="text-[var(--sp-ink-2)] text-[11px]">${escHtmlSafe(cs.detalle)}</p>` : ''}
+          ${cs.respuestaSeguimiento ? `<p class="text-[11px] text-[var(--sp-success)] font-medium">Descargo previo: ${escHtmlSafe(cs.respuestaSeguimiento)}</p>` : ''}
         </div>
 
         <div class="flex items-center justify-between text-[11px] pt-1">
-          <span class="text-slate-400">Escalado por: ${escHtmlSafe(cs.registradoPorNombre || 'Dirección de Carrera')}</span>
-          <span class="font-extrabold text-[#4f39f6]">Ver qué debe estar avanzando y auditar →</span>
+          <span class="text-[var(--sp-ink-3)]">Escalado por: ${escHtmlSafe(cs.registradoPorNombre || 'Dirección de Carrera')}</span>
+          <span class="font-semibold text-[var(--sp-purple)]">Ver planificación y auditar →</span>
         </div>
       </div>
     `).join('');
@@ -21252,33 +21232,33 @@ document.addEventListener('change', (e) => {
 
       listEl.innerHTML = list.map((it) => {
         const resColor = it.resultado === 'CONFORME'
-          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+          ? 'bg-[var(--sp-success-soft)] text-[var(--sp-success)]'
           : (it.resultado === 'CASO_GRAVE'
-            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
-            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300');
+            ? 'bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]'
+            : 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]');
         const dateStr = it.fechaHoraAuditoria ? new Date(it.fechaHoraAuditoria).toLocaleString('es-BO') : '';
         return `
-          <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+          <div class="p-4 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${resColor}">${escHtmlSafe(it.resultado || '')}</span>
-                <span class="text-xs font-bold text-slate-900 dark:text-white">${escHtmlSafe(it.campus || '')} • Aula ${escHtmlSafe(it.aula || 'S/A')}</span>
-                <span class="text-[11px] font-mono text-slate-500">${escHtmlSafe(it.carreraCodigo || '')} • ${escHtmlSafe(it.codigoGrupo || '')}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${resColor}">${escHtmlSafe(it.resultado || '')}</span>
+                <span class="text-xs font-semibold text-[var(--sp-ink)]">${escHtmlSafe(it.campus || '')} · Aula ${escHtmlSafe(it.aula || 'S/A')}</span>
+                <span class="text-[11px] font-mono text-[var(--sp-ink-3)]">${escHtmlSafe(it.carreraCodigo || '')} · ${escHtmlSafe(it.codigoGrupo || '')}</span>
               </div>
-              <span class="text-[11px] font-mono text-slate-400">${escHtmlSafe(dateStr)}</span>
+              <span class="text-[11px] font-mono text-[var(--sp-ink-3)]">${escHtmlSafe(dateStr)}</span>
             </div>
             <div>
-              <div class="text-sm font-black text-slate-900 dark:text-white">${escHtmlSafe(it.materiaNombre || '')} <span class="text-xs font-mono text-slate-500">${escHtmlSafe(it.materiaCodigo || '')}</span></div>
-              <div class="text-xs text-slate-600 dark:text-slate-300">Docente: <strong>${escHtmlSafe(it.docenteNombre || '')}</strong> • Puntualidad: ${escHtmlSafe(it.puntualidad || '')} • Momento: ${escHtmlSafe(it.momentoObservado || '')}</div>
+              <div class="text-sm font-bold text-[var(--sp-ink)]">${escHtmlSafe(it.materiaNombre || '')} <span class="text-xs font-mono text-[var(--sp-ink-3)]">${escHtmlSafe(it.materiaCodigo || '')}</span></div>
+              <div class="text-xs text-[var(--sp-ink-2)]">Docente: <strong>${escHtmlSafe(it.docenteNombre || '')}</strong> · Puntualidad: ${escHtmlSafe(it.puntualidad || '')} · Momento: ${escHtmlSafe(it.momentoObservado || '')}</div>
             </div>
             <div class="flex flex-wrap gap-2 text-[11px]">
-              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Saberes: ${it.cumpleSaberes ? '✅' : '❌'}</span>
-              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Secuencia: ${it.cumpleSecuencia ? '✅' : '❌'}</span>
-              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Instrumentos: ${it.cumpleInstrumentos ? '✅' : '❌'}</span>
-              <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">Estudiantes: ${it.estudiantesPresentes ?? 0}/${it.estudiantesInscritos ?? 0}</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">Saberes: <strong class="${it.cumpleSaberes ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${it.cumpleSaberes ? 'Sí' : 'No'}</strong></span>
+              <span class="px-2 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">Secuencia: <strong class="${it.cumpleSecuencia ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${it.cumpleSecuencia ? 'Sí' : 'No'}</strong></span>
+              <span class="px-2 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)]">Instrumentos: <strong class="${it.cumpleInstrumentos ? 'text-[var(--sp-success)]' : 'text-[var(--sp-danger)]'}">${it.cumpleInstrumentos ? 'Sí' : 'No'}</strong></span>
+              <span class="px-2 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] font-mono">Estudiantes: ${it.estudiantesPresentes ?? 0}/${it.estudiantesInscritos ?? 0}</span>
             </div>
-            ${it.hallazgos ? `<p class="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">${escHtmlSafe(it.hallazgos)}</p>` : ''}
-            <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+            ${it.hallazgos ? `<p class="text-xs text-[var(--sp-ink-2)] bg-[var(--sp-surface-2)] p-2.5 rounded-lg border border-[var(--sp-border)]">${escHtmlSafe(it.hallazgos)}</p>` : ''}
+            <div class="flex items-center justify-between text-[10px] text-[var(--sp-ink-3)] pt-1">
               <span>Auditor: ${escHtmlSafe(it.auditorNombre || it.auditorUsername || '')}</span>
               <span class="font-mono">Firma SHA-256: ${escHtmlSafe((it.hashFirmaDigital || '').slice(0, 14))}...</span>
             </div>
@@ -21302,8 +21282,8 @@ document.addEventListener('change', (e) => {
 
     let html = `
       <div class="flex items-center justify-between gap-2">
-        <div class="text-[11px] font-black uppercase tracking-wider text-[#4f39f6]">Lo que debe estar ejecutando según PAC</div>
-        ${detalle?.pacEstado ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300">PAC ${escHtmlSafe(detalle.pacEstado)}</span>` : ''}
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--sp-purple)]">Planificación PAC para esta sesión</div>
+        ${detalle?.pacEstado ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-purple-dark)]">PAC ${escHtmlSafe(detalle.pacEstado)}</span>` : ''}
       </div>
     `;
 
@@ -21311,40 +21291,39 @@ document.addEventListener('change', (e) => {
       const momentos = Array.isArray(sp.momentos) ? sp.momentos : [];
       html += `
         <div class="space-y-2 text-xs">
-          <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
-            <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">Semana ${escHtmlSafe(String(sp.semana || '-'))} • Sesión ${escHtmlSafe(String(sp.nroSesion || '-'))}</span>
-            ${sp.fechaProgramada ? `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 font-mono">${escHtmlSafe(sp.fechaProgramada)}</span>` : ''}
-            ${sp.tipoSesion ? `<span class="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">${escHtmlSafe(sp.tipoSesion)}</span>` : ''}
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+            <span class="px-2 py-0.5 rounded bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink)]">Semana ${escHtmlSafe(String(sp.semana || '-'))} · Sesión ${escHtmlSafe(String(sp.nroSesion || '-'))}</span>
+            ${sp.fechaProgramada ? `<span class="px-2 py-0.5 rounded bg-[var(--sp-surface)] border border-[var(--sp-border)] font-mono text-[var(--sp-ink-2)]">${escHtmlSafe(sp.fechaProgramada)}</span>` : ''}
+            ${sp.tipoSesion ? `<span class="px-2 py-0.5 rounded bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">${escHtmlSafe(sp.tipoSesion)}</span>` : ''}
           </div>
-          <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-slate-800 space-y-1">
-            <div class="font-black text-slate-900 dark:text-white">${escHtmlSafe(sp.unidadTematica || 'Unidad temática')}</div>
-            <div class="text-slate-700 dark:text-slate-300">${escHtmlSafe(sp.contenidoEspecifico || sp.objetivoSesion || 'Sin descripción específica')}</div>
+          <div class="p-2.5 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-1">
+            <div class="font-bold text-[var(--sp-ink)]">${escHtmlSafe(sp.unidadTematica || 'Unidad temática')}</div>
+            <div class="text-[var(--sp-ink-2)]">${escHtmlSafe(sp.contenidoEspecifico || sp.objetivoSesion || 'Sin descripción específica')}</div>
           </div>
-          <div class="grid grid-cols-1 gap-1.5 text-[11px]">
-            ${sp.saberConceptual ? `<div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70"><strong class="text-indigo-700 dark:text-indigo-300">Saber Conceptual:</strong> ${escHtmlSafe(sp.saberConceptual)}</div>` : ''}
-            ${sp.saberProcedimental ? `<div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70"><strong class="text-indigo-700 dark:text-indigo-300">Saber Procedimental:</strong> ${escHtmlSafe(sp.saberProcedimental)}</div>` : ''}
-            ${sp.saberActitudinal ? `<div class="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70"><strong class="text-indigo-700 dark:text-indigo-300">Saber Actitudinal:</strong> ${escHtmlSafe(sp.saberActitudinal)}</div>` : ''}
-          </div>
-          <div class="p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/80 text-[11px] space-y-1">
-            <div><strong>Instrumento / Evidencia:</strong> ${escHtmlSafe(sp.instrumentoEvaluacion || 'N/A')} — ${escHtmlSafe(sp.evidenciaAprendizaje || 'Sin evidencia definida')}</div>
-            ${sp.recursosDidacticos ? `<div><strong>Recursos esperados:</strong> ${escHtmlSafe(sp.recursosDidacticos)}</div>` : ''}
-          </div>
-          ${momentos.length > 0 ? `
-            <div class="space-y-1">
-              <div class="text-[10px] font-extrabold uppercase text-slate-500">Secuencia Didáctica Planificada (${momentos.length} momentos)</div>
-              ${momentos.map((m) => `
-                <div class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
-                  <span class="font-black text-[#4f39f6]">${escHtmlSafe(m.tipoMomento || '')}</span> (${m.duracionMin || 0} min): ${escHtmlSafe(m.actividadesDocente || m.actividadesEstudiante || '')}
-                </div>
-              `).join('')}
+          <details class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)]">
+            <summary class="px-2.5 py-2 text-[11px] font-semibold text-[var(--sp-purple-dark)] cursor-pointer select-none">Ver saberes, instrumentos y secuencia (${momentos.length} momentos)</summary>
+            <div class="px-2.5 pb-2.5 pt-1 space-y-1.5 text-[11px] border-t border-[var(--sp-border)]">
+              ${sp.saberConceptual ? `<div><strong class="text-[var(--sp-ink)]">Saber conceptual:</strong> <span class="text-[var(--sp-ink-2)]">${escHtmlSafe(sp.saberConceptual)}</span></div>` : ''}
+              ${sp.saberProcedimental ? `<div><strong class="text-[var(--sp-ink)]">Saber procedimental:</strong> <span class="text-[var(--sp-ink-2)]">${escHtmlSafe(sp.saberProcedimental)}</span></div>` : ''}
+              ${sp.saberActitudinal ? `<div><strong class="text-[var(--sp-ink)]">Saber actitudinal:</strong> <span class="text-[var(--sp-ink-2)]">${escHtmlSafe(sp.saberActitudinal)}</span></div>` : ''}
+              <div class="pt-1 border-t border-[var(--sp-border)]"><strong>Instrumento / Evidencia:</strong> ${escHtmlSafe(sp.instrumentoEvaluacion || 'N/A')} — ${escHtmlSafe(sp.evidenciaAprendizaje || 'Sin evidencia definida')}</div>
+              ${sp.recursosDidacticos ? `<div><strong>Recursos esperados:</strong> ${escHtmlSafe(sp.recursosDidacticos)}</div>` : ''}
+              ${momentos.length > 0 ? `
+                <div class="space-y-1 pt-1 border-t border-[var(--sp-border)]">
+                  ${momentos.map((m) => `
+                    <div class="p-1.5 rounded bg-[var(--sp-surface-2)] text-[11px]">
+                      <span class="font-semibold text-[var(--sp-purple)]">${escHtmlSafe(m.tipoMomento || '')}</span> (${m.duracionMin || 0} min): ${escHtmlSafe(m.actividadesDocente || m.actividadesEstudiante || '')}
+                    </div>
+                  `).join('')}
+                </div>` : ''}
             </div>
-          ` : ''}
+          </details>
         </div>
       `;
     } else {
       html += `
-        <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 font-semibold">
-          Esta materia aún no cuenta con una sesión cargada en Matriz 7 / Plan de Clase en SISA para la fecha actual. Puedes auditar presencia, puntualidad y desarrollo general igualmente.
+        <div class="p-3 rounded-lg bg-[var(--sp-warning-soft)] border border-[var(--sp-border)] text-xs text-[var(--sp-warning)] font-medium">
+          Esta materia aún no cuenta con una sesión cargada en Matriz 7 / Plan de Clase en SISA para la fecha actual. Puede auditar presencia, puntualidad y desarrollo general igualmente.
         </div>
       `;
     }
@@ -21537,15 +21516,15 @@ document.addEventListener('change', (e) => {
         })
       });
 
-      const sigShort = saved && saved.hashFirmaDigital ? ` • Firma ${saved.hashFirmaDigital.slice(0, 10)}` : '';
+      const sigShort = saved && saved.hashFirmaDigital ? ` · Firma ${saved.hashFirmaDigital.slice(0, 10)}` : '';
       if (typeof window.showToast === 'function') {
-        window.showToast(`✅ Auditoría en aula registrada (${resultado})${sigShort}`);
+        window.showToast(`Auditoría en aula registrada (${resultado})${sigShort}`);
       }
       window.closeAuditDrawer();
       await window.refreshAuditWorkspace();
     } catch (err) {
       if (typeof window.showToast === 'function') {
-        window.showToast(`❌ No se pudo registrar la auditoría: ${err.message || ''}`);
+        window.showToast(`No se pudo registrar la auditoría: ${err.message || ''}`);
       }
     } finally {
       if (btn) btn.disabled = false;
@@ -21575,9 +21554,9 @@ document.addEventListener('change', (e) => {
       if (panels[k]) panels[k].classList.toggle('hidden', k !== validTab);
       if (buttons[k]) {
         if (k === validTab) {
-          buttons[k].className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-[#4f39f6] text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors';
+          buttons[k].className = 'sp-tab is-active px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sp-purple)] text-white flex items-center gap-1.5 cursor-pointer transition-colors';
         } else {
-          buttons[k].className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors';
+          buttons[k].className = 'sp-tab px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer transition-colors';
         }
       }
     });
@@ -22150,19 +22129,19 @@ document.addEventListener('change', (e) => {
     const placeholder = kind === 'docente' ? 'Buscar docente por CI, nombre o materia...' : 'Buscar estudiante por código o nombre...';
 
     return `
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+      <div class="bg-[var(--sp-surface)] p-4 rounded-xl border border-[var(--sp-border)] space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-black text-slate-900 dark:text-white">${kind === 'docente' ? '👤 Reporte Transversal por Docente' : '🎓 Reporte Transversal por Estudiante'}</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escHtmlSafe(scopeMeta.alcanceDescripcion || '')}</p>
+            <h3 class="text-sm font-bold text-[var(--sp-ink)]">${kind === 'docente' ? 'Reporte transversal por docente' : 'Reporte transversal por estudiante'}</h3>
+            <p class="text-[11px] text-[var(--sp-ink-3)]">${escHtmlSafe(scopeMeta.alcanceDescripcion || '')}</p>
           </div>
-          <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-[#4f39f6] border border-indigo-200 dark:border-indigo-800">Alcance: ${escHtmlSafe(scopeMeta.alcance || '')}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">Alcance: ${escHtmlSafe(scopeMeta.alcance || '')}</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
           <div class="${scopeMeta.sedeLocked ? 'hidden' : ''}">
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Sede</label>
-            <select ${sedeDisabled} onchange="window.onReportScopeChange('${kind}', 'sede', this.value)" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2">
+            <label class="block text-[10px] font-semibold uppercase text-[var(--sp-ink-3)] mb-1">Sede</label>
+            <select ${sedeDisabled} onchange="window.onReportScopeChange('${kind}', 'sede', this.value)" class="w-full text-xs font-semibold bg-[var(--sp-surface-2)] border border-[var(--sp-border)] rounded-lg p-2 text-[var(--sp-ink)] outline-none">
               <option value="" ${!stateObj.sedeId ? 'selected' : ''}>Todas las Sedes</option>
               <option value="1" ${String(stateObj.sedeId) === '1' ? 'selected' : ''}>Cochabamba (CBB)</option>
               <option value="2" ${String(stateObj.sedeId) === '2' ? 'selected' : ''}>La Paz (LPZ)</option>
@@ -22171,17 +22150,17 @@ document.addEventListener('change', (e) => {
             </select>
           </div>
           <div>
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Carrera</label>
-            <select ${careerDisabled} onchange="window.onReportScopeChange('${kind}', 'career', this.value)" class="w-full text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-2">
+            <label class="block text-[10px] font-semibold uppercase text-[var(--sp-ink-3)] mb-1">Carrera</label>
+            <select ${careerDisabled} onchange="window.onReportScopeChange('${kind}', 'career', this.value)" class="w-full text-xs font-semibold bg-[var(--sp-surface-2)] border border-[var(--sp-border)] rounded-lg p-2 text-[var(--sp-ink)] outline-none">
               ${!scopeMeta.careerLocked ? `<option value="ALL" ${activeCar === 'ALL' ? 'selected' : ''}>Todas las carreras autorizadas (${carreras.length})</option>` : ''}
               ${carreras.map(c => `<option value="${escHtmlSafe(c)}" ${activeCar === c ? 'selected' : ''}>${escHtmlSafe(c)}</option>`).join('')}
             </select>
           </div>
           <div class="sm:col-span-2">
-            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Buscar</label>
+            <label class="block text-[10px] font-semibold uppercase text-[var(--sp-ink-3)] mb-1">Buscar</label>
             <div class="flex gap-2">
-              <input type="text" id="rep-${kind}-search-input" value="${escHtmlSafe(stateObj.q || '')}" placeholder="${placeholder}" onkeydown="if(event.key==='Enter'){window.runTransverseSearch('${kind}');}" class="flex-1 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none focus:border-[#4f39f6]">
-              <button type="button" onclick="window.runTransverseSearch('${kind}')" class="px-4 py-2 rounded-xl bg-[#4f39f6] hover:bg-[#432dd7] text-white font-bold text-xs cursor-pointer">Buscar</button>
+              <input type="text" id="rep-${kind}-search-input" value="${escHtmlSafe(stateObj.q || '')}" placeholder="${placeholder}" onkeydown="if(event.key==='Enter'){window.runTransverseSearch('${kind}');}" class="flex-1 text-xs bg-[var(--sp-surface-2)] border border-[var(--sp-border)] rounded-lg px-3 py-2 text-[var(--sp-ink)] outline-none focus:border-[var(--sp-purple)]">
+              <button type="button" onclick="window.runTransverseSearch('${kind}')" class="px-4 py-2 rounded-lg bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white font-semibold text-xs cursor-pointer transition-colors">Buscar</button>
             </div>
           </div>
         </div>
