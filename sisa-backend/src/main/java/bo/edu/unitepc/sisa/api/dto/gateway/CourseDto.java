@@ -15,6 +15,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param credits Academic credits
  * @param theoryHours Weekly theory hours
  * @param practiceHours Weekly practice hours
+ * @param planCurricular Study / curriculum plan reported by SEA
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CourseDto(
@@ -33,10 +34,25 @@ public record CourseDto(
         @JsonAlias({"theoryHours", "horasTeoricas"})
         Integer theoryHours,
         @JsonAlias({"practiceHours", "horasPracticas"})
-        Integer practiceHours
+        Integer practiceHours,
+        @JsonAlias({"planCurricular", "planEstudios", "planEstudio", "curriculumPlan", "curricularPlan", "studyPlan", "studyPlanCode", "curriculumCode", "planCode"})
+        String planCurricular
 ) {
     public CourseDto(String id, String code, String name, Integer semester, String syllabusCourseId, String careerCode) {
-        this(id, code, name, semester, syllabusCourseId, careerCode, null, null, null);
+        this(id, code, name, semester, syllabusCourseId, careerCode, null, null, null, null);
+    }
+
+    public CourseDto(
+            String id,
+            String code,
+            String name,
+            Integer semester,
+            String syllabusCourseId,
+            String careerCode,
+            Integer credits,
+            Integer theoryHours,
+            Integer practiceHours) {
+        this(id, code, name, semester, syllabusCourseId, careerCode, credits, theoryHours, practiceHours, null);
     }
 }
 

@@ -10399,6 +10399,7 @@ document.addEventListener('change', (e) => {
           normName: canonNameKey,
           syllabusCourseId: sylId || (matchedSea && matchedSea.syllabusCourseId) || '',
           seaCourseCode: candidateCode,
+          planCurricular: (matchedSea && matchedSea.planCurricular) ? String(matchedSea.planCurricular).trim() : ((g.planCurricular && String(g.planCurricular).trim()) || ''),
           code: '',
           semester: sem,
           groups: [],
@@ -10500,6 +10501,7 @@ document.addEventListener('change', (e) => {
       course.shifts.forEach(sh => existing.shifts.add(sh));
       course.classrooms.forEach(cl => existing.classrooms.add(cl));
       if (course.isCommon) existing.isCommon = true;
+      if (!existing.planCurricular && course.planCurricular) existing.planCurricular = course.planCurricular;
     });
     coursesMap = mergedByCode;
 
@@ -11029,6 +11031,18 @@ document.addEventListener('change', (e) => {
       globalCompliancePct: globalCompliancePct
     };
 
+    const planSelect = document.getElementById('supervision-plan-filter');
+    if (planSelect) {
+      const seaPlans = Array.from(new Set(Object.values(coursesMap).map(c => c.planCurricular).filter(Boolean))).sort();
+      if (seaPlans.length > 0) {
+        const prev = window.__SUPERVISION_PLAN_FILTER__ || planSelect.value || 'todos';
+        planSelect.innerHTML = '<option value="todos">Todos los Planes</option>' +
+          seaPlans.map(p => `<option value="${String(p).replace(/"/g, '&quot;')}">${String(p).replace(/</g, '&lt;')}</option>`).join('');
+        planSelect.value = seaPlans.includes(prev) ? prev : 'todos';
+        window.__SUPERVISION_PLAN_FILTER__ = planSelect.value;
+      }
+    }
+
     window.renderSupervisionAccordions();
   };
 
@@ -11055,6 +11069,7 @@ document.addEventListener('change', (e) => {
     const searchQuery = window.__SUPERVISION_SEARCH_QUERY__ || '';
     const groupTypeFilter = window.__SUPERVISION_GROUP_TYPE__ || 'todos';
     const hideUnassigned = !!window.__SUPERVISION_HIDE_UNASSIGNED__;
+    const planFilter = (window.__SUPERVISION_PLAN_FILTER__ || 'todos').trim();
     const docTab = window.__SUPERVISION_DOC_TAB__ || 'TODOS';
 
     const normSearchText = (val) => String(val || '')
@@ -11089,14 +11104,20 @@ document.addEventListener('change', (e) => {
         const isAssigned = c.teachers && c.teachers.length > 0 && c.teachers[0].name && c.teachers[0].name !== 'Por Designar';
         if (hideUnassigned && !isAssigned) return false;
 
+        if (planFilter && planFilter.toLowerCase() !== 'todos') {
+          const cp = String(c.planCurricular || '').trim().toLowerCase();
+          if (!cp || (cp !== planFilter.toLowerCase() && !cp.includes(planFilter.toLowerCase()))) return false;
+        }
+
         return true;
       });
 
-      if (filteredCourses.length === 0 && (filter !== 'ALL' || normQuery || hideUnassigned)) {
+      const hasPlanFilter = Boolean(planFilter && planFilter.toLowerCase() !== 'todos');
+      if (filteredCourses.length === 0 && (filter !== 'ALL' || normQuery || hideUnassigned || hasPlanFilter)) {
         return '';
       }
 
-      const displayCount = (filter !== 'ALL' || normQuery || hideUnassigned) ? filteredCourses.length : sem.courses.length;
+      const displayCount = (filter !== 'ALL' || normQuery || hideUnassigned || hasPlanFilter) ? filteredCourses.length : sem.courses.length;
 
       // Calculate total hours in semester
       const totalHours = filteredCourses.reduce((acc, curr) => acc + (curr.totalHours || 4), 0);
@@ -11829,6 +11850,11 @@ document.addEventListener('change', (e) => {
 
   window.filterSupervisionUnassigned = function(hide) {
     window.__SUPERVISION_HIDE_UNASSIGNED__ = !!hide;
+    window.renderSupervisionAccordions();
+  };
+
+  window.filterSupervisionByPlan = function(plan) {
+    window.__SUPERVISION_PLAN_FILTER__ = (plan || 'todos').trim();
     window.renderSupervisionAccordions();
   };
 

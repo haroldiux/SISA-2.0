@@ -3688,7 +3688,7 @@
                 <!-- Selector Plan Curricular -->
                 <div class="flex items-center gap-2">
                   <span class="text-[10px] font-extrabold uppercase text-slate-400">Plan Curricular:</span>
-                  <select class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+                  <select id="supervision-plan-filter" onchange="window.filterSupervisionByPlan && window.filterSupervisionByPlan(this.value)" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
                     <option value="todos" selected>Todos los Planes</option>
                     <option value="2022">Plan 2022</option>
                     <option value="2018">Plan 2018</option>

@@ -322,7 +322,8 @@ public class UnitepcGatewayClient {
                                     finalCareerCode,
                                     c.credits(),
                                     c.theoryHours(),
-                                    c.practiceHours()))
+                                    c.practiceHours(),
+                                    c.planCurricular()))
                     .toList();
         } catch (Exception ex) {
             log.warn("Error fetching courses for branch {} / career {} ({}): {}", effectiveBranch, cleanCareer, finalCareerId, ex.getMessage());
