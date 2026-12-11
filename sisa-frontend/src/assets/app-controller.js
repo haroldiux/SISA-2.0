@@ -11733,6 +11733,27 @@ document.addEventListener('change', (e) => {
     window.renderSupervisionAccordions();
   };
 
+  window.__SUPERVISION_BLOCK_LAST_TAB__ = {
+    DOCUMENTACION: 'TODOS',
+    SEGUIMIENTO: 'SEMAFORO',
+    REPORTES: 'REPORTE_DOCENTE'
+  };
+
+  window.switchSupervisionBlock = function(block) {
+    const key = String(block || 'DOCUMENTACION').toUpperCase();
+    const fallbackMap = {
+      DOCUMENTACION: 'TODOS',
+      SEGUIMIENTO: 'SEMAFORO',
+      REPORTES: 'REPORTE_DOCENTE'
+    };
+    const targetTab = (window.__SUPERVISION_BLOCK_LAST_TAB__ && window.__SUPERVISION_BLOCK_LAST_TAB__[key])
+      || fallbackMap[key]
+      || 'TODOS';
+    if (typeof window.setSupervisionActiveTab === 'function') {
+      window.setSupervisionActiveTab(targetTab);
+    }
+  };
+
   window.setSupervisionActiveTab = function(tab, extraOpts = {}) {
     window.__SUPERVISION_DOC_TAB__ = tab || 'TODOS';
     if (typeof window._recordSisaNavState === 'function') {
@@ -11746,19 +11767,29 @@ document.addEventListener('change', (e) => {
     const isRepEst = (tab === 'REPORTE_ESTUDIANTE');
     const isMallaView = !(isSemaforo || isHub || isAsistencia || isAcciones || isRepDoc || isRepEst);
 
+    const activeBlock = (isSemaforo || isAsistencia)
+      ? 'SEGUIMIENTO'
+      : ((isRepDoc || isRepEst || isAcciones) ? 'REPORTES' : 'DOCUMENTACION');
+    if (!window.__SUPERVISION_BLOCK_LAST_TAB__) {
+      window.__SUPERVISION_BLOCK_LAST_TAB__ = { DOCUMENTACION: 'TODOS', SEGUIMIENTO: 'SEMAFORO', REPORTES: 'REPORTE_DOCENTE' };
+    }
+    window.__SUPERVISION_BLOCK_LAST_TAB__[activeBlock] = window.__SUPERVISION_DOC_TAB__;
+
+    const blockActiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sp-purple)] text-white shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap';
+    const blockInactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] hover:bg-[var(--sp-surface)] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap';
+    ['DOCUMENTACION', 'SEGUIMIENTO', 'REPORTES'].forEach(bKey => {
+      const bBtn = document.getElementById('supervision-block-btn-' + bKey);
+      if (bBtn) bBtn.className = (bKey === activeBlock) ? blockActiveCls : blockInactiveCls;
+      const subWrap = document.getElementById('supervision-subtabs-' + bKey);
+      if (subWrap) subWrap.classList.toggle('hidden', bKey !== activeBlock);
+    });
+
     const activeCls = 'sp-tab is-active font-semibold text-xs px-3 py-2 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap';
     const inactiveCls = 'sp-tab font-medium text-xs px-3 py-2 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap';
-    const repActiveCls = 'font-semibold text-xs px-3 py-1.5 rounded-lg border border-[var(--sp-purple)] bg-[var(--sp-purple)] text-white flex items-center gap-1.5 cursor-pointer transition-colors';
-    const repInactiveCls = 'font-medium text-xs px-3 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-1.5 cursor-pointer transition-colors';
 
     const mainMallaBtn = document.getElementById('supervision-main-tab-malla');
     if (mainMallaBtn) {
       mainMallaBtn.className = isMallaView ? activeCls : inactiveCls;
-    }
-
-    const repMenuBtn = document.getElementById('supervision-tab-reportes-menu-btn');
-    if (repMenuBtn) {
-      repMenuBtn.className = (isRepDoc || isRepEst) ? repActiveCls : repInactiveCls;
     }
 
     ['todos', 'analitico', 'pac', 'practico', 'clases'].forEach(t => {
@@ -11771,24 +11802,16 @@ document.addEventListener('change', (e) => {
       }
     });
 
-    ['semaforo', 'hub-carga', 'asistencia', 'acciones'].forEach(t => {
+    ['semaforo', 'hub-carga', 'asistencia', 'acciones', 'reporte-docente', 'reporte-estudiante'].forEach(t => {
       const btn = document.getElementById('supervision-tab-' + t);
       if (btn) {
         const isMatch = (t === 'hub-carga' && isHub) ||
                         (t === 'asistencia' && isAsistencia) ||
                         (t === 'acciones' && isAcciones) ||
+                        (t === 'reporte-docente' && isRepDoc) ||
+                        (t === 'reporte-estudiante' && isRepEst) ||
                         (t.toUpperCase() === (tab || 'TODOS').toUpperCase());
         btn.className = isMatch ? activeCls : inactiveCls;
-      }
-    });
-
-    ['reporte-docente', 'reporte-estudiante'].forEach(t => {
-      const btn = document.getElementById('supervision-tab-' + t);
-      if (btn) {
-        const isMatch = (t === 'reporte-docente' && isRepDoc) || (t === 'reporte-estudiante' && isRepEst);
-        btn.className = isMatch
-          ? 'w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[var(--sp-purple-dark)] bg-[var(--sp-purple-soft)] flex items-center gap-2 cursor-pointer transition-colors'
-          : 'w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-[var(--sp-ink)] hover:bg-[var(--sp-surface-hover)] flex items-center gap-2 cursor-pointer transition-colors';
       }
     });
     window.updateSupervisionFilterCountBadge();
@@ -20402,15 +20425,20 @@ document.addEventListener('change', (e) => {
     const elCum = document.getElementById('acc-car-kpi-cumplidas');
     const elEsc = document.getElementById('acc-car-kpi-escaladas');
     const elBadgeTab = document.getElementById('badge-acciones-carrera-tab');
+    const elBadgeBlock = document.getElementById('badge-acciones-block-count');
 
     if (elTot) elTot.textContent = String(total);
     if (elPen) elPen.textContent = String(pendientes);
     if (elCum) elCum.textContent = String(cumplidas);
     if (elEsc) elEsc.textContent = String(escaladas);
+    const openOrEsc = pendientes + escaladas;
     if (elBadgeTab) {
-      const openOrEsc = pendientes + escaladas;
       elBadgeTab.textContent = String(openOrEsc);
       elBadgeTab.classList.toggle('hidden', openOrEsc === 0);
+    }
+    if (elBadgeBlock) {
+      elBadgeBlock.textContent = String(openOrEsc);
+      elBadgeBlock.classList.toggle('hidden', openOrEsc === 0);
     }
 
     const listEl = document.getElementById('supervision-acciones-list');
