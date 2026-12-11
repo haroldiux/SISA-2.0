@@ -178,6 +178,19 @@ public class OfficeTemplateService {
                 if (competenciaGlobal != null) this._setCellText(sheet, 34, 3, competenciaGlobal);
                 if (unidadCompetencia != null) this._setCellText(sheet, 35, 3, unidadCompetencia);
 
+                // Normalize legacy Matriz 7 header in column J (Instrumentos de Evaluación -> Resultados de Aprendizaje)
+                for (int r = 40; r <= Math.min(sheet.getLastRowNum(), 110); r++) {
+                    Row hRow = sheet.getRow(r);
+                    if (hRow == null) continue;
+                    Cell hCell = hRow.getCell(9);
+                    if (hCell != null && hCell.getCellType() == org.apache.poi.ss.usermodel.CellType.STRING) {
+                        String val = hCell.getStringCellValue();
+                        if (val != null && val.toUpperCase().contains("INSTRUMENTO") && val.toUpperCase().contains("EVALUACION")) {
+                            hCell.setCellValue("RESULTADOS DE APRENDIZAJE");
+                        }
+                    }
+                }
+
                 // Matriz 7 General (Starts at row 54, 0-indexed)
                 if (pac != null && pac.getSesiones() != null && !pac.getSesiones().isEmpty()) {
                     int rIdx = 54;

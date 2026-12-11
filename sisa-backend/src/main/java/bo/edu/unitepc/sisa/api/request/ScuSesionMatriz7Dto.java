@@ -51,6 +51,7 @@ public class ScuSesionMatriz7Dto {
     private String saberProcedimental;
     private String saberActitudinal;
     private String criterioDesempeno;
+    private String resultadoAprendizaje;
     private String evidenciaAprendizaje;
     private InstrumentoEvaluacion instrumentoEvaluacion;
     private HitoEvaluativo hitoEvaluativo;

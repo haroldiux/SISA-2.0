@@ -11,6 +11,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +58,14 @@ public class PacExcelParser {
         StringBuilder evalBuilder = new StringBuilder();
         StringBuilder normBuilder = new StringBuilder();
         StringBuilder bibBuilder = new StringBuilder();
+
+        int nroTemaCol = 3;
+        int titTemaCol = 4;
+        int concCol = 5;
+        int procCol = 6;
+        int actCol = 7;
+        int critCol = 8;
+        int resultadoCol = 9;
 
 
         for (int r = 0; r <= sh.getLastRowNum(); r++) {
@@ -158,6 +167,30 @@ public class PacExcelParser {
                     currentUnit = colB.trim();
                 }
 
+                // Detect dynamic Matriz 7 header columns (supports both Resultados de Aprendizaje and legacy Instrumentos de Evaluación)
+                if (isMatriz7HeaderRow(row)) {
+                    for (int c = 0; c < row.getLastCellNum(); c++) {
+                        String hdr = normalizeHeader(cellStr(row, c));
+                        if (hdr.isEmpty()) continue;
+                        if (hdr.contains("N TEMA") || hdr.contains("N° TEMA") || hdr.contains("NO TEMA") || hdr.equals("TEMA")) {
+                            nroTemaCol = c;
+                        } else if (hdr.contains("TITULO DEL TEMA") || hdr.contains("TEMA ESPECIFICO") || hdr.contains("CONTENIDO")) {
+                            titTemaCol = c;
+                        } else if (hdr.contains("CONCEPTUAL")) {
+                            concCol = c;
+                        } else if (hdr.contains("PROCEDIMENTAL")) {
+                            procCol = c;
+                        } else if (hdr.contains("ACTITUDINAL")) {
+                            actCol = c;
+                        } else if (hdr.contains("CRITERIO")) {
+                            critCol = c;
+                        } else if (hdr.contains("RESULTADO") || hdr.contains("INSTRUMENTO") || hdr.contains("EVIDENCIA")) {
+                            resultadoCol = c;
+                        }
+                    }
+                    continue;
+                }
+
                 // Check if this row updates the week number in Col B
                 Integer parsedWeek = parseNumericWeek(colB);
                 if (parsedWeek != null) {
@@ -167,13 +200,13 @@ public class PacExcelParser {
                 // Check if Col C contains a session ordinal (e.g. "1°", "2°", "3°" ...)
                 Integer nroSes = parseOrdinal(colC);
                 if (nroSes != null) {
-                    String nroTema = cellStr(row, 3); // Col D (idx 3)
-                    String titTema = cellStr(row, 4); // Col E (idx 4)
-                    String conc    = cellStr(row, 5); // Col F (idx 5)
-                    String proc    = cellStr(row, 6); // Col G (idx 6)
-                    String act     = cellStr(row, 7); // Col H (idx 7)
-                    String crit    = cellStr(row, 8); // Col I (idx 8)
-                    String inst    = cellStr(row, 9); // Col J (idx 9)
+                    String nroTema = cellStr(row, nroTemaCol);
+                    String titTema = cellStr(row, titTemaCol);
+                    String conc    = cellStr(row, concCol);
+                    String proc    = cellStr(row, procCol);
+                    String act     = cellStr(row, actCol);
+                    String crit    = cellStr(row, critCol);
+                    String resApr  = cellStr(row, resultadoCol);
 
                     String ut = currentUnit;
                     if (ut == null || ut.isEmpty()) {
@@ -208,8 +241,9 @@ public class PacExcelParser {
                         .saberProcedimental(proc)
                         .saberActitudinal(act)
                         .criterioDesempeno(crit)
-                        .evidenciaAprendizaje(inst)
-                        .instrumentoEvaluacion(instrEnum(inst))
+                        .resultadoAprendizaje(resApr)
+                        .evidenciaAprendizaje(resApr)
+                        .instrumentoEvaluacion(instrEnum(resApr))
                         .hitoEvaluativo(hitoEnum(nroTema + " " + titTema))
                         .build());
                 }
@@ -289,6 +323,25 @@ public class PacExcelParser {
         }
     }
 
+
+    private boolean isMatriz7HeaderRow(Row row) {
+        if (row == null) return false;
+        boolean hasCriterio = false;
+        boolean hasLastCol = false;
+        for (int c = 0; c < row.getLastCellNum(); c++) {
+            String h = normalizeHeader(cellStr(row, c));
+            if (h.contains("CRITERIO")) hasCriterio = true;
+            if (h.contains("RESULTADO") || h.contains("INSTRUMENTO")) hasLastCol = true;
+        }
+        return hasCriterio && hasLastCol;
+    }
+
+    private String normalizeHeader(String s) {
+        if (s == null || s.isBlank()) return "";
+        return Normalizer.normalize(s.toUpperCase().trim(), Normalizer.Form.NFD)
+                .replaceAll("[\\p{InCombiningDiacriticalMarks}]", "")
+                .replaceAll("\\s+", " ");
+    }
 
     private boolean matchesAnchor(String text, String... anchors) {
         if (text == null || text.isBlank()) return false;

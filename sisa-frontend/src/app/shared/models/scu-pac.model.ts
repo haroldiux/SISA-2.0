@@ -22,6 +22,7 @@ export interface ScuSesionMatriz7Model {
   saberProcedimental: string;
   saberActitudinal: string;
   criterioDesempeno: string;
+  resultadoAprendizaje?: string;
   evidenciaAprendizaje: string;
   instrumentoEvaluacion: 'RUBRICA' | 'LISTA_COTEJO' | 'ESCALA_ESTIMATIVA' | 'PRUEBA_ESCRITA' | 'N_A';
   hitoEvaluativo: 'PRIMER_PARCIAL' | 'SEGUNDO_PARCIAL' | 'EXAMEN_FINAL' | 'SEGUNDA_INSTANCIA' | 'REGULAR';

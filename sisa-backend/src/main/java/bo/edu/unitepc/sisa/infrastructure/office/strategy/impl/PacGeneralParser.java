@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -115,6 +116,14 @@ public class PacGeneralParser implements PacParserStrategy {
         StringBuilder evalBuilder = new StringBuilder();
         StringBuilder normBuilder = new StringBuilder();
         StringBuilder bibBuilder = new StringBuilder();
+
+        int nroTemaCol = 3;
+        int titTemaCol = 4;
+        int concCol = 5;
+        int procCol = 6;
+        int actCol = 7;
+        int critCol = 8;
+        int resultadoCol = 9;
 
         for (int r = 0; r <= sh.getLastRowNum(); r++) {
             Row row = sh.getRow(r);
@@ -211,6 +220,30 @@ public class PacGeneralParser implements PacParserStrategy {
                     currentUnit = colB.trim();
                 }
 
+                // Detect dynamic Matriz 7 header columns (supports both Resultados de Aprendizaje and legacy Instrumentos de Evaluación)
+                if (isMatriz7HeaderRow(row)) {
+                    for (int c = 0; c < row.getLastCellNum(); c++) {
+                        String hdr = normalizeHeader(cellStr(row, c));
+                        if (hdr.isEmpty()) continue;
+                        if (hdr.contains("N TEMA") || hdr.contains("N° TEMA") || hdr.contains("NO TEMA") || hdr.equals("TEMA")) {
+                            nroTemaCol = c;
+                        } else if (hdr.contains("TITULO DEL TEMA") || hdr.contains("TEMA ESPECIFICO") || hdr.contains("CONTENIDO")) {
+                            titTemaCol = c;
+                        } else if (hdr.contains("CONCEPTUAL")) {
+                            concCol = c;
+                        } else if (hdr.contains("PROCEDIMENTAL")) {
+                            procCol = c;
+                        } else if (hdr.contains("ACTITUDINAL")) {
+                            actCol = c;
+                        } else if (hdr.contains("CRITERIO")) {
+                            critCol = c;
+                        } else if (hdr.contains("RESULTADO") || hdr.contains("INSTRUMENTO") || hdr.contains("EVIDENCIA")) {
+                            resultadoCol = c;
+                        }
+                    }
+                    continue;
+                }
+
                 Integer parsedWeek = parseNumericWeek(colB);
                 if (parsedWeek != null) {
                     currentWeek = parsedWeek;
@@ -218,13 +251,13 @@ public class PacGeneralParser implements PacParserStrategy {
 
                 Integer nroSes = parseOrdinal(colC);
                 if (nroSes != null) {
-                    String nroTema = cellStr(row, 3);
-                    String titTema = cellStr(row, 4);
-                    String conc    = cellStr(row, 5);
-                    String proc    = cellStr(row, 6);
-                    String act     = cellStr(row, 7);
-                    String crit    = cellStr(row, 8);
-                    String inst    = cellStr(row, 9);
+                    String nroTema = cellStr(row, nroTemaCol);
+                    String titTema = cellStr(row, titTemaCol);
+                    String conc    = cellStr(row, concCol);
+                    String proc    = cellStr(row, procCol);
+                    String act     = cellStr(row, actCol);
+                    String crit    = cellStr(row, critCol);
+                    String resApr  = cellStr(row, resultadoCol);
 
                     String ut = currentUnit;
                     if (ut == null || ut.isEmpty()) {
@@ -259,8 +292,9 @@ public class PacGeneralParser implements PacParserStrategy {
                             .saberProcedimental(proc)
                             .saberActitudinal(act)
                             .criterioDesempeno(crit)
-                            .evidenciaAprendizaje(inst)
-                            .instrumentoEvaluacion(instrEnum(inst))
+                            .resultadoAprendizaje(resApr)
+                            .evidenciaAprendizaje(resApr)
+                            .instrumentoEvaluacion(instrEnum(resApr))
                             .hitoEvaluativo(hitoEnum(nroTema + " " + titTema))
                             .build());
                 }
@@ -352,6 +386,16 @@ public class PacGeneralParser implements PacParserStrategy {
             }
         }
 
+        // Normalize Matriz 7 header labels in cloned template (legacy Instrumentos -> Resultados de Aprendizaje)
+        for (int r = 40; r <= Math.min(sheet.getLastRowNum(), 110); r++) {
+            Row hr = sheet.getRow(r);
+            if (hr == null) continue;
+            String hdrJ = normalizeHeader(cellStr(hr, 9));
+            if (hdrJ.contains("INSTRUMENTO") && hdrJ.contains("EVALUACION")) {
+                setCell(sheet, r, 9, "RESULTADOS DE APRENDIZAJE");
+            }
+        }
+
         // Populate sessions in cronograma matrix
         if (dto.getMatriz7() != null) {
             int rowIdx = 54;
@@ -367,7 +411,10 @@ public class PacGeneralParser implements PacParserStrategy {
                             setCell(sheet, rowIdx, 6, ses.getSaberProcedimental());
                             setCell(sheet, rowIdx, 7, ses.getSaberActitudinal());
                             setCell(sheet, rowIdx, 8, ses.getCriterioDesempeno());
-                            setCell(sheet, rowIdx, 9, ses.getEvidenciaAprendizaje());
+                            String resText = (ses.getResultadoAprendizaje() != null && !ses.getResultadoAprendizaje().isBlank())
+                                    ? ses.getResultadoAprendizaje()
+                                    : ses.getEvidenciaAprendizaje();
+                            setCell(sheet, rowIdx, 9, resText);
                             rowIdx++;
                             break;
                         }
@@ -416,7 +463,7 @@ public class PacGeneralParser implements PacParserStrategy {
             headerRow.createCell(6).setCellValue("PROCEDIMENTAL");
             headerRow.createCell(7).setCellValue("ACTITUDINAL");
             headerRow.createCell(8).setCellValue("CRITERIOS DE DESEMPEÑO");
-            headerRow.createCell(9).setCellValue("INSTRUMENTOS DE EVALUACION");
+            headerRow.createCell(9).setCellValue("RESULTADOS DE APRENDIZAJE");
 
             List<ScuSesionMatriz7Dto> sessions = dto.getMatriz7() != null ? dto.getMatriz7() : createDefaultGralSessions();
             int curRow = 54;
@@ -430,7 +477,10 @@ public class PacGeneralParser implements PacParserStrategy {
                 sr.createCell(6).setCellValue(s.getSaberProcedimental() != null ? s.getSaberProcedimental() : "");
                 sr.createCell(7).setCellValue(s.getSaberActitudinal() != null ? s.getSaberActitudinal() : "");
                 sr.createCell(8).setCellValue(s.getCriterioDesempeno() != null ? s.getCriterioDesempeno() : "");
-                sr.createCell(9).setCellValue(s.getEvidenciaAprendizaje() != null ? s.getEvidenciaAprendizaje() : "");
+                String resText = (s.getResultadoAprendizaje() != null && !s.getResultadoAprendizaje().isBlank())
+                        ? s.getResultadoAprendizaje()
+                        : (s.getEvidenciaAprendizaje() != null ? s.getEvidenciaAprendizaje() : "");
+                sr.createCell(9).setCellValue(resText);
             }
 
             wb.write(baos);
@@ -481,7 +531,8 @@ public class PacGeneralParser implements PacParserStrategy {
                         .saberProcedimental("Aplicación guiada de ejercicios y análisis")
                         .saberActitudinal("Participación proactiva y responsabilidad")
                         .criterioDesempeno("Demuestra comprensión del contenido planificado")
-                        .evidenciaAprendizaje("Rúbrica de evaluación continua")
+                        .resultadoAprendizaje("Aplica y demuestra los aprendizajes conceptuales y procedimentales de la sesión")
+                        .evidenciaAprendizaje("Aplica y demuestra los aprendizajes conceptuales y procedimentales de la sesión")
                         .instrumentoEvaluacion(InstrumentoEvaluacion.RUBRICA)
                         .hitoEvaluativo(w == 7 ? HitoEvaluativo.PRIMER_PARCIAL : (w == 13 ? HitoEvaluativo.SEGUNDO_PARCIAL : (w == 18 ? HitoEvaluativo.EXAMEN_FINAL : (w == 20 ? HitoEvaluativo.SEGUNDA_INSTANCIA : HitoEvaluativo.REGULAR))))
                         .build());
@@ -497,6 +548,25 @@ public class PacGeneralParser implements PacParserStrategy {
         Cell cell = row.getCell(c);
         if (cell == null) cell = row.createCell(c);
         cell.setCellValue(val);
+    }
+
+    private boolean isMatriz7HeaderRow(Row row) {
+        if (row == null) return false;
+        boolean hasCriterio = false;
+        boolean hasLastCol = false;
+        for (int c = 0; c < row.getLastCellNum(); c++) {
+            String h = normalizeHeader(cellStr(row, c));
+            if (h.contains("CRITERIO")) hasCriterio = true;
+            if (h.contains("RESULTADO") || h.contains("INSTRUMENTO")) hasLastCol = true;
+        }
+        return hasCriterio && hasLastCol;
+    }
+
+    private String normalizeHeader(String s) {
+        if (s == null || s.isBlank()) return "";
+        return Normalizer.normalize(s.toUpperCase().trim(), Normalizer.Form.NFD)
+                .replaceAll("[\\p{InCombiningDiacriticalMarks}]", "")
+                .replaceAll("\\s+", " ");
     }
 
     private boolean matchesAnchor(String text, String... anchors) {

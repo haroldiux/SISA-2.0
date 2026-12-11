@@ -113,7 +113,9 @@ public class ScuSavePacCmd {
                 s.setSaberProcedimental(sDto.getSaberProcedimental() != null ? sDto.getSaberProcedimental() : "");
                 s.setSaberActitudinal(sDto.getSaberActitudinal() != null ? sDto.getSaberActitudinal() : "");
                 s.setCriterioDesempeno(sDto.getCriterioDesempeno() != null ? sDto.getCriterioDesempeno() : "");
-                s.setEvidenciaAprendizaje(sDto.getEvidenciaAprendizaje() != null ? sDto.getEvidenciaAprendizaje() : "");
+                String resultadoVal = hasText(sDto.getResultadoAprendizaje()) ? sDto.getResultadoAprendizaje()
+                        : (sDto.getEvidenciaAprendizaje() != null ? sDto.getEvidenciaAprendizaje() : "");
+                s.setEvidenciaAprendizaje(resultadoVal);
                 s.setInstrumentoEvaluacion(sDto.getInstrumentoEvaluacion() != null ? sDto.getInstrumentoEvaluacion() : InstrumentoEvaluacion.RUBRICA);
                 s.setHitoEvaluativo(sDto.getHitoEvaluativo() != null ? sDto.getHitoEvaluativo() : HitoEvaluativo.REGULAR);
                 pac.addSesion(s);
@@ -149,6 +151,7 @@ public class ScuSavePacCmd {
                         .saberProcedimental(s.getSaberProcedimental())
                         .saberActitudinal(s.getSaberActitudinal())
                         .criterioDesempeno(s.getCriterioDesempeno())
+                        .resultadoAprendizaje(s.getEvidenciaAprendizaje())
                         .evidenciaAprendizaje(s.getEvidenciaAprendizaje())
                         .instrumentoEvaluacion(s.getInstrumentoEvaluacion())
                         .hitoEvaluativo(s.getHitoEvaluativo())

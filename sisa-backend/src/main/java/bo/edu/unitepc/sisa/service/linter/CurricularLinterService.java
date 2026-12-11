@@ -351,6 +351,9 @@ public class CurricularLinterService {
             // 2. Audit Critical Mandatory Didactic Cells
             Set<Integer> seenSessionNumbers = new HashSet<>();
             int prevWeek = 1;
+            int totalSaberesCompletos = 0;
+            int totalCriteriosCompletos = 0;
+            int totalResultadosCompletos = 0;
 
             for (int i = 0; i < sesiones.size(); i++) {
                 ScuSesionMatriz7Dto ses = sesiones.get(i);
@@ -406,6 +409,10 @@ public class CurricularLinterService {
                             .build());
                 }
 
+                if (!isBlank(ses.getSaberConceptual()) && !isBlank(ses.getSaberProcedimental()) && !isBlank(ses.getSaberActitudinal())) {
+                    totalSaberesCompletos++;
+                }
+
                 if (isBlank(ses.getCriterioDesempeno())) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
                             .severidad(CurricularSeverity.BLOQUEANTE)
@@ -415,6 +422,22 @@ public class CurricularLinterService {
                             .descripcion("La celda 'Criterio de Desempeño' está vacía.")
                             .sugerencia("Ingresá el criterio observable con el que se evaluará el aprendizaje del estudiante.")
                             .build());
+                } else {
+                    totalCriteriosCompletos++;
+                }
+
+                String resApr = !isBlank(ses.getResultadoAprendizaje()) ? ses.getResultadoAprendizaje() : ses.getEvidenciaAprendizaje();
+                if (isBlank(resApr)) {
+                    report.addDiscrepancia(CurricularDiscrepancy.builder()
+                            .severidad(CurricularSeverity.ADVERTENCIA)
+                            .codigoRegla("RESULTADO_APRENDIZAJE_VACIO")
+                            .seccion("Matriz 7")
+                            .ubicacion(posStr + " (Semana " + ses.getSemana() + ")")
+                            .descripcion("La celda 'Resultados de Aprendizaje' está vacía.")
+                            .sugerencia("Registre el resultado de aprendizaje esperado para la sesión.")
+                            .build());
+                } else {
+                    totalResultadosCompletos++;
                 }
 
                 // Week chronologic order check
@@ -438,6 +461,9 @@ public class CurricularLinterService {
             Map<String, Object> summary = new HashMap<>();
             summary.put("totalSesionesMapeadas", sesiones.size());
             summary.put("totalSemanas", uniqueWeeks.size());
+            summary.put("totalSaberesCompletos", totalSaberesCompletos);
+            summary.put("totalCriteriosCompletos", totalCriteriosCompletos);
+            summary.put("totalResultadosCompletos", totalResultadosCompletos);
             summary.put("sesiones", sesiones.subList(0, Math.min(sesiones.size(), 10))); // preview first 10
             report.setResumenContenido(summary);
 

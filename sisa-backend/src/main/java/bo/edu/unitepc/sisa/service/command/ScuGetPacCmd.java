@@ -56,6 +56,7 @@ public class ScuGetPacCmd {
                         .saberProcedimental(s.getSaberProcedimental())
                         .saberActitudinal(s.getSaberActitudinal())
                         .criterioDesempeno(s.getCriterioDesempeno())
+                        .resultadoAprendizaje(s.getEvidenciaAprendizaje())
                         .evidenciaAprendizaje(s.getEvidenciaAprendizaje())
                         .instrumentoEvaluacion(s.getInstrumentoEvaluacion())
                         .hitoEvaluativo(s.getHitoEvaluativo())

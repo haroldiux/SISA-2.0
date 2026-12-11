@@ -138,7 +138,9 @@ public class ScuOfficeController {
                     if (sm.get("saberProcedimental") != null) ses.setSaberProcedimental(sm.get("saberProcedimental").toString());
                     if (sm.get("saberActitudinal") != null) ses.setSaberActitudinal(sm.get("saberActitudinal").toString());
                     if (sm.get("criterioDesempeno") != null) ses.setCriterioDesempeno(sm.get("criterioDesempeno").toString());
-                    if (sm.get("evidenciaAprendizaje") != null) ses.setEvidenciaAprendizaje(sm.get("evidenciaAprendizaje").toString());
+                    Object resObj = sm.get("resultadoAprendizaje") != null ? sm.get("resultadoAprendizaje")
+                            : (sm.get("resultadosAprendizaje") != null ? sm.get("resultadosAprendizaje") : sm.get("evidenciaAprendizaje"));
+                    if (resObj != null) ses.setEvidenciaAprendizaje(resObj.toString());
                     pacModel.getSesiones().add(ses);
                 }
             }

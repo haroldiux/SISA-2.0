@@ -1315,7 +1315,7 @@
           </td>
           <td class="py-2.5 px-3">
             <div class="flex items-center gap-1.5">
-              <input type="text" value="${item.instrumento || ''}" onchange="window.updatePacPracticaField(${idx}, 'instrumento', this.value)" placeholder="Instrumento..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
+              <input type="text" value="${escapeHtml(item.resultadoAprendizaje || item.resultadosAprendizaje || item.instrumento || '')}" onchange="window.updatePacPracticaField(${idx}, 'resultadoAprendizaje', this.value)" placeholder="Resultados de aprendizaje..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
               <button type="button" onclick="window.deletePacPracticaRow(${idx})" class="p-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer" title="Eliminar práctica">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
@@ -1342,7 +1342,7 @@
         escenario: 'Laboratorio Asignado',
         duracion: '2',
         desempeno: 'Fases 2 y 3: Ejecución de procedimientos y registro de evidencias',
-        instrumento: 'Rúbrica de Evaluación Práctica'
+        resultadoAprendizaje: 'Aplica protocolos y procedimientos técnicos según criterios de desempeño'
       });
       window.renderPacPracticasTable();
       window.showToast('✅ Práctica #' + nextNum + ' agregada al cronograma PAC');
@@ -3885,19 +3885,19 @@
           for (let i = startIdx; i <= endIdx; i++) {
             const row = matriz7[i] || {};
             const sesNum = (i + 1);
-            const semNum = row.sem || Math.ceil(sesNum / 2);
+            const semNum = row.semana || row.sem || Math.ceil(sesNum / 2);
             const isParcial1 = sesNum === 17 || sesNum === 18;
             const isParcial2 = sesNum === 31 || sesNum === 32;
             const isFinal = sesNum === 35 || sesNum === 36;
             const is2da = sesNum === 39 || sesNum === 40;
 
             let rowBg = '#fff';
-            let temaText = row.tema || `Tema ${Math.ceil(sesNum/6)}: Contenido de Cátedra`;
-            let saberCText = row.saberC || 'Conceptos clave y fundamentos de la unidad.';
-            let saberPText = row.saberP || 'Resolución guiada, talleres aplicados y laboratorios.';
-            let saberAText = row.saberA || 'Rigor técnico, ética y compromiso.';
-            let critText = row.crit || 'Aplica los estándares normativos de la disciplina.';
-            let instText = row.inst || 'Rúbrica de evaluación';
+            let temaText = row.contenidoEspecifico || row.tema || `Tema ${Math.ceil(sesNum/6)}: Contenido de Cátedra`;
+            let saberCText = row.saberConceptual || row.saberC || 'Conceptos clave y fundamentos de la unidad.';
+            let saberPText = row.saberProcedimental || row.saberP || 'Resolución guiada, talleres aplicados y laboratorios.';
+            let saberAText = row.saberActitudinal || row.saberA || 'Rigor técnico, ética y compromiso.';
+            let critText = row.criterioDesempeno || row.crit || 'Aplica los estándares normativos de la disciplina.';
+            let resultadoText = row.resultadoAprendizaje || row.resultadosAprendizaje || row.evidenciaAprendizaje || row.inst || 'Demuestra los resultados de aprendizaje previstos en la sesión.';
 
             if (isParcial1) {
               rowBg = '#fef3c7';
@@ -3906,7 +3906,7 @@
               saberPText = 'Resolución de caso práctico en laboratorio.';
               saberAText = 'Probidad académica.';
               critText = 'Demuestra dominio de competencias iniciales.';
-              instText = 'Prueba escrita y rúbrica';
+              resultadoText = row.resultadoAprendizaje || 'Evidencia dominio de competencias de las unidades 1 y 2.';
             } else if (isParcial2) {
               rowBg = '#fef3c7';
               temaText = `<strong>2° PARCIAL ${sesNum === 31 ? 'PRÁCTICO' : 'TEÓRICO'}</strong>`;
@@ -3914,7 +3914,7 @@
               saberPText = 'Defensa de proyecto y prototipo.';
               saberAText = 'Trabajo colaborativo y ética.';
               critText = 'Demuestra integración de habilidades avanzadas.';
-              instText = 'Prueba escrita y rúbrica';
+              resultadoText = row.resultadoAprendizaje || 'Integra y aplica las competencias de las unidades 3 y 4.';
             } else if (isFinal) {
               rowBg = '#fee2e2';
               temaText = `<strong>EXAMEN ${sesNum === 35 ? 'PRÁCTICO' : 'TEÓRICO'} FINAL</strong>`;
@@ -3922,7 +3922,7 @@
               saberPText = 'Defensa integral de solución profesional.';
               saberAText = 'Responsabilidad profesional.';
               critText = 'Alcanza la competencia global del curso.';
-              instText = 'Matriz de competencias';
+              resultadoText = row.resultadoAprendizaje || 'Demuestra logro de la competencia global de la asignatura.';
             } else if (is2da) {
               rowBg = '#f1f5f9';
               temaText = '<strong>SEGUNDA INSTANCIA</strong>';
@@ -3930,7 +3930,7 @@
               saberPText = 'Resolución de examen extraordinario.';
               saberAText = 'Superación académica.';
               critText = 'Demuestra suficiencia mínima (51 pts).';
-              instText = 'Examen extraordinario';
+              resultadoText = row.resultadoAprendizaje || 'Alcanza los resultados de aprendizaje mínimos requeridos.';
             }
 
             rowsHtml += `
@@ -3942,7 +3942,7 @@
                 <td style="border: 1px solid #000; padding: 2px 4px; white-space: pre-line; word-break: break-word;">${safe(saberPText)}</td>
                 <td style="border: 1px solid #000; padding: 2px 4px; white-space: pre-line; word-break: break-word;">${safe(saberAText)}</td>
                 <td style="border: 1px solid #000; padding: 2px 4px; white-space: pre-line; word-break: break-word;">${safe(critText)}</td>
-                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; white-space: pre-line; word-break: break-word;">${safe(instText)}</td>
+                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; white-space: pre-line; word-break: break-word;">${safe(resultadoText)}</td>
               </tr>
             `;
           }
@@ -3954,12 +3954,12 @@
             <tr style="background: #f1f5f9; text-align: center; font-weight: bold; font-size: 6.5pt;">
               <th style="border: 1px solid #000; padding: 3px 2px; width: 4%;">SEM</th>
               <th style="border: 1px solid #000; padding: 3px 2px; width: 4%;">SES</th>
-              <th style="border: 1px solid #000; padding: 3px 4px; width: 20%;">TEMA / CONTENIDO ESPECÍFICO</th>
-              <th style="border: 1px solid #000; padding: 3px 4px; width: 18%;">SABER CONCEPTUAL</th>
-              <th style="border: 1px solid #000; padding: 3px 4px; width: 18%;">SABER PROCEDIMENTAL</th>
-              <th style="border: 1px solid #000; padding: 3px 4px; width: 14%;">SABER ACTITUDINAL</th>
+              <th style="border: 1px solid #000; padding: 3px 4px; width: 19%;">TEMA / CONTENIDO ESPECÍFICO</th>
+              <th style="border: 1px solid #000; padding: 3px 4px; width: 17%;">SABER CONCEPTUAL</th>
+              <th style="border: 1px solid #000; padding: 3px 4px; width: 17%;">SABER PROCEDIMENTAL</th>
+              <th style="border: 1px solid #000; padding: 3px 4px; width: 13%;">SABER ACTITUDINAL</th>
               <th style="border: 1px solid #000; padding: 3px 4px; width: 12%;">CRITERIO DE DESEMPEÑO</th>
-              <th style="border: 1px solid #000; padding: 3px 2px; width: 10%;">INSTRUMENTO EVAL.</th>
+              <th style="border: 1px solid #000; padding: 3px 2px; width: 14%;">RESULTADOS DE APRENDIZAJE</th>
             </tr>
           </thead>
         `;
@@ -7201,9 +7201,12 @@ window.populatePacDom = function(data) {
     data.matriz7.forEach(s => {
       const tr = document.createElement('tr');
       tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
+      if (s.resultadoAprendizaje) {
+        tr.dataset.resultadoAprendizaje = s.resultadoAprendizaje;
+      }
       const displayInstrumento = (s.evidenciaAprendizaje !== undefined && s.evidenciaAprendizaje !== null)
         ? s.evidenciaAprendizaje
-        : (s.instrumentoEvaluacion || '');
+        : (s.resultadoAprendizaje || s.instrumentoEvaluacion || '');
       tr.innerHTML = `
         <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.semana || ''))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white text-xs"></td>
         <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.nroSesion || ''))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-brand-600 dark:text-brand-400 text-xs"></td>
@@ -7266,8 +7269,8 @@ window.populatePacDom = function(data) {
       titulo: cp.titulo || '',
       escenario: cp.escenario || 'Laboratorio Asignado',
       duracion: cp.duracion || '2',
-      desempeno: cp.resultadoAprendizaje || '',
-      instrumento: cp.instrumento || 'Rúbrica de Práctica'
+      desempeno: cp.desempeno || cp.criterioDesempeno || 'Fases 2 y 3: Ejecución de procedimientos',
+      resultadoAprendizaje: cp.resultadoAprendizaje || cp.resultadosAprendizaje || cp.instrumento || ''
     }));
   } else {
     window.pacPracticasList = [];
@@ -7304,6 +7307,7 @@ window.extractCurrentCronogramaFromDom = function() {
         saberProcedimental: inputs[5].value || '',
         saberActitudinal: inputs[6].value || '',
         criterioDesempeno: inputs[7].value || '',
+        resultadoAprendizaje: r.dataset.resultadoAprendizaje || instVal,
         evidenciaAprendizaje: instVal,
         instrumentoEvaluacion: window.classifyInstrumentoEnum(instVal)
       });
@@ -12255,22 +12259,26 @@ document.addEventListener('change', (e) => {
         previewEl.innerHTML = `
           <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
             <div class="font-bold text-xs uppercase text-slate-500 tracking-wider">Resumen de Extracción del Cronograma Matriz 7:</div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-emerald-600">${report.totalSemanasDetectadas || 0} / 20</div>
+                <div class="text-lg font-black text-emerald-600">${report.totalSemanasDetectadas ?? report.totalSemanas ?? 0} / 20</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Semanas Académicas</div>
               </div>
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-indigo-600">${report.totalSesionesDetectadas || 0} / 40</div>
+                <div class="text-lg font-black text-indigo-600">${report.totalSesionesDetectadas ?? report.totalSesiones ?? 0} / 40</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Sesiones de Clase</div>
               </div>
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-[#4f39f6]">${report.totalSaberesCompletos || 0}</div>
+                <div class="text-lg font-black text-[#4f39f6]">${report.resumenContenido?.totalSaberesCompletos ?? report.totalSaberesCompletos ?? 0}</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Saberes Registrados</div>
               </div>
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-teal-600">${report.totalCriteriosCompletos || 0}</div>
+                <div class="text-lg font-black text-teal-600">${report.resumenContenido?.totalCriteriosCompletos ?? report.totalCriteriosCompletos ?? 0}</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Criterios de Desempeño</div>
+              </div>
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="text-lg font-black text-purple-600">${report.resumenContenido?.totalResultadosCompletos ?? report.totalResultadosCompletos ?? 0}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Resultados de Aprendizaje</div>
               </div>
             </div>
           </div>

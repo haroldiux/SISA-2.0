@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -131,6 +132,10 @@ public class PacPracticoParser implements PacParserStrategy {
         StringBuilder justBuilder = new StringBuilder();
         StringBuilder propBuilder = new StringBuilder();
 
+        int pracNumCol = 1;
+        int pracTitCol = 2;
+        int pracResCol = 6;
+
         for (int r = 0; r <= sh.getLastRowNum(); r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
@@ -240,13 +245,28 @@ public class PacPracticoParser implements PacParserStrategy {
                     }
                 }
             } else if ("SEC_6".equals(currentSection)) {
-                // 6. CONTENIDOS DE LA PRÁCTICA: Col B = N° de la práctica, Col C = Título, Col G = Resultado
-                Integer nroPrac = parseInteger(colB);
+                // 6. CONTENIDOS DE LA PRÁCTICA: Col B = N° de la práctica, Col C = Título, Col G = Resultado de Aprendizaje (or legacy Instrumento alias)
+                String upperB = normalizeHeader(colB);
+                if (upperB.contains("PRACTICA") && (upperB.contains("N") || upperB.contains("NO"))) {
+                    for (int c = 0; c < row.getLastCellNum(); c++) {
+                        String hdr = normalizeHeader(cellStr(row, c));
+                        if (hdr.isEmpty()) continue;
+                        if (hdr.contains("N") && hdr.contains("PRACTICA")) {
+                            pracNumCol = c;
+                        } else if (hdr.contains("TITULO")) {
+                            pracTitCol = c;
+                        } else if (hdr.contains("RESULTADO") || hdr.contains("INSTRUMENTO") || hdr.contains("DESEMPENO")) {
+                            pracResCol = c;
+                        }
+                    }
+                    continue;
+                }
+                Integer nroPrac = parseInteger(cellStr(row, pracNumCol));
                 if (nroPrac != null) {
                     Map<String, String> item = new HashMap<>();
                     item.put("numero", String.valueOf(nroPrac));
-                    item.put("titulo", colC);
-                    item.put("resultadoAprendizaje", colG);
+                    item.put("titulo", cellStr(row, pracTitCol));
+                    item.put("resultadoAprendizaje", cellStr(row, pracResCol));
                     contenidosPractica.add(item);
                 }
             } else if ("SEC_7".equals(currentSection)) {
@@ -360,6 +380,23 @@ public class PacPracticoParser implements PacParserStrategy {
             int[] elemRows = {35, 40, 45, 50, 55};
             for (int i = 0; i < Math.min(dto.getElementosCompetencia().size(), elemRows.length); i++) {
                 setCell(sheet, elemRows[i], 1, dto.getElementosCompetencia().get(i));
+            }
+        }
+
+        // Section 6: Contenidos de la Práctica (Excel rows 70 to 84 -> 0-based 69 to 83)
+        if (dto.getSeccionesIdentificacion() != null && dto.getSeccionesIdentificacion().get("contenidosPractica") instanceof List<?> list) {
+            int rowIdx = 69;
+            for (Object obj : list) {
+                if (rowIdx > 83) break;
+                if (obj instanceof Map<?, ?> item) {
+                    Object num = item.get("numero");
+                    Object tit = item.get("titulo");
+                    Object res = item.get("resultadoAprendizaje") != null ? item.get("resultadoAprendizaje") : item.get("instrumento");
+                    if (num != null) setCell(sheet, rowIdx, 1, String.valueOf(num));
+                    if (tit != null) setCell(sheet, rowIdx, 2, String.valueOf(tit));
+                    if (res != null) setCell(sheet, rowIdx, 6, String.valueOf(res));
+                    rowIdx++;
+                }
             }
         }
 
@@ -490,6 +527,13 @@ public class PacPracticoParser implements PacParserStrategy {
         Cell cell = row.getCell(c);
         if (cell == null) cell = row.createCell(c);
         cell.setCellValue(val);
+    }
+
+    private String normalizeHeader(String s) {
+        if (s == null || s.isBlank()) return "";
+        return Normalizer.normalize(s.toUpperCase().trim(), Normalizer.Form.NFD)
+                .replaceAll("[\\p{InCombiningDiacriticalMarks}]", "")
+                .replaceAll("\\s+", " ");
     }
 
     private boolean matchesAnchor(String text, String... anchors) {

@@ -297,6 +297,7 @@ public class ScuCarpetaDocenteService {
             sm.put("saberProcedimental", s.getSaberProcedimental());
             sm.put("saberActitudinal", s.getSaberActitudinal());
             sm.put("criterioDesempeno", s.getCriterioDesempeno());
+            sm.put("resultadoAprendizaje", s.getEvidenciaAprendizaje());
             sm.put("evidenciaAprendizaje", s.getEvidenciaAprendizaje());
             sm.put("instrumentoEvaluacion", s.getInstrumentoEvaluacion() != null ? s.getInstrumentoEvaluacion().name() : null);
             sm.put("hitoEvaluativo", s.getHitoEvaluativo() != null ? s.getHitoEvaluativo().name() : null);
