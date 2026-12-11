@@ -3,6 +3,7 @@ module.exports = {
   content: [
     "./src/**/*.{html,ts,scss}",
     "./src/assets/app-controller.js",
+    "./src/assets/next-session-reminder.js",
   ],
   safelist: [
     'lg:grid-cols-1',

@@ -865,6 +865,9 @@
               </div>
             </section>
 
+            <!-- 1.5 Recordatorio Proactivo para la Próxima Sesión -->
+            <section id="docente-dash-next-session-container" class="hidden" aria-live="polite"></section>
+
             <!-- 2. Sub-header Card: Datos del Docente y Estado de Entrega -->
             <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <!-- Left: Información Académica del Docente -->
@@ -2855,6 +2858,9 @@
                   <input type="hidden" id="asistencia-fecha-input">
                   <input type="hidden" id="asistencia-comision-select">
                 </div>
+
+                <!-- RECORDATORIO PROACTIVO PARA LA PRÓXIMA SESIÓN -->
+                <div id="view1-next-session-container" class="hidden no-print" aria-live="polite"></div>
 
                 <!-- PANEL: SEGUIMIENTO PEDAGÓGICO DE SESIÓN EN AULA (Fase 3) -->
                 <div id="panel-seguimiento-sesion" class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-900/60 shadow-sm space-y-4 no-print">
