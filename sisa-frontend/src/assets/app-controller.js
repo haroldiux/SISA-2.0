@@ -18551,12 +18551,39 @@ document.addEventListener('change', (e) => {
     }
   };
 
+  window.__SEGUIMIENTO_PREGUNTAS_MAP__ = window.__SEGUIMIENTO_PREGUNTAS_MAP__ || {};
+  window.__SEGUIMIENTO_PREGUNTAS_SEQ__ = window.__SEGUIMIENTO_PREGUNTAS_SEQ__ || 0;
+
+  window.registerSeguimientoPreguntasEntry = function(entry) {
+    const key = 'preg_' + (++window.__SEGUIMIENTO_PREGUNTAS_SEQ__);
+    window.__SEGUIMIENTO_PREGUNTAS_MAP__[key] = entry || {};
+    return key;
+  };
+
+  window.openSeguimientoPreguntasByKey = function(key) {
+    const e = window.__SEGUIMIENTO_PREGUNTAS_MAP__[key];
+    if (!e) return;
+    window.previewSeguimientoPreguntasModal(e.seguimientoId, e.titulo, e.preguntasTexto, e.archivoNombre);
+  };
+
+  window.downloadSeguimientoPreguntasByKey = function(key, download = true) {
+    const e = window.__SEGUIMIENTO_PREGUNTAS_MAP__[key];
+    if (!e || !e.seguimientoId) return;
+    window.downloadSeguimientoPreguntasArchivo(e.seguimientoId, download, e.archivoNombre || 'banco-preguntas');
+  };
+
   window.previewSeguimientoPreguntasModal = function(seguimientoId, titulo, preguntasTexto, archivoNombre) {
     const safeTitle = escHtmlSafe(titulo || 'Banco de Preguntas del Tema Finalizado');
     const safeText = escHtmlSafe(preguntasTexto || '');
     const safeFile = escHtmlSafe(archivoNombre || '');
     const ext = (archivoNombre || '').split('.').pop().toLowerCase();
     const canInlinePreview = ext === 'pdf' || ext === 'txt';
+    const modalKey = window.registerSeguimientoPreguntasEntry({
+      seguimientoId: seguimientoId || null,
+      titulo: titulo || '',
+      preguntasTexto: preguntasTexto || '',
+      archivoNombre: archivoNombre || ''
+    });
 
     const bodyHtml = `
       <div class="space-y-4 text-xs">
@@ -18567,8 +18594,8 @@ document.addEventListener('change', (e) => {
           </div>
           ${seguimientoId && safeFile ? `
             <div class="flex items-center gap-2">
-              ${canInlinePreview ? `<button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seguimientoId)}, false, '${safeFile}')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer hover:bg-indigo-50">Ver Archivo</button>` : ''}
-              <button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seguimientoId)}, true, '${safeFile}')" class="px-3 py-1.5 rounded-lg bg-[#4f39f6] hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer">Descargar (${safeFile})</button>
+              ${canInlinePreview ? `<button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${modalKey}', false)" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer hover:bg-indigo-50">Ver Archivo</button>` : ''}
+              <button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${modalKey}', true)" class="px-3 py-1.5 rounded-lg bg-[#4f39f6] hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer">Descargar (${safeFile})</button>
             </div>
           ` : ''}
         </div>
@@ -18636,7 +18663,11 @@ document.addEventListener('change', (e) => {
     const hasPreguntas = hasPendingFile || hasSavedFile || Boolean(state.preguntasTexto);
 
     if (state.temaFinalizado && !hasPreguntas) {
-      if (errPregBox) errPregBox.classList.remove('hidden');
+      if (errPregBox) {
+        const errSpan = errPregBox.querySelector('span');
+        if (errSpan) errSpan.textContent = 'Debes adjuntar un archivo de banco de preguntas o redactar las preguntas del tema finalizado antes de guardar.';
+        errPregBox.classList.remove('hidden');
+      }
       if (inputPregTxt) inputPregTxt.focus();
       if (typeof window.showToast === 'function') {
         window.showToast('⚠️ Debes subir el archivo de preguntas o redactar las preguntas del tema finalizado.');
@@ -18723,10 +18754,21 @@ document.addEventListener('change', (e) => {
       headers,
       body: JSON.stringify(payload)
     })
-      .then(res => res.ok ? res.json() : null)
+      .then(async res => {
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson && errJson.message) errMsg = errJson.message;
+          } catch (e) {}
+          throw new Error(errMsg);
+        }
+        return res.json();
+      })
       .then(async resData => {
         let dto = resData ? (resData.data || resData) : null;
         const segId = dto && dto.id ? dto.id : state.seguimientoId;
+        let attachmentError = null;
         if (segId) {
           state.seguimientoId = segId;
           const authOnlyHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
@@ -18742,6 +18784,13 @@ document.addEventListener('change', (e) => {
               state.preguntasArchivoTipo = null;
               state.preguntasArchivoTamano = null;
               state.removePreguntasFilePending = false;
+            } else {
+              let delErr = `HTTP ${delRes.status}`;
+              try {
+                const ej = await delRes.json();
+                if (ej && ej.message) delErr = ej.message;
+              } catch (e) {}
+              attachmentError = `No se pudo eliminar el archivo previo de preguntas (${delErr}).`;
             }
           }
           if (state.pendingPreguntasFile) {
@@ -18762,6 +18811,13 @@ document.addEventListener('change', (e) => {
               state.pendingPreguntasFile = null;
               const fileInputEl = document.getElementById('seg-preguntas-file-input');
               if (fileInputEl) fileInputEl.value = '';
+            } else {
+              let upErr = `HTTP ${upRes.status}`;
+              try {
+                const ej = await upRes.json();
+                if (ej && ej.message) upErr = ej.message;
+              } catch (e) {}
+              attachmentError = `No se pudo subir el archivo de preguntas (${upErr}).`;
             }
           }
           if (dto) {
@@ -18772,14 +18828,25 @@ document.addEventListener('change', (e) => {
           window.updatePreguntasComplianceUi();
         }
         if (btnText) btnText.textContent = 'Guardar Seguimiento de Clase';
+        if (attachmentError) {
+          if (errPregBox) {
+            const errSpan = errPregBox.querySelector('span');
+            if (errSpan) errSpan.textContent = attachmentError;
+            errPregBox.classList.remove('hidden');
+          }
+          if (typeof window.showToast === 'function') {
+            window.showToast(`⚠️ Seguimiento guardado, pero ${attachmentError}`);
+          }
+          return;
+        }
         if (typeof window.showToast === 'function') {
           window.showToast(`✓ Seguimiento de clase guardado exitosamente (Score: +${state.cumplimientoScore.toFixed(1)})`);
         }
       })
-      .catch(() => {
+      .catch(err => {
         if (btnText) btnText.textContent = 'Guardar Seguimiento de Clase';
         if (typeof window.showToast === 'function') {
-          window.showToast(`✓ Seguimiento guardado localmente (Score: +${state.cumplimientoScore.toFixed(1)})`);
+          window.showToast(`⚠️ Error al guardar seguimiento en servidor (${err?.message || 'sin conexión'}); respaldo local conservado.`);
         }
       });
   };
@@ -19182,13 +19249,16 @@ document.addEventListener('change', (e) => {
             let preguntasCellHtml = `<span class="text-[10px] text-slate-400">En curso</span>`;
             if (s.temaFinalizado || s.preguntasCompletas) {
               if (s.preguntasCompletas) {
-                const encTitle = encodeURIComponent(s.unidadFinalizada || s.temaEjecutado || s.temaOficial || 'Tema finalizado');
-                const encText = encodeURIComponent(s.preguntasTexto || '');
-                const encFile = encodeURIComponent(s.preguntasArchivoNombre || '');
+                const pregKey = window.registerSeguimientoPreguntasEntry({
+                  seguimientoId: s.id || null,
+                  titulo: s.unidadFinalizada || s.temaEjecutado || s.temaOficial || 'Tema finalizado',
+                  preguntasTexto: s.preguntasTexto || '',
+                  archivoNombre: s.preguntasArchivoNombre || ''
+                });
                 preguntasCellHtml = `
                   <div class="flex flex-col items-center gap-1">
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">✓ Tema finalizado</span>
-                    <button type="button" onclick="window.previewSeguimientoPreguntasModal(${s.id || 'null'}, decodeURIComponent('${encTitle}'), decodeURIComponent('${encText}'), decodeURIComponent('${encFile}'))" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white text-[10px] font-bold cursor-pointer">
+                    <button type="button" onclick="window.openSeguimientoPreguntasByKey('${pregKey}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-[#4f39f6] text-indigo-700 hover:text-white text-[10px] font-bold cursor-pointer">
                       ${s.preguntasArchivoNombre ? '📄 Ver / Descargar' : '📝 Ver Preguntas'}
                     </button>
                   </div>
@@ -21745,9 +21815,12 @@ document.addEventListener('change', (e) => {
           ${seg.observacionesDocente ? `<div class="text-[11px] text-slate-500">Obs.: ${escHtmlSafe(seg.observacionesDocente)}</div>` : ''}
           ${(seg.temaFinalizado || seg.preguntasCompletas) ? (() => {
             const unidadTxt = seg.unidadFinalizada || seg.temaEjecutado || seg.temaOficial || 'Tema finalizado';
-            const encTitle = encodeURIComponent(unidadTxt);
-            const encText = encodeURIComponent(seg.preguntasTexto || '');
-            const encFile = encodeURIComponent(seg.preguntasArchivoNombre || '');
+            const inspKey = window.registerSeguimientoPreguntasEntry({
+              seguimientoId: seg.id || null,
+              titulo: unidadTxt,
+              preguntasTexto: seg.preguntasTexto || '',
+              archivoNombre: seg.preguntasArchivoNombre || ''
+            });
             const fileExt = (seg.preguntasArchivoNombre || '').split('.').pop().toLowerCase();
             const canInline = fileExt === 'pdf' || fileExt === 'txt';
             const sizeKb = seg.preguntasArchivoTamano ? ` (${Math.max(1, Math.round(seg.preguntasArchivoTamano / 1024))} KB)` : '';
@@ -21762,14 +21835,14 @@ document.addEventListener('change', (e) => {
                 ${seg.preguntasArchivoNombre ? `
                   <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                     <span class="text-[10px] font-mono text-slate-600 dark:text-slate-300">📎 ${escHtmlSafe(seg.preguntasArchivoNombre)}${sizeKb}</span>
-                    ${canInline ? `<button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seg.id)}, false, decodeURIComponent('${encFile}'))" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer hover:bg-emerald-50">Ver</button>` : ''}
-                    <button type="button" onclick="window.downloadSeguimientoPreguntasArchivo(${Number(seg.id)}, true, decodeURIComponent('${encFile}'))" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Descargar</button>
+                    ${canInline ? `<button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${inspKey}', false)" class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer hover:bg-emerald-50">Ver</button>` : ''}
+                    <button type="button" onclick="window.downloadSeguimientoPreguntasByKey('${inspKey}', true)" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Descargar</button>
                   </div>
                 ` : ''}
                 ${seg.preguntasTexto ? `
                   <div class="space-y-1">
                     <div class="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-24 overflow-y-auto">${escHtmlSafe(seg.preguntasTexto)}</div>
-                    <button type="button" onclick="window.previewSeguimientoPreguntasModal(${seg.id || 'null'}, decodeURIComponent('${encTitle}'), decodeURIComponent('${encText}'), decodeURIComponent('${encFile}'))" class="text-[10px] font-bold text-[#4f39f6] hover:underline cursor-pointer">Ampliar vista de preguntas</button>
+                    <button type="button" onclick="window.openSeguimientoPreguntasByKey('${inspKey}')" class="text-[10px] font-bold text-[#4f39f6] hover:underline cursor-pointer">Ampliar vista de preguntas</button>
                   </div>
                 ` : ''}
               </div>
