@@ -26,6 +26,17 @@
     };
 
     const materiasData = {};
+    window.__getMateriasDataMap = function() { return materiasData; };
+    window.__getActivePlanesContext = function() {
+      return {
+        activeMateriaKey: typeof activeMateriaKey !== 'undefined' ? activeMateriaKey : '',
+        activePlanType: window.activePlanType || 'TEORICO',
+        activePlanesList: typeof activePlanesList !== 'undefined' ? activePlanesList : [],
+        activePlanesTeoricoList: window.activePlanesTeoricoList || null,
+        activePlanesPracticoList: window.activePlanesPracticoList || null,
+        courseOfficialSessions: window.courseOfficialSessions || (typeof courseOfficialSessions !== 'undefined' ? courseOfficialSessions : [])
+      };
+    };
 
     // Automatic storage purge to eliminate prior mock caches
     (function purgeLegacyMockStorage() {
@@ -5632,6 +5643,9 @@
         estrategiaEnsenanza: p.estrategiaEnsenanza || '',
         estrategiaAprendizaje: p.estrategiaAprendizaje || '',
         recursosEnsenanza: p.recursosEnsenanza || '',
+        recursosDidacticos: (typeof window.collectPlanRecursosDidacticos === 'function')
+          ? window.collectPlanRecursosDidacticos(p)
+          : (p.recursosDidacticos || []),
         evaluacionFormativaActividad: p.evaluacionFormativaActividad || '',
         evaluacionFormativaInstrumento: p.evaluacionFormativaInstrumento || '',
         evaluacionFormativaEvidencia: p.evaluacionFormativaEvidencia || '',
@@ -5717,6 +5731,9 @@
         }
       } finally {
         if (btn) btn.innerText = origText || 'Guardar Plan';
+        if (typeof window.refreshNextSessionReminders === 'function') {
+          window.refreshNextSessionReminders();
+        }
       }
     };
 
@@ -6551,6 +6568,9 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
     }
     if (typeof window.updateAutoSaveBadge === 'function') {
       window.updateAutoSaveBadge('SAVED');
+    }
+    if (typeof window.refreshNextSessionReminders === 'function') {
+      window.refreshNextSessionReminders();
     }
   } catch (e) {
     console.debug('[SISA] Error hidratando carpeta docente:', e);
@@ -9387,6 +9407,9 @@ document.addEventListener('change', (e) => {
     }
 
     if (window.lucide) window.lucide.createIcons();
+    if (typeof window.refreshDocenteNextSessionAlerts === 'function') {
+      window.refreshDocenteNextSessionAlerts();
+    }
   };
 
   window.selectDocenteMateriaAndGo = function(materiaKey, tabId) {
@@ -17661,6 +17684,8 @@ document.addEventListener('change', (e) => {
 
     if (selectedSession) {
       window.applySelectedSession(selectedSession);
+    } else if (typeof window.refreshCarpetaNextSessionAlert === 'function') {
+      window.refreshCarpetaNextSessionAlert(null);
     }
   };
 
@@ -17737,6 +17762,9 @@ document.addEventListener('change', (e) => {
     // Synchronize Seguimiento Pedagógico de Sesión (Fase 3 & 4)
     if (typeof window.syncSeguimientoFromActiveSession === 'function') {
       window.syncSeguimientoFromActiveSession(ses);
+    }
+    if (typeof window.refreshCarpetaNextSessionAlert === 'function') {
+      window.refreshCarpetaNextSessionAlert(ses);
     }
   };
 
