@@ -115,8 +115,36 @@ public class SeguimientoClase {
     @Column(name = "investigacion", nullable = false)
     private Boolean investigacion = Boolean.FALSE;
 
+    @Column(name = "tema_finalizado", nullable = false)
+    private Boolean temaFinalizado = Boolean.FALSE;
+
+    @Column(name = "unidad_finalizada", length = 300)
+    private String unidadFinalizada;
+
+    @Column(name = "preguntas_texto", columnDefinition = "TEXT")
+    private String preguntasTexto;
+
+    @Column(name = "preguntas_archivo_nombre", length = 255)
+    private String preguntasArchivoNombre;
+
+    @Column(name = "preguntas_archivo_tipo", length = 150)
+    private String preguntasArchivoTipo;
+
+    @Column(name = "preguntas_archivo_tamano")
+    private Long preguntasArchivoTamano;
+
+    @Column(name = "preguntas_subidas_en")
+    private OffsetDateTime preguntasSubidasEn;
+
     @Column(name = "motivo_dificultad", length = 255)
     private String motivoDificultad;
+
+    @Transient
+    public boolean tienePreguntasRegistradas() {
+        boolean tieneArchivo = this.preguntasArchivoNombre != null && !this.preguntasArchivoNombre.isBlank();
+        boolean tieneTexto = this.preguntasTexto != null && !this.preguntasTexto.isBlank();
+        return tieneArchivo || tieneTexto;
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(name = "estado_cumplimiento", nullable = false, length = 30)

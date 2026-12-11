@@ -24,4 +24,12 @@ public interface MateriaSeguimientoAggregation {
     Long getCountInstrumentos();
 
     Long getCountConDificultad();
+
+    default Long getCountTemasFinalizados() {
+        return 0L;
+    }
+
+    default Long getCountTemasConPreguntas() {
+        return 0L;
+    }
 }

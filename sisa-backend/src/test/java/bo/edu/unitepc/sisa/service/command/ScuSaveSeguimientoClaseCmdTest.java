@@ -228,4 +228,50 @@ class ScuSaveSeguimientoClaseCmdTest {
         assertEquals(new BigDecimal("0.00"), result.cumplimientoScore());
         verify(planDeClaseRepository, never()).save(any(PlanDeClase.class));
     }
+
+    @Test
+    @DisplayName("Persistir cierre de tema/unidad con preguntas en texto y conservar archivo previo")
+    void testSaveSeguimiento_TemaFinalizadoConPreguntas() {
+        SeguimientoClase existing = new SeguimientoClase();
+        existing.setId(55L);
+        existing.setPreguntasArchivoNombre("banco_arboles.pdf");
+        existing.setPreguntasArchivoTipo("application/pdf");
+        existing.setPreguntasArchivoTamano(2048L);
+
+        GuardarSeguimientoClaseRequest req = new GuardarSeguimientoClaseRequest(
+                101L,
+                "SIS-213",
+                "CARSIS",
+                "4892104",
+                LocalDate.now(),
+                TipoSesion.TEORICA,
+                "TA-01",
+                "Unidad III: Árboles",
+                "Árboles AVL y balanceo",
+                List.of("Proyector"),
+                List.of("Proyector"),
+                true, true, true,
+                true, true, true, true, true,
+                EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO,
+                "Unidad concluida",
+                true, true, null,
+                false, false, false,
+                Boolean.TRUE,
+                "Unidad III: Árboles Binarios",
+                "1. Defina factor de equilibrio.\n2. Implemente rotación doble."
+        );
+
+        when(seguimientoRepository.findBySesionMatriz7Id(101L)).thenReturn(Optional.of(existing));
+        when(sesionMatriz7Repository.findById(101L)).thenReturn(Optional.of(new SesionMatriz7()));
+        when(seguimientoRepository.save(any(SeguimientoClase.class))).thenAnswer(i -> i.getArgument(0));
+        when(planDeClaseRepository.findBySesionId(101L)).thenReturn(Optional.empty());
+
+        SeguimientoClaseDto result = cmd.execute(req);
+
+        assertTrue(result.temaFinalizado());
+        assertEquals("Unidad III: Árboles Binarios", result.unidadFinalizada());
+        assertTrue(result.preguntasCompletas());
+        assertEquals("banco_arboles.pdf", result.preguntasArchivoNombre());
+        assertNotNull(result.preguntasSubidasEn());
+    }
 }

@@ -5,6 +5,7 @@ import bo.edu.unitepc.sisa.domain.enums.TipoSesion;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
@@ -87,7 +88,15 @@ public record ResumenMateriaSeguimientoResponse(
             String motivoDificultad,
             Boolean interaccionSocial,
             Boolean internacionalizacion,
-            Boolean investigacion
+            Boolean investigacion,
+            Boolean temaFinalizado,
+            String unidadFinalizada,
+            String preguntasTexto,
+            String preguntasArchivoNombre,
+            String preguntasArchivoTipo,
+            Long preguntasArchivoTamano,
+            OffsetDateTime preguntasSubidasEn,
+            Boolean preguntasCompletas
     ) {
         public SesionSeguimientoItemDto(
                 Long id,
@@ -114,7 +123,8 @@ public record ResumenMateriaSeguimientoResponse(
                     estadoCumplimiento, cumplimientoScore, observacionesDocente,
                     secuenciaIntroduccion, secuenciaResultados, secuenciaContenidos,
                     secuenciaCuerpo, secuenciaCierre, Boolean.TRUE, Boolean.TRUE, null,
-                    Boolean.FALSE, Boolean.FALSE, Boolean.FALSE);
+                    Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
+                    Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE);
         }
 
         public SesionSeguimientoItemDto(
@@ -145,7 +155,43 @@ public record ResumenMateriaSeguimientoResponse(
                     estadoCumplimiento, cumplimientoScore, observacionesDocente,
                     secuenciaIntroduccion, secuenciaResultados, secuenciaContenidos,
                     secuenciaCuerpo, secuenciaCierre, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
-                    Boolean.FALSE, Boolean.FALSE, Boolean.FALSE);
+                    Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
+                    Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE);
+        }
+
+        public SesionSeguimientoItemDto(
+                Long id,
+                Integer nroSesion,
+                Integer semana,
+                LocalDate fechaEjecucion,
+                TipoSesion tipoClase,
+                String comision,
+                String temaOficial,
+                String temaEjecutado,
+                Boolean momentoInicioCumplido,
+                Boolean momentoDesarrolloCumplido,
+                Boolean momentoCierreCumplido,
+                EstadoCumplimientoTema estadoCumplimiento,
+                BigDecimal cumplimientoScore,
+                String observacionesDocente,
+                Boolean secuenciaIntroduccion,
+                Boolean secuenciaResultados,
+                Boolean secuenciaContenidos,
+                Boolean secuenciaCuerpo,
+                Boolean secuenciaCierre,
+                Boolean saberesCumplidos,
+                Boolean instrumentosCumplidos,
+                String motivoDificultad,
+                Boolean interaccionSocial,
+                Boolean internacionalizacion,
+                Boolean investigacion) {
+            this(id, nroSesion, semana, fechaEjecucion, tipoClase, comision, temaOficial, temaEjecutado,
+                    momentoInicioCumplido, momentoDesarrolloCumplido, momentoCierreCumplido,
+                    estadoCumplimiento, cumplimientoScore, observacionesDocente,
+                    secuenciaIntroduccion, secuenciaResultados, secuenciaContenidos,
+                    secuenciaCuerpo, secuenciaCierre, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
+                    interaccionSocial, internacionalizacion, investigacion,
+                    Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE);
         }
     }
 }

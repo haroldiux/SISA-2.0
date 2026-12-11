@@ -45,7 +45,15 @@ public record SeguimientoClaseDto(
         String motivoDificultad,
         Boolean interaccionSocial,
         Boolean internacionalizacion,
-        Boolean investigacion
+        Boolean investigacion,
+        Boolean temaFinalizado,
+        String unidadFinalizada,
+        String preguntasTexto,
+        String preguntasArchivoNombre,
+        String preguntasArchivoTipo,
+        Long preguntasArchivoTamano,
+        OffsetDateTime preguntasSubidasEn,
+        Boolean preguntasCompletas
 ) {
     public SeguimientoClaseDto(
             Long id, Long sesionMatriz7Id, String materiaCodigo, String carreraCodigo,
@@ -67,7 +75,8 @@ public record SeguimientoClaseDto(
                 secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
                 cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
                 creadoEn, actualizadoEn, Boolean.TRUE, Boolean.TRUE, null,
-                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE
+                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
+                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE
         );
     }
 
@@ -92,7 +101,35 @@ public record SeguimientoClaseDto(
                 secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
                 cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
                 creadoEn, actualizadoEn, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
-                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE
+                Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
+                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE
+        );
+    }
+
+    public SeguimientoClaseDto(
+            Long id, Long sesionMatriz7Id, String materiaCodigo, String carreraCodigo,
+            String docenteCi, LocalDate fechaEjecucion, TipoSesion tipoClase, String comision,
+            String temaOficial, String temaEjecutado, List<String> recursosPlanificados,
+            List<String> recursosUtilizados, Boolean momentoInicioCumplido,
+            Boolean momentoDesarrolloCumplido, Boolean momentoCierreCumplido,
+            Boolean secuenciaIntroduccion, Boolean secuenciaResultados,
+            Boolean secuenciaContenidos, Boolean secuenciaCuerpo, Boolean secuenciaCierre,
+            EstadoCumplimientoTema estadoCumplimiento, BigDecimal cumplimientoScore,
+            String observacionesDocente, String planClaseEstadoActualizado,
+            OffsetDateTime creadoEn, OffsetDateTime actualizadoEn,
+            Boolean saberesCumplidos, Boolean instrumentosCumplidos, String motivoDificultad,
+            Boolean interaccionSocial, Boolean internacionalizacion, Boolean investigacion
+    ) {
+        this(
+                id, sesionMatriz7Id, materiaCodigo, carreraCodigo, docenteCi, fechaEjecucion,
+                tipoClase, comision, temaOficial, temaEjecutado, recursosPlanificados,
+                recursosUtilizados, momentoInicioCumplido, momentoDesarrolloCumplido,
+                momentoCierreCumplido, secuenciaIntroduccion, secuenciaResultados,
+                secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
+                cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
+                creadoEn, actualizadoEn, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
+                interaccionSocial, internacionalizacion, investigacion,
+                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE
         );
     }
 }

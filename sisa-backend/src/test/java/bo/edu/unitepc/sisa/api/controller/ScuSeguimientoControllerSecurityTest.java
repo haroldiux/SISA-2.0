@@ -5,6 +5,7 @@ import bo.edu.unitepc.sisa.infrastructure.security.ScuJwtAuthenticationFilter;
 import bo.edu.unitepc.sisa.infrastructure.security.ScuUserDetailsService;
 import bo.edu.unitepc.sisa.infrastructure.security.SecurityConfig;
 import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
+import bo.edu.unitepc.sisa.service.ScuSeguimientoPreguntasService;
 import bo.edu.unitepc.sisa.service.command.ScuGetMateriaAuditoriaCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSeguimientoSesionCmd;
 import bo.edu.unitepc.sisa.service.command.ScuGetSemaforoCarreraCmd;
@@ -66,6 +67,9 @@ class ScuSeguimientoControllerSecurityTest {
 
     @MockBean
     private ScuAccionCarreraService accionCarreraService;
+
+    @MockBean
+    private ScuSeguimientoPreguntasService preguntasService;
 
     @Test
     @DisplayName("Rutas de seguimiento rechazan peticiones anónimas no autenticadas")
@@ -138,6 +142,25 @@ class ScuSeguimientoControllerSecurityTest {
     void shouldAllowDirCarreraToListAccionesCarrera() throws Exception {
         this.mockMvc.perform(get("/api/v1/seguimiento/acciones-carrera/CARSIS"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Endpoints de banco de preguntas autorizan descarga a Directores y restringen subida/borrado a Docente y Admin")
+    void shouldEnforceRolesForPreguntasArchivoEndpoints() {
+        Method uploadMethod = getMethodByName(ScuSeguimientoController.class, "uploadPreguntasArchivo");
+        PreAuthorize uploadAuth = uploadMethod.getAnnotation(PreAuthorize.class);
+        assertTrue(uploadAuth != null && uploadAuth.value().contains("ROLE_DOCENTE"));
+        assertFalse(uploadAuth.value().contains("ROLE_DIR_CARRERA"));
+
+        Method downloadMethod = getMethodByName(ScuSeguimientoController.class, "downloadPreguntasArchivo");
+        PreAuthorize downloadAuth = downloadMethod.getAnnotation(PreAuthorize.class);
+        assertTrue(downloadAuth != null && downloadAuth.value().contains("ROLE_DIR_CARRERA"));
+        assertTrue(downloadAuth.value().contains("ROLE_DOCENTE"));
+
+        Method deleteMethod = getMethodByName(ScuSeguimientoController.class, "deletePreguntasArchivo");
+        PreAuthorize deleteAuth = deleteMethod.getAnnotation(PreAuthorize.class);
+        assertTrue(deleteAuth != null && deleteAuth.value().contains("ROLE_DOCENTE"));
+        assertFalse(deleteAuth.value().contains("ROLE_DIR_CARRERA"));
     }
 
     private static Method getMethodByName(Class<?> clazz, String methodName) {
