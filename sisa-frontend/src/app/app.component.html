@@ -1261,6 +1261,9 @@
               </div>
             </div>
 
+            <!-- Unified Career Context Bar (Shown once above document tabs for multi-career subjects or Directors) -->
+            <div id="view1-carrera-context-bar" class="hidden no-print"></div>
+
             <!-- DEDICATED FULL SCHEDULES PANEL FOR SELECTED SUBJECT (SLIM COLLAPSIBLE) -->
             <div id="materia-schedules-breakdown" class="bg-[var(--sp-surface)] rounded-xl border border-[var(--sp-border)] px-4 py-2.5 no-print">
               <div onclick="window.toggleSchedulesBreakdown()" class="flex items-center justify-between gap-2 cursor-pointer select-none">
@@ -1445,7 +1448,7 @@
                 </div>
 
                 <!-- Sub-Tabs de Carrera / Filtro Contextual Multicarrera -->
-                <div id="analitico-carrera-subtabs" class="mb-4"></div>
+                <div id="analitico-carrera-subtabs" class="hidden"></div>
 
                 <!-- 1. Encabezado Oficial del Word -->
                 <div class="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
@@ -1556,7 +1559,7 @@
                 </div>
 
                 <!-- Sub-Tabs de Carrera / Filtro Contextual Multicarrera PAC -->
-                <div id="pac-carrera-subtabs" class="mb-4"></div>
+                <div id="pac-carrera-subtabs" class="hidden"></div>
 
                 <!-- Sub-Tabs / Selector de Tipo de PAC (GRAL vs PRÁCTICO) (Task 5.2) -->
                 <div id="pac-type-switcher-container" class="mb-4"></div>
@@ -1877,7 +1880,7 @@
                 </div>
 
                 <!-- Sub-Tabs de Carrera / Filtro Contextual Multicarrera Cronograma -->
-                <div id="cronograma-carrera-subtabs" class="mb-4"></div>
+                <div id="cronograma-carrera-subtabs" class="hidden"></div>
 
                 <!-- Selector Dinámico de Modalidad de Cronograma (TEÓRICO vs PRÁCTICO) -->
                 <div id="cronograma-type-switcher-container" class="mb-4"></div>
@@ -1983,7 +1986,7 @@
                 </div>
 
                 <!-- Sub-Tabs de Carrera / Filtro Contextual Multicarrera Planes -->
-                <div id="planes-carrera-subtabs" class="mb-4"></div>
+                <div id="planes-carrera-subtabs" class="hidden"></div>
 
                 <!-- Sub-Tabs / Selector de Tipo de Plan de Clases (TEÓRICO vs PRÁCTICO) -->
                 <div id="plan-type-switcher-container" class="mb-4 hidden">

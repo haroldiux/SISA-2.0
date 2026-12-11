@@ -1531,39 +1531,32 @@
       if (container) {
         if (hasMultiple) {
           container.innerHTML = `
-            <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between flex-wrap gap-2 shadow-xs">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <i data-lucide="layers" class="w-4 h-4 text-brand-600"></i> Plantillas PAC Coordinadas:
-                </span>
-                <button type="button" onclick="window.switchActivePacType('GRAL')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${currentType === 'GRAL' ? 'bg-brand-600 text-white shadow-sm ring-2 ring-brand-500/30 font-extrabold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/60'}">
-                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PAC General (Teoría)
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
+              <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
+                <button type="button" onclick="window.switchActivePacType('GRAL')" class="px-3 py-1.5 rounded-md text-xs transition-colors flex items-center gap-1.5 cursor-pointer ${currentType === 'GRAL' ? 'bg-[var(--sp-purple)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'}">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                  <span>PAC General (Teoría)</span>
                 </button>
-                <button type="button" onclick="window.switchActivePacType('PRACTICO')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${currentType === 'PRACTICO' ? 'bg-teal-600 text-white shadow-sm ring-2 ring-teal-500/30 font-extrabold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/60'}">
-                  <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> PAC Práctico (Laboratorio / Simulación)
+                <button type="button" onclick="window.switchActivePacType('PRACTICO')" class="px-3 py-1.5 rounded-md text-xs transition-colors flex items-center gap-1.5 cursor-pointer ${currentType === 'PRACTICO' ? 'bg-[var(--sp-teal)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'}">
+                  <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+                  <span>PAC Práctico (Laboratorio / Simulación)</span>
                 </button>
               </div>
-              <div class="flex items-center gap-2 text-[11px]">
-                <span class="text-slate-500 dark:text-slate-400 font-medium">Asignación Multitipo:</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${currentType === 'PRACTICO' ? 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700' : 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-700'}">
-                  ${currentType === 'PRACTICO' ? '🔬 PAC Práctico Oficial (Laboratorio / Simulación)' : '📄 PAC General Institucional (Teoría)'}
-                </span>
-              </div>
+              <span class="text-[11px] text-[var(--sp-ink-3)] font-medium">Asignación multitipo según componentes SEA</span>
             </div>
           `;
         } else {
           const singleType = requiredPac[0] || 'GRAL';
           container.innerHTML = `
-            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-xs">
               <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i> Formato PAC Asignado:
-                </span>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${singleType === 'PRACTICO' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border border-teal-300 dark:border-teal-700' : 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-700'}">
-                  ${singleType === 'PRACTICO' ? '🔬 PAC PRÁCTICO (Normativa de Laboratorio y Simulación)' : '📄 PAC GENERAL (Asignatura Teórica Institucional)'}
+                <i data-lucide="check-circle" class="w-3.5 h-3.5 text-[var(--sp-success)]"></i>
+                <span class="font-medium text-[var(--sp-ink-2)]">Formato PAC asignado:</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${singleType === 'PRACTICO' ? 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'}">
+                  ${singleType === 'PRACTICO' ? 'PAC Práctico (Laboratorio / Simulación)' : 'PAC General (Teoría)'}
                 </span>
               </div>
-              <span class="text-[11px] text-slate-400 font-medium">Determinado por componentes SEA: <strong>${data?.components?.summary || 'TA'}</strong></span>
+              <span class="text-[11px] text-[var(--sp-ink-3)]">Componentes SEA: <strong class="text-[var(--sp-ink)]">${data?.components?.summary || 'TA'}</strong></span>
             </div>
           `;
         }
@@ -1778,39 +1771,32 @@
       if (container) {
         if (hasPracticeComp) {
           container.innerHTML = `
-            <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between flex-wrap gap-2 shadow-xs">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <i data-lucide="calendar" class="w-4 h-4 text-amber-600"></i> Modalidad de Cronograma:
-                </span>
-                <button type="button" onclick="window.switchActiveCronogramaType('GRAL')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${currentType === 'GRAL' ? 'bg-amber-600 text-white shadow-sm ring-2 ring-amber-500/30 font-extrabold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/60'}">
-                  <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Cronograma Teórico (Aula - 20 Sem)
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
+              <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
+                <button type="button" onclick="window.switchActiveCronogramaType('GRAL')" class="px-3 py-1.5 rounded-md text-xs transition-colors flex items-center gap-1.5 cursor-pointer ${currentType === 'GRAL' ? 'bg-[var(--sp-purple)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'}">
+                  <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                  <span>Cronograma Teórico (20 Semanas)</span>
                 </button>
-                <button type="button" onclick="window.switchActiveCronogramaType('PRACTICO')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${currentType === 'PRACTICO' ? 'bg-teal-600 text-white shadow-sm ring-2 ring-teal-500/30 font-extrabold' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200/60'}">
-                  <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> Cronograma Práctico (Práctica / Laboratorio)
+                <button type="button" onclick="window.switchActiveCronogramaType('PRACTICO')" class="px-3 py-1.5 rounded-md text-xs transition-colors flex items-center gap-1.5 cursor-pointer ${currentType === 'PRACTICO' ? 'bg-[var(--sp-teal)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'}">
+                  <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+                  <span>Cronograma Práctico (Laboratorio / Práctica)</span>
                 </button>
               </div>
-              <div class="flex items-center gap-2 text-[11px]">
-                <span class="text-slate-500 dark:text-slate-400 font-medium">Asignación Multitipo:</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${currentType === 'PRACTICO' ? 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700' : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700'}">
-                  ${currentType === 'PRACTICO' ? '🔬 Cronograma Semestral de Prácticas' : '📅 Cronograma Semestral de Clases Teóricas'}
-                </span>
-              </div>
+              <span class="text-[11px] text-[var(--sp-ink-3)] font-medium">Asignación multitipo según componentes SEA</span>
             </div>
           `;
         } else {
           const singleType = requiredPac[0] || 'GRAL';
           container.innerHTML = `
-            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-xs">
               <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i> Cronograma Asignado:
-                </span>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${singleType === 'PRACTICO' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border border-teal-300 dark:border-teal-700' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700'}">
-                  ${singleType === 'PRACTICO' ? '🔬 CRONOGRAMA PRÁCTICO (Laboratorio / Taller)' : '📅 CRONOGRAMA TEÓRICO (20 Semanas de Aula)'}
+                <i data-lucide="check-circle" class="w-3.5 h-3.5 text-[var(--sp-success)]"></i>
+                <span class="font-medium text-[var(--sp-ink-2)]">Cronograma asignado:</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${singleType === 'PRACTICO' ? 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'}">
+                  ${singleType === 'PRACTICO' ? 'Cronograma Práctico (Laboratorio / Taller)' : 'Cronograma Teórico (20 Semanas)'}
                 </span>
               </div>
-              <span class="text-[11px] text-slate-400 font-medium">Determinado por: <strong>${data?.components?.summary || 'TA'}</strong></span>
+              <span class="text-[11px] text-[var(--sp-ink-3)]">Componentes SEA: <strong class="text-[var(--sp-ink)]">${data?.components?.summary || 'TA'}</strong></span>
             </div>
           `;
         }
@@ -9517,41 +9503,43 @@ document.addEventListener('change', (e) => {
     if (window.lucide) window.lucide.createIcons();
   };
 
-  // Render Sub-tabs of Career across all 4 document tabs
+  // Render Career Context Bar ONCE above the document tabs in #view1
   window.renderCarreraSubtabs = function(mKey) {
     try {
       const data = materiasData[mKey];
+      const topBar = document.getElementById('view1-carrera-context-bar');
       const analiticoContainer = document.getElementById('analitico-carrera-subtabs');
       const pacContainer = document.getElementById('pac-carrera-subtabs');
       const cronogramaContainer = document.getElementById('cronograma-carrera-subtabs');
       const planesContainer = document.getElementById('planes-carrera-subtabs');
-      if (!data) return;
+      [analiticoContainer, pacContainer, cronogramaContainer, planesContainer].forEach(el => {
+        if (el) el.innerHTML = '';
+      });
+      if (!data) {
+        if (topBar) { topBar.innerHTML = ''; topBar.classList.add('hidden'); }
+        return;
+      }
 
       const currentUser = (typeof window.getCurrentUser === 'function') ? window.getCurrentUser() : null;
       const isDirector = Boolean(data.isScopedDirector) || (currentUser && currentUser.role === 'ROLE_DIR_CARRERA') || Boolean(window.__SUPERVISION_AUDIT_COURSE_CODE__ || localStorage.getItem('sisa_supervision_audit_course'));
 
       if (isDirector) {
-        if (data.isCommon) {
+        if (data.isCommon && topBar) {
           const otherNames = data.otherCareersNames || 'otras carreras';
-          const alertHtml = `
-            <div class="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 text-xs shadow-xs">
-              <div class="flex items-center gap-2.5">
-                <i data-lucide="layers" class="w-4 h-4 text-amber-600 shrink-0"></i>
-                <span><strong>Materia Común:</strong> Esta cátedra se imparte de forma compartida con <strong>${otherNames}</strong>. Como Director de Carrera, estás visualizando y auditando exclusivamente los registros académicos de <strong>${data.carrera} (${data.codigo})</strong>.</span>
+          topBar.innerHTML = `
+            <div class="px-3.5 py-2 rounded-xl border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-warning)] bg-[var(--sp-surface)] text-xs flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="layers" class="w-4 h-4 text-[var(--sp-warning)] shrink-0"></i>
+                <span class="text-[var(--sp-ink-2)]"><strong class="text-[var(--sp-ink)]">Materia común:</strong> compartida con <strong>${otherNames}</strong>. Visualizando registros de <strong>${data.carrera} (${data.codigo})</strong>.</span>
               </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-100 shrink-0 border border-amber-300 dark:border-amber-700">Tu Carrera</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] shrink-0">Alcance de carrera</span>
             </div>
           `;
-          if (analiticoContainer) analiticoContainer.innerHTML = alertHtml;
-          if (pacContainer) pacContainer.innerHTML = alertHtml;
-          if (cronogramaContainer) cronogramaContainer.innerHTML = alertHtml;
-          if (planesContainer) planesContainer.innerHTML = alertHtml;
+          topBar.classList.remove('hidden');
           if (window.lucide) window.lucide.createIcons();
-        } else {
-          if (analiticoContainer) analiticoContainer.innerHTML = '';
-          if (pacContainer) pacContainer.innerHTML = '';
-          if (cronogramaContainer) cronogramaContainer.innerHTML = '';
-          if (planesContainer) planesContainer.innerHTML = '';
+        } else if (topBar) {
+          topBar.innerHTML = '';
+          topBar.classList.add('hidden');
         }
         return;
       }
@@ -9559,7 +9547,6 @@ document.addEventListener('change', (e) => {
       const rawCareers = data.carrerasCodes || [];
       const resolvedCareers = data.carrerasResolved || [];
 
-      // Dedup careers by careerCode
       const seenCareers = new Set();
       const uniqueCareers = [];
       rawCareers.forEach((cCode, idx) => {
@@ -9574,64 +9561,61 @@ document.addEventListener('change', (e) => {
       });
 
       if (uniqueCareers.length <= 1) {
-        if (analiticoContainer) analiticoContainer.innerHTML = '';
-        if (pacContainer) pacContainer.innerHTML = '';
-        if (cronogramaContainer) cronogramaContainer.innerHTML = '';
-        if (planesContainer) planesContainer.innerHTML = '';
+        if (topBar) { topBar.innerHTML = ''; topBar.classList.add('hidden'); }
         return;
       }
 
       const activeCode = window.currentSelectedCareerCode || 'ALL';
 
-      const buildTabsHtml = () => {
-        let tabsHtml = `
-          <div class="p-3 rounded-xl border-2 border-brand-300 dark:border-brand-800 bg-brand-50/80 dark:bg-slate-900 shadow-sm space-y-2">
-            <div class="flex items-center justify-between flex-wrap gap-1">
-              <span class="text-xs font-extrabold text-brand-900 dark:text-brand-200 flex items-center gap-1.5">
-                <i data-lucide="layers" class="w-4 h-4 text-brand-600"></i> Vista Previa / Carátula de Carrera:
-              </span>
-              <span class="text-[11px] text-[var(--sp-ink-3)] font-medium">Haga clic en una carrera para ver sus códigos y membrete específico (sin re-subir documentos):</span>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" data-career-code="ALL" onclick="window.selectCarreraContext('${mKey}', 'ALL', this)" class="carrera-subtab-btn-${mKey} px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 ${activeCode === 'ALL' ? 'bg-brand-600 text-white ring-2 ring-brand-500/30' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-brand-400 hover:text-brand-600'} cursor-pointer">
-                <i data-lucide="globe" class="w-3.5 h-3.5"></i> Vista Consolidada (${data.codigo})
+      let tabsHtml = `
+        <div class="px-3.5 py-2 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="text-[11px] font-semibold text-[var(--sp-ink-3)] flex items-center gap-1.5 whitespace-nowrap">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
+              <span>Vista por carrera:</span>
+            </span>
+            <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
+              <button type="button" data-career-code="ALL" onclick="window.selectCarreraContext('${mKey}', 'ALL', this)" class="carrera-subtab-btn-${mKey} px-2.5 py-1 rounded-md text-xs transition-colors flex items-center gap-1.5 ${activeCode === 'ALL' ? 'bg-[var(--sp-purple)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'} cursor-pointer">
+                <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                <span>Consolidada (${data.codigo})</span>
               </button>
-        `;
+      `;
 
-        uniqueCareers.forEach((crObj) => {
-          const cCode = crObj.cCode;
-          const cr = crObj.info;
-          const singleCode = typeof window.resolveOfficialCourseCode === 'function' 
-            ? window.resolveOfficialCourseCode(data.nombre, [cCode]) 
-            : cCode;
-          let icon = 'book';
-          if (cCode.includes('SIS')) icon = 'code-2';
-          else if (cCode.includes('ELE')) icon = 'cpu';
-          else if (cCode.includes('SON')) icon = 'music';
-          else if (cCode.includes('IBI') || cCode.includes('BIO')) icon = 'dna';
-          else if (cCode.includes('MED')) icon = 'stethoscope';
-          else if (cCode.includes('ADM') || cCode.includes('CCP')) icon = 'bar-chart-3';
+      uniqueCareers.forEach((crObj) => {
+        const cCode = crObj.cCode;
+        const cr = crObj.info;
+        const singleCode = typeof window.resolveOfficialCourseCode === 'function'
+          ? window.resolveOfficialCourseCode(data.nombre, [cCode])
+          : cCode;
+        let icon = 'book';
+        if (cCode.includes('SIS')) icon = 'code-2';
+        else if (cCode.includes('ELE')) icon = 'cpu';
+        else if (cCode.includes('SON')) icon = 'music';
+        else if (cCode.includes('IBI') || cCode.includes('BIO')) icon = 'dna';
+        else if (cCode.includes('MED')) icon = 'stethoscope';
+        else if (cCode.includes('ADM') || cCode.includes('CCP')) icon = 'bar-chart-3';
 
-          const isSelected = (activeCode === cCode);
-          tabsHtml += `
-            <button type="button" data-career-code="${cCode}" onclick="window.selectCarreraContext('${mKey}', '${cCode}', this, '${singleCode}', '${cr.name}')" class="carrera-subtab-btn-${mKey} px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${isSelected ? 'bg-brand-600 text-white ring-2 ring-brand-500/30 font-bold' : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-brand-400 hover:text-brand-600'} flex items-center gap-1.5 cursor-pointer shadow-xs">
-              <i data-lucide="${icon}" class="w-3.5 h-3.5"></i> ${cr.tag || cCode} <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-700 text-brand-700 dark:text-brand-300'} font-mono border ${isSelected ? 'border-white/30' : 'border-slate-200 dark:border-slate-600'}">${singleCode}</span>
-            </button>
-          `;
-        });
-
+        const isSelected = (activeCode === cCode);
         tabsHtml += `
+          <button type="button" data-career-code="${cCode}" onclick="window.selectCarreraContext('${mKey}', '${cCode}', this, '${singleCode}', '${cr.name}')" class="carrera-subtab-btn-${mKey} px-2.5 py-1 rounded-md text-xs transition-colors ${isSelected ? 'bg-[var(--sp-purple)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'} flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="${icon}" class="w-3.5 h-3.5"></i>
+            <span>${cr.tag || cCode}</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-mono ${isSelected ? 'bg-white/20 text-white' : 'bg-[var(--sp-surface)] text-[var(--sp-ink-3)] border border-[var(--sp-border)]'}">${singleCode}</span>
+          </button>
+        `;
+      });
+
+      tabsHtml += `
             </div>
           </div>
-        `;
-        return tabsHtml;
-      };
+          <span class="text-[11px] text-[var(--sp-ink-4)] hidden lg:inline">Actualiza códigos y membrete en todos los documentos</span>
+        </div>
+      `;
 
-      const htmlContent = buildTabsHtml();
-      if (analiticoContainer) analiticoContainer.innerHTML = htmlContent;
-      if (pacContainer) pacContainer.innerHTML = htmlContent;
-      if (cronogramaContainer) cronogramaContainer.innerHTML = htmlContent;
-      if (planesContainer) planesContainer.innerHTML = htmlContent;
+      if (topBar) {
+        topBar.innerHTML = tabsHtml;
+        topBar.classList.remove('hidden');
+      }
       if (window.lucide) window.lucide.createIcons();
     } catch (err) {
       console.error('Error rendering carrera subtabs:', err);
@@ -9645,13 +9629,13 @@ document.addEventListener('change', (e) => {
     window.currentSelectedCareerCode = (cCode === 'ALL') ? null : cCode;
     window.currentSelectedCareerName = (cCode === 'ALL') ? null : carreraName;
 
-    // Synchronize highlight across all 4 subtab containers simultaneously
     document.querySelectorAll(`.carrera-subtab-btn-${mKey}`).forEach(btn => {
       const btnCode = btn.getAttribute('data-career-code') || 'ALL';
-      if (btnCode === cCode) {
-        btn.className = `carrera-subtab-btn-${mKey} px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 bg-brand-600 text-white ring-2 ring-brand-500/30 cursor-pointer`;
-      } else {
-        btn.className = `carrera-subtab-btn-${mKey} px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-brand-400 hover:text-brand-600 flex items-center gap-1.5 cursor-pointer shadow-xs`;
+      const isActive = (btnCode === cCode);
+      btn.className = `carrera-subtab-btn-${mKey} px-2.5 py-1 rounded-md text-xs transition-colors flex items-center gap-1.5 cursor-pointer ${isActive ? 'bg-[var(--sp-purple)] text-white font-semibold shadow-2xs' : 'text-[var(--sp-ink-2)] hover:text-[var(--sp-ink)] font-medium'}`;
+      const badge = btn.querySelector('span.font-mono');
+      if (badge) {
+        badge.className = `px-1.5 py-0.2 rounded text-[10px] font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-[var(--sp-surface)] text-[var(--sp-ink-3)] border border-[var(--sp-border)]'}`;
       }
     });
 
@@ -9663,7 +9647,7 @@ document.addEventListener('change', (e) => {
       if (document.getElementById('caratula-codigo')) document.getElementById('caratula-codigo').value = data.codigo;
       if (document.getElementById('caratula-carrera')) document.getElementById('caratula-carrera').value = data.carrera;
       if (document.getElementById('banner-carrera-tag')) document.getElementById('banner-carrera-tag').innerText = data.carreraTag;
-      window.showToast('🌐 Vista Consolidada Multicarrera: ' + data.codigo);
+      window.showToast('Vista consolidada multicarrera: ' + data.codigo);
     } else {
       if (document.getElementById('analitico-codigo-input')) document.getElementById('analitico-codigo-input').value = singleCode;
       if (document.getElementById('pac-codigo-input')) document.getElementById('pac-codigo-input').value = singleCode;
@@ -9671,11 +9655,10 @@ document.addEventListener('change', (e) => {
       if (document.getElementById('plan-carrera-input')) document.getElementById('plan-carrera-input').value = carreraName;
       if (document.getElementById('caratula-codigo')) document.getElementById('caratula-codigo').value = singleCode;
       if (document.getElementById('caratula-carrera')) document.getElementById('caratula-carrera').value = carreraName;
-      if (document.getElementById('banner-carrera-tag')) document.getElementById('banner-carrera-tag').innerText = `⚡ ${carreraName.toUpperCase()} (${singleCode})`;
-      window.showToast(`🏫 Vista ajustada para ${carreraName} (Código: ${singleCode})`);
+      if (document.getElementById('banner-carrera-tag')) document.getElementById('banner-carrera-tag').innerText = `${carreraName.toUpperCase()} (${singleCode})`;
+      window.showToast(`Vista ajustada para ${carreraName} (${singleCode})`);
     }
 
-    // Also synchronize print modal career selector if open
     const printCareerSel = document.getElementById('print-career-selector');
     if (printCareerSel) {
       printCareerSel.value = cCode;
