@@ -9196,41 +9196,98 @@ document.addEventListener('change', (e) => {
       `;
     });
 
-    const renderSubjectRowHtml = (item) => {
-      const mKey = item.key;
-      const shiftText = item.isNight ? 'Nocturno' : (item.shiftLabel === 'Turno Tarde' ? 'Tarde' : 'Mañana');
-      const shiftPillCls = item.isNight
-        ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'
-        : (item.shiftLabel === 'Turno Tarde' ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]');
-      const groupParts = [];
-      if (item.teoDisplayCodes) groupParts.push(`Teo: ${item.teoDisplayCodes}`);
-      if (item.pracDisplayCodes) groupParts.push(`Prác: ${item.pracDisplayCodes}`);
-      const groupsSummary = groupParts.join(' · ');
-      const roomsParts = [];
-      if (item.teoRoomsStr && item.teoRoomsStr !== 'N/A' && item.teoRoomsStr !== 'Aula Asignada') roomsParts.push(`Teo: ${item.teoRoomsStr}`);
-      if (item.pracRoomsStr && item.pracRoomsStr !== 'N/A' && item.pracRoomsStr !== 'Laboratorio') roomsParts.push(`Prác: ${item.pracRoomsStr}`);
-      const roomsSummary = roomsParts.length > 0 ? `${item.campusesStr} (${roomsParts.join(' / ')})` : item.campusesStr;
-      const blockCount = Array.isArray(item.groupedSchedules) ? item.groupedSchedules.length : 0;
+    const shortDayMap = {
+      LU: 'Lun', LUN: 'Lun', LUNES: 'Lun', MONDAY: 'Lun',
+      MA: 'Mar', MAR: 'Mar', MARTES: 'Mar', TUESDAY: 'Mar',
+      MI: 'Mié', MIE: 'Mié', 'MIÉ': 'Mié', MIERCOLES: 'Mié', 'MIÉRCOLES': 'Mié', WEDNESDAY: 'Mié',
+      JU: 'Jue', JUE: 'Jue', JUEVES: 'Jue', THURSDAY: 'Jue',
+      VI: 'Vie', VIE: 'Vie', VIERNES: 'Vie', FRIDAY: 'Vie',
+      SA: 'Sáb', SAB: 'Sáb', 'SÁB': 'Sáb', SABADO: 'Sáb', 'SÁBADO': 'Sáb', SATURDAY: 'Sáb',
+      DO: 'Dom', DOM: 'Dom', DOMINGO: 'Dom', SUNDAY: 'Dom'
+    };
 
+    const renderSubjectCardHtml = (item) => {
+      const mKey = item.key;
+
+      // Distinct Days Badges for the Compact Card
+      const uniqueDays = [...new Set((item.groupedSchedules || []).map(s => {
+        const rawDay = String(s.dayName || s.day || '').trim();
+        const up = rawDay.toUpperCase();
+        return shortDayMap[up] || rawDay.substring(0, 3);
+      }).filter(Boolean))];
+      const daysBadges = uniqueDays.length > 0
+        ? uniqueDays.map(d => `<span class="px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 font-bold border border-brand-200 dark:border-brand-800/60 text-[9px]">${d}</span>`).join(' ')
+        : '<span class="text-[9px] text-slate-400">Regular</span>';
+
+      const shiftBadgeHtml = item.isNight
+        ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex items-center gap-1">Nocturno</span>`
+        : (item.shiftLabel === 'Turno Tarde'
+          ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] flex items-center gap-1">Tarde</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)] flex items-center gap-1">Mañana</span>`);
+
+      // HTML for Top Horizontal Card (unitepc-pro compact surface):
       return `
-        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}'); if ((window.__DOCENTE_ITEMS__ || []).length > 2) window.toggleDocenteSubjectsGrid(false);" class="doc-materia-card px-3.5 py-2.5 bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2 min-w-0">
-          <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-            ${item.isCommon
-              ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] flex-shrink-0 inline-flex items-center gap-1"><i data-lucide="layers" class="w-3 h-3"></i> COMÚN</span>`
-              : ''}
-            <span class="font-bold text-xs text-[var(--sp-ink)]">${item.name}</span>
-            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex-shrink-0">${item.code}</span>
-            <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] truncate max-w-[260px]" title="${item.isCommon ? 'Líder: ' + item.leadTag : item.allCarrerasTags}">
-              ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `Líder ${item.leadTag} · ${item.allCarrerasTags}` : item.allCarrerasTags)}
-            </span>
-            <span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold ${shiftPillCls} flex-shrink-0">${shiftText}</span>
-            ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
-            ${groupsSummary ? `<span class="text-[10.5px] font-mono text-[var(--sp-ink-2)]">${groupsSummary}</span>` : ''}
-            <span class="text-[10px] text-[var(--sp-ink-3)] truncate max-w-[260px]" title="${roomsSummary}">· ${roomsSummary}</span>
+        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}')" class="doc-materia-card ${isAuditMode ? 'col-span-full' : ''} ${item.isCommon ? 'border-l-[3px] border-l-[var(--sp-warning)]' : ''} p-3.5 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:border-[var(--sp-purple)]/50 cursor-pointer relative transition-colors flex flex-col justify-between min-w-0 overflow-hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch min-w-0">
+            
+            <!-- Columna Izquierda (sm:col-span-7): Carrera, Título, Códigos y Grupos -->
+            <div class="sm:col-span-7 space-y-1.5 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'} truncate max-w-full">
+                  ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (LÍDER: ${item.leadTag}): ` + item.allCarrerasTags : item.allCarrerasTags)}
+                </span>
+                ${shiftBadgeHtml}
+                ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
+                <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] flex-shrink-0">
+                  ${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'Comisión' : 'Comisiones'} · ${item.totalHours}h
+                </span>
+              </div>
+
+              <!-- Nombre Principal de la Materia -->
+              <h3 class="text-sm font-bold text-[var(--sp-ink)] tracking-tight leading-snug line-clamp-1 flex items-center gap-1.5" title="${item.name} (${item.shiftLabel})">
+                <span class="truncate">${item.name}</span>
+              </h3>
+
+              <!-- Códigos & Grupos a Cargo -->
+              <div class="flex items-center gap-2 flex-wrap text-[10.5px]">
+                <div class="flex items-center gap-1 flex-wrap">
+                  ${item.codesList.map(c => `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-mono font-semibold text-[10px]">${c}</span>`).join('')}
+                </div>
+                <div class="flex items-center gap-1 font-mono text-[9.5px] font-medium flex-wrap">
+                  ${item.teoDisplayCodes ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)]">Teo: ${item.teoDisplayCodes}</span>` : ''}
+                  ${item.pracDisplayCodes ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]">Prác: ${item.pracDisplayCodes}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Columna Derecha (sm:col-span-5): Campus, Aulas y Días -->
+            <div class="sm:col-span-5 bg-[var(--sp-surface-2)] p-2.5 rounded-lg border border-[var(--sp-border)] text-[10px] space-y-1 min-w-0 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 text-[9.5px]">
+                <span class="font-semibold text-[var(--sp-ink-3)] uppercase tracking-wider flex items-center gap-1 shrink-0">
+                  <i data-lucide="map-pin" class="w-3 h-3 text-[var(--sp-purple)]"></i> Campus
+                </span>
+                <span class="font-semibold text-[var(--sp-ink)] truncate min-w-0 text-right">${item.campusesStr}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[9.5px]">
+                <span class="text-[var(--sp-ink-3)] font-medium shrink-0">Teoría:</span>
+                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate min-w-0 text-right">${item.teoRoomsStr}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[9.5px]">
+                <span class="text-[var(--sp-ink-3)] font-medium shrink-0">Práctica:</span>
+                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate min-w-0 text-right">${item.pracRoomsStr}</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--sp-border)] text-[9px]">
+                <div class="flex flex-wrap items-center gap-1 min-w-0">${daysBadges}</div>
+                <span class="font-semibold text-[var(--sp-purple-dark)] whitespace-nowrap ml-auto">${item.groupedSchedules.length} ${item.groupedSchedules.length === 1 ? 'bloque' : 'bloques'}</span>
+              </div>
+            </div>
+
           </div>
-          <div class="flex items-center gap-2.5 flex-shrink-0">
-            <span class="text-[10px] font-medium text-[var(--sp-ink-3)] whitespace-nowrap">${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'comisión' : 'comisiones'} · ${item.totalHours}h · ${blockCount} ${blockCount === 1 ? 'bloque' : 'bloques'}</span>
-            <span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1 whitespace-nowrap">Seleccionar →</span>
+
+          <!-- Footer -->
+          <div class="mt-2.5 pt-2 border-t border-[var(--sp-border)] flex items-center justify-between text-[10px]">
+            <span class="text-[var(--sp-teal-dark)] font-semibold flex items-center gap-1"><i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Carpeta docente</span>
+            <span class="doc-card-action-badge text-[var(--sp-ink-3)] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1">Ver carga →</span>
           </div>
         </div>
       `;
@@ -9242,37 +9299,31 @@ document.addEventListener('change', (e) => {
     if (commonItems.length > 0) {
       const commonHrs = commonItems.reduce((acc, it) => acc + (it.totalHours || 0), 0);
       cardsHtml += `
-        <div class="col-span-full rounded-xl border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-warning)] bg-[var(--sp-surface)] overflow-hidden min-w-0">
-          <div class="px-3.5 py-2 bg-[var(--sp-surface-2)] border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <i data-lucide="layers" class="w-3.5 h-3.5 text-[var(--sp-warning)] flex-shrink-0"></i>
-              <span class="text-xs font-bold text-[var(--sp-ink)]">Materias Comunes (Compartidas entre Carreras · SEA)</span>
-            </div>
-            <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${commonItems.length} ${commonItems.length === 1 ? 'cátedra común' : 'cátedras comunes'} · ${commonHrs}h</span>
+        <div class="col-span-full px-3 py-1.5 rounded-lg bg-[var(--sp-warning-soft)]/50 border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-warning)] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="layers" class="w-3.5 h-3.5 text-[var(--sp-warning)] flex-shrink-0"></i>
+            <span class="text-xs font-bold text-[var(--sp-ink)]">Materias Comunes (Compartidas entre Carreras · SEA)</span>
           </div>
-          <div class="divide-y divide-[var(--sp-border)]">
-            ${commonItems.map(renderSubjectRowHtml).join('')}
-          </div>
+          <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${commonItems.length} ${commonItems.length === 1 ? 'cátedra común' : 'cátedras comunes'} · ${commonHrs}h</span>
         </div>
+        ${commonItems.map(renderSubjectCardHtml).join('')}
       `;
     }
 
     if (exclusiveItems.length > 0) {
       const exclHrs = exclusiveItems.reduce((acc, it) => acc + (it.totalHours || 0), 0);
-      cardsHtml += `
-        <div class="col-span-full rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] overflow-hidden min-w-0">
-          <div class="px-3.5 py-2 bg-[var(--sp-surface-2)] border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
+      if (commonItems.length > 0) {
+        cardsHtml += `
+          <div class="col-span-full mt-1 px-3 py-1.5 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <i data-lucide="book-open" class="w-3.5 h-3.5 text-[var(--sp-purple)] flex-shrink-0"></i>
-              <span class="text-xs font-bold text-[var(--sp-ink)]">${commonItems.length > 0 ? 'Materias Exclusivas por Carrera' : 'Asignaturas Asignadas'}</span>
+              <span class="text-xs font-bold text-[var(--sp-ink)]">Materias Exclusivas por Carrera</span>
             </div>
             <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${exclusiveItems.length} ${exclusiveItems.length === 1 ? 'asignatura' : 'asignaturas'} · ${exclHrs}h</span>
           </div>
-          <div class="divide-y divide-[var(--sp-border)]">
-            ${exclusiveItems.map(renderSubjectRowHtml).join('')}
-          </div>
-        </div>
-      `;
+        `;
+      }
+      cardsHtml += exclusiveItems.map(renderSubjectCardHtml).join('');
     }
 
     if (cardsGrid) cardsGrid.innerHTML = cardsHtml;
@@ -9314,7 +9365,7 @@ document.addEventListener('change', (e) => {
       window.selectDocenteMateria(itemToSelect.key);
     }
     if (typeof window.toggleDocenteSubjectsGrid === 'function') {
-      window.toggleDocenteSubjectsGrid(isAuditMode || items.length <= 2);
+      window.toggleDocenteSubjectsGrid(true);
     }
   };
 
