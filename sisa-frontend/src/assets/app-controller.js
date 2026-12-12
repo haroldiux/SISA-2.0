@@ -5873,7 +5873,7 @@ window.renderAnaliticoUnidades = function() {
   if (activeAnaliticoUnidades.length === 0) {
     bodyHtml = `
       <div class="p-8 text-center border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl my-4">
-        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">No hay unidades cargadas en este Programa Analítico. Importa el documento oficial (.docx) desde el botón superior.</p>
+        <p class="text-slate-500 dark:text-slate-400 text-sm font-medium">No hay unidades cargadas en este Programa Analítico. Importa el documento oficial (.docx / .pdf) desde el botón superior.</p>
       </div>
     `;
   } else {
@@ -6940,10 +6940,10 @@ function escapeHtml(str) {
 
 
 
-// 2. Real Word (.docx) Import for Programa Analitico
+// 2. Real Word (.docx) or PDF (.pdf) Import for Programa Analitico
 window.importProgramaDocx = function() {
-  window.triggerFileUpload('.docx', async (file) => {
-    window.showToast('⏳ Subiendo y procesando Word: ' + file.name + '...');
+  window.triggerFileUpload('.docx,.pdf', async (file) => {
+    window.showToast('⏳ Subiendo y procesando Programa Analítico: ' + file.name + '...');
     const formData = new FormData();
     formData.append('file', file);
     formData.append('asignacionId', String(activeAsignacionId || 1));
@@ -7515,12 +7515,12 @@ window.showOfficialUploadModal = function() {
             <i data-lucide="file-text" class="w-5 h-5"></i>
           </div>
           <div>
-            <div class="font-bold text-slate-900 dark:text-white text-xs">1. Programa Analítico (.docx)</div>
+            <div class="font-bold text-slate-900 dark:text-white text-xs">1. Programa Analítico (.docx / .pdf)</div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400">Extrae Unidades de Aprendizaje, temas y bibliografía oficial APA</div>
           </div>
         </div>
         <button onclick="window.closeModal(); window.switchDocMainTab('tab-analitico'); window.importProgramaDocx();" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 flex-shrink-0 cursor-pointer shadow-sm">
-          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Subir .docx
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Subir .docx / .pdf
         </button>
       </div>
 
@@ -11903,7 +11903,7 @@ document.addEventListener('change', (e) => {
       ],
       HUB_CARGA: [
         'Centro de Carga & Linter:',
-        'Suba en lote o por materia los Programas Analíticos (.docx), PAC y Cronograma de 20 Semanas (.xlsx) con validación estructural.'
+        'Suba en lote o por materia los Programas Analíticos (.docx / .pdf), PAC y Cronograma de 20 Semanas (.xlsx) con validación estructural.'
       ],
       SEMAFORO: [
         'Semáforo de Avance:',
@@ -12159,14 +12159,14 @@ document.addEventListener('change', (e) => {
       // 1. Programa Analítico (Siempre obligatorio)
       cards.push(renderDocCard(
         '1. Programa Analítico',
-        'Word oficial con competencias y unidades (.docx)',
+        'Word o PDF oficial con competencias y unidades (.docx / .pdf)',
         'file-text',
         'text-indigo-600',
         'border-indigo-300 dark:border-indigo-800 hover:border-[#4f39f6] text-[#4f39f6]',
         doc1Badge,
         'PROGRAMA_ANALITICO',
-        '.docx',
-        'Subir .docx'
+        '.docx,.pdf',
+        'Subir .docx / .pdf'
       ));
 
       // 2. PAC General / Teórico (Solo si tiene teoría)
@@ -12319,7 +12319,7 @@ document.addEventListener('change', (e) => {
     const filenameEl = document.getElementById('linter-modal-filename');
 
     if (titleEl) titleEl.textContent = `${courseCode} • ${courseName}`;
-    if (badgeEl) badgeEl.textContent = (tipoDoc === 'PROGRAMA_ANALITICO') ? '1. Programa Analítico (.docx)' : '2/3. PAC & Matriz 7 (.xlsx)';
+    if (badgeEl) badgeEl.textContent = (tipoDoc === 'PROGRAMA_ANALITICO') ? '1. Programa Analítico (.docx / .pdf)' : '2/3. PAC & Matriz 7 (.xlsx)';
     if (filenameEl) filenameEl.textContent = `${file.name} • ${(file.size / 1024).toFixed(1)} KB`;
 
     // Status Banner & Diagnostics
@@ -12653,7 +12653,7 @@ document.addEventListener('change', (e) => {
     for (const f of fileList) {
       const fnUpper = f.name.toUpperCase();
       let tipo = null;
-      if (fnUpper.endsWith('.DOCX') || fnUpper.endsWith('.DOC')) {
+      if (fnUpper.endsWith('.DOCX') || fnUpper.endsWith('.DOC') || fnUpper.endsWith('.PDF')) {
         tipo = 'PROGRAMA_ANALITICO';
       } else if (fnUpper.endsWith('.XLSX') || fnUpper.endsWith('.XLS')) {
         if (fnUpper.includes('PRACTIC') || fnUpper.includes('TALLER')) {
@@ -12671,7 +12671,7 @@ document.addEventListener('change', (e) => {
 
     if (queue.length === 0) {
       if (typeof window.showToast === 'function') {
-        window.showToast(`⚠️ Ningún archivo compatible (.docx / .xlsx) en el lote.`);
+        window.showToast(`⚠️ Ningún archivo compatible (.docx / .pdf / .xlsx) en el lote.`);
       }
       return;
     }

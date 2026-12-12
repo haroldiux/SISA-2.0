@@ -10,6 +10,7 @@ import bo.edu.unitepc.sisa.exception.ScuException;
 import bo.edu.unitepc.sisa.infrastructure.office.PacExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.PlanesClaseExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoDocxParser;
+import bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoPdfParser;
 import bo.edu.unitepc.sisa.infrastructure.office.strategy.impl.PacPracticoParser;
 import bo.edu.unitepc.sisa.service.command.ScuSavePacCmd;
 import bo.edu.unitepc.sisa.service.command.ScuSavePlanClaseCmd;
@@ -43,6 +44,7 @@ public class CurricularIngestaController {
 
     private final CurricularLinterService linterService;
     private final ProgramaAnaliticoDocxParser docxParser;
+    private final ProgramaAnaliticoPdfParser pdfParser;
     private final PacExcelParser pacExcelParser;
     private final PacPracticoParser pacPracticoParser;
     private final PlanesClaseExcelParser planesClaseParser;
@@ -53,6 +55,7 @@ public class CurricularIngestaController {
     public CurricularIngestaController(
             CurricularLinterService linterService,
             ProgramaAnaliticoDocxParser docxParser,
+            ProgramaAnaliticoPdfParser pdfParser,
             PacExcelParser pacExcelParser,
             PacPracticoParser pacPracticoParser,
             PlanesClaseExcelParser planesClaseParser,
@@ -61,6 +64,7 @@ public class CurricularIngestaController {
             ScuSavePlanClaseCmd savePlanClaseCmd) {
         this.linterService = linterService;
         this.docxParser = docxParser;
+        this.pdfParser = pdfParser;
         this.pacExcelParser = pacExcelParser;
         this.pacPracticoParser = pacPracticoParser;
         this.planesClaseParser = planesClaseParser;
@@ -175,7 +179,9 @@ public class CurricularIngestaController {
 
             // 3. Persistencia Atómica en Base de Datos
             if ("PROGRAMA_ANALITICO".equalsIgnoreCase(tipoDoc) || "DOC1".equalsIgnoreCase(tipoDoc)) {
-                ScuProgramaAnaliticoRequest parsedReq = this.docxParser.parseDocx(new ByteArrayInputStream(fileBytes), asignacionId);
+                ScuProgramaAnaliticoRequest parsedReq = this.pdfParser.isPdf(fileBytes, filename)
+                        ? this.pdfParser.parsePdf(fileBytes, asignacionId)
+                        : this.docxParser.parseDocx(new ByteArrayInputStream(fileBytes), asignacionId);
                 this.saveProgramaCmd.execute(parsedReq);
                 log.info("Programa Analitico persistido oficialmente para asignacionId {}", asignacionId);
             } else if ("PAC_TEORICO".equalsIgnoreCase(tipoDoc) || "DOC2".equalsIgnoreCase(tipoDoc) || "CRONOGRAMA".equalsIgnoreCase(tipoDoc) || "MATRIZ7".equalsIgnoreCase(tipoDoc) || "PAC_GENERAL".equalsIgnoreCase(tipoDoc)) {

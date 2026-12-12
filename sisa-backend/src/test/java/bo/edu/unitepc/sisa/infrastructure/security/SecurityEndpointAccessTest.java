@@ -103,6 +103,8 @@ class SecurityEndpointAccessTest {
     @MockBean
     private bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoDocxParser programaParser;
     @MockBean
+    private bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoPdfParser programaPdfParser;
+    @MockBean
     private bo.edu.unitepc.sisa.infrastructure.office.strategy.ParserFactory parserFactory;
 
     @Test

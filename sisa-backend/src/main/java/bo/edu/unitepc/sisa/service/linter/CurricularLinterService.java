@@ -14,6 +14,7 @@ import bo.edu.unitepc.sisa.api.request.ScuPlanClaseRequest;
 import bo.edu.unitepc.sisa.infrastructure.office.PacExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.PlanesClaseExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoDocxParser;
+import bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoPdfParser;
 import bo.edu.unitepc.sisa.infrastructure.office.strategy.impl.PacPracticoParser;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -21,8 +22,11 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
@@ -51,6 +55,7 @@ public class CurricularLinterService {
     private static final Logger log = LoggerFactory.getLogger(CurricularLinterService.class);
 
     private final ProgramaAnaliticoDocxParser docxParser;
+    private final ProgramaAnaliticoPdfParser pdfParser;
     private final PacExcelParser pacExcelParser;
     private final PlanesClaseExcelParser planesClaseParser;
     private final PacPracticoParser pacPracticoParser;
@@ -58,21 +63,32 @@ public class CurricularLinterService {
     private static final Pattern UNIT_REGEX = Pattern.compile("^(?:UNIDAD\\s+(?:DE\\s+APRENDIZAJE\\s+)?)([IVXLCDM\\d]+)[.:\\s-]+(.*)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern TEMA_REGEX = Pattern.compile("^TEMA\\s+(?:N[º°.]?\\s*)?(\\d+)[.:\\s-]+(.*)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMERIC_TOPIC_PREFIX = Pattern.compile("^(\\d{1,2})\\.(\\d{1,2})?[.:\\s-]+(.*)$");
-    private static final Pattern APA_YEAR_REGEX = Pattern.compile("\\((19\\d{2}|20\\d{2})\\)");
+    private static final Pattern APA_YEAR_REGEX = Pattern.compile("\\((19\\d{2}|20\\d{2}|s\\.\\s*f\\.?)\\)", Pattern.CASE_INSENSITIVE);
 
     public CurricularLinterService(
             ProgramaAnaliticoDocxParser docxParser,
             PacExcelParser pacExcelParser,
             PlanesClaseExcelParser planesClaseParser,
             PacPracticoParser pacPracticoParser) {
+        this(docxParser, new ProgramaAnaliticoPdfParser(), pacExcelParser, planesClaseParser, pacPracticoParser);
+    }
+
+    @Autowired
+    public CurricularLinterService(
+            ProgramaAnaliticoDocxParser docxParser,
+            ProgramaAnaliticoPdfParser pdfParser,
+            PacExcelParser pacExcelParser,
+            PlanesClaseExcelParser planesClaseParser,
+            PacPracticoParser pacPracticoParser) {
         this.docxParser = docxParser;
+        this.pdfParser = pdfParser;
         this.pacExcelParser = pacExcelParser;
         this.planesClaseParser = planesClaseParser;
         this.pacPracticoParser = pacPracticoParser;
     }
 
     /**
-     * Strict audit of Programa Analitico Word DOCX in memory.
+     * Strict audit of Programa Analitico Word DOCX or PDF in memory.
      */
     public CurricularValidationReport validateProgramaAnaliticoDocx(
             byte[] fileBytes,
@@ -91,6 +107,10 @@ public class CurricularLinterService {
                 .discrepancias(new ArrayList<>())
                 .resumenContenido(new HashMap<>())
                 .build();
+
+        if (this.pdfParser != null && this.pdfParser.isPdf(fileBytes, filename)) {
+            return validateProgramaAnaliticoPdf(fileBytes, asignacionId, expectedCourseCode, expectedCourseName, report);
+        }
 
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(fileBytes))) {
 
@@ -539,10 +559,162 @@ public class CurricularLinterService {
         }
     }
 
+    private CurricularValidationReport validateProgramaAnaliticoPdf(
+            byte[] fileBytes,
+            Long asignacionId,
+            String expectedCourseCode,
+            String expectedCourseName,
+            CurricularValidationReport report) {
+        try {
+            String rawText = this.pdfParser.extractText(fileBytes);
+            String trimmed = rawText != null ? rawText.trim() : "";
+
+            if (trimmed.length() < 40) {
+                report.addDiscrepancia(CurricularDiscrepancy.builder()
+                        .severidad(CurricularSeverity.ADVERTENCIA)
+                        .codigoRegla("PDF_SIN_TEXTO_SELECCIONABLE")
+                        .seccion("Archivo PDF")
+                        .ubicacion("Documento completo")
+                        .descripcion("El PDF parece estar escaneado como imagen sin texto seleccionable. Puede guardarlo, pero no se pudo auditar su contenido automáticamente.")
+                        .sugerencia("Para que el sistema extraiga unidades y bibliografía automáticamente, exporte el documento a PDF directamente desde Word en lugar de escanearlo.")
+                        .build());
+                report.recalcularEstado();
+                return report;
+            }
+
+            ScuProgramaAnaliticoRequest parsedReq = this.pdfParser.parseFromText(rawText, asignacionId);
+            String detectedCode = parsedReq.getCodigoAsignatura() != null ? parsedReq.getCodigoAsignatura() : "";
+            String detectedName = parsedReq.getNombreAsignatura() != null ? parsedReq.getNombreAsignatura() : "";
+            report.setCodigoDetectado(detectedCode);
+            report.setMateriaDetectada(detectedName);
+
+            if (expectedCourseCode != null && !expectedCourseCode.isBlank() && !detectedCode.isBlank()) {
+                String normExp = normalize(expectedCourseCode);
+                String normDet = normalize(detectedCode);
+                if (!normDet.contains(normExp) && !normExp.contains(normDet)) {
+                    boolean nameMatches = expectedCourseName != null && !expectedCourseName.isBlank()
+                            && !detectedName.isBlank()
+                            && (normalize(detectedName).contains(normalize(expectedCourseName))
+                            || normalize(expectedCourseName).contains(normalize(detectedName)));
+                    if (!nameMatches) {
+                        report.addDiscrepancia(CurricularDiscrepancy.builder()
+                                .severidad(CurricularSeverity.BLOQUEANTE)
+                                .codigoRegla("MISMATCH_ASIGNATURA")
+                                .seccion("Datos de Asignatura")
+                                .ubicacion("Encabezado del PDF")
+                                .descripcion(String.format("El archivo PDF contiene el programa de '%s' (%s), pero intentaste cargarlo en '%s' (%s).",
+                                        detectedName.isEmpty() ? detectedCode : detectedName, detectedCode, expectedCourseName, expectedCourseCode))
+                                .sugerencia("Verificá que estés seleccionando el archivo PDF correspondiente a la materia correcta.")
+                                .build());
+                    }
+                }
+            }
+
+            String upper = rawText.toUpperCase(Locale.ROOT);
+            if (!upper.contains("CARACTERIZACI") && !upper.contains("FUNDAMENTACI")) {
+                report.addDiscrepancia(CurricularDiscrepancy.builder()
+                        .severidad(CurricularSeverity.ADVERTENCIA)
+                        .codigoRegla("SECCION_CARACTERIZACION_FALTANTE")
+                        .seccion("Puntos 1-3: Caracterización")
+                        .ubicacion("Cuerpo del documento")
+                        .descripcion("No se detectó una sección explícita de 'Caracterización y Fundamentación de la Asignatura'.")
+                        .sugerencia("Se sugiere incluir la sección de fundamentación curricular.")
+                        .build());
+            }
+
+            if (!upper.contains("COMPETENCIA")) {
+                report.addDiscrepancia(CurricularDiscrepancy.builder()
+                        .severidad(CurricularSeverity.ADVERTENCIA)
+                        .codigoRegla("SECCION_COMPETENCIAS_FALTANTE")
+                        .seccion("Punto 4: Macrocompetencias")
+                        .ubicacion("Cuerpo del documento")
+                        .descripcion("No se detectó una sección explícita de 'Competencias Profesionales / Macrocompetencias'.")
+                        .sugerencia("Se sugiere declarar los elementos de competencia del perfil del egresado.")
+                        .build());
+            }
+
+            if (!upper.contains("UNIDAD") && !upper.contains("APRENDIZAJE")) {
+                report.addDiscrepancia(CurricularDiscrepancy.builder()
+                        .severidad(CurricularSeverity.ADVERTENCIA)
+                        .codigoRegla("SECCION_UNIDADES_FALTANTE")
+                        .seccion("Punto 5: Unidades de Aprendizaje")
+                        .ubicacion("Cuerpo del documento")
+                        .descripcion("No se detectó una sección explícita de 'Unidades de Aprendizaje'.")
+                        .sugerencia("Asegurate de incluir los títulos de cada unidad (ej: 'UNIDAD 1: ...').")
+                        .build());
+            }
+
+            if (!upper.contains("BIBLIOGRAF")) {
+                report.addDiscrepancia(CurricularDiscrepancy.builder()
+                        .severidad(CurricularSeverity.ADVERTENCIA)
+                        .codigoRegla("SECCION_BIBLIOGRAFIA_FALTANTE")
+                        .seccion("Punto 14: Bibliografía")
+                        .ubicacion("Final del documento")
+                        .descripcion("No se encontró la sección de 'Bibliografía Oficial (Normas APA)'.")
+                        .sugerencia("Agregá las fuentes bibliográficas básicas y complementarias al final del archivo.")
+                        .build());
+            }
+
+            List<ScuUnidadAprendizajeDto> unidades = parsedReq.getUnidades() != null ? parsedReq.getUnidades() : List.of();
+            int totalTemas = unidades.stream()
+                    .mapToInt(u -> u.getTemas() != null ? u.getTemas().size() : 0)
+                    .sum();
+            report.setTotalUnidades(unidades.size());
+            report.setTotalTemas(totalTemas);
+
+            if (parsedReq.getBibliografia() != null) {
+                for (ScuBibliografiaDto b : parsedReq.getBibliografia()) {
+                    String cita = b.getCitaApa() != null ? b.getCitaApa() : "";
+                    if (cita.length() > 15 && !APA_YEAR_REGEX.matcher(cita).find()
+                            && !cita.contains("Guía Curricular Institucional")) {
+                        report.addDiscrepancia(CurricularDiscrepancy.builder()
+                                .severidad(CurricularSeverity.ADVERTENCIA)
+                                .codigoRegla("BIBLIOGRAFIA_FORMATO_APA_NO_ESTANDAR")
+                                .seccion("Bibliografía")
+                                .ubicacion("Cita: '" + truncate(cita, 45) + "'")
+                                .descripcion("La referencia no contiene el año de publicación entre paréntesis según la norma APA 7ma Edición (ej: '(2020)' o '(s.f.)').")
+                                .sugerencia("Estandarizá la cita en formato APA: Apellido, Inicial. (Año). Título del libro. Editorial.")
+                                .build());
+                    }
+                }
+            }
+
+            Map<String, Object> summary = new HashMap<>();
+            summary.put("codigoAsignatura", parsedReq.getCodigoAsignatura());
+            summary.put("nombreAsignatura", parsedReq.getNombreAsignatura());
+            summary.put("semestre", parsedReq.getSemestre());
+            summary.put("caracterizacion", parsedReq.getCaracterizacion());
+            summary.put("macroCompetencia", parsedReq.getMacroCompetencia());
+            summary.put("unidades", unidades);
+            summary.put("bibliografia", parsedReq.getBibliografia() != null ? parsedReq.getBibliografia() : List.of());
+            report.setResumenContenido(summary);
+        } catch (Exception e) {
+            log.error("Fatal error inspecting PDF file: {}", e.getMessage(), e);
+            report.addDiscrepancia(CurricularDiscrepancy.builder()
+                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .codigoRegla("FORMATO_ARCHIVO_CORRUPTO")
+                    .seccion("Archivo PDF (.pdf)")
+                    .ubicacion("Estructura de archivo")
+                    .descripcion("El archivo no es un documento PDF válido o se encuentra dañado: " + e.getMessage())
+                    .sugerencia("Verificá que el archivo PDF abra normalmente antes de subirlo.")
+                    .build());
+        }
+
+        report.recalcularEstado();
+        return report;
+    }
+
     private void audit14Sections(XWPFDocument doc, CurricularValidationReport report) {
         StringBuilder fullText = new StringBuilder();
         for (XWPFParagraph p : doc.getParagraphs()) {
             fullText.append(" ").append(p.getText());
+        }
+        for (XWPFTable table : doc.getTables()) {
+            for (XWPFTableRow row : table.getRows()) {
+                for (XWPFTableCell cell : row.getTableCells()) {
+                    fullText.append(" ").append(cell.getText());
+                }
+            }
         }
         String docTextUpper = fullText.toString().toUpperCase();
 
@@ -552,8 +724,8 @@ public class CurricularLinterService {
                     .codigoRegla("SECCION_CARACTERIZACION_FALTANTE")
                     .seccion("Puntos 1-3: Caracterización")
                     .ubicacion("Cuerpo del documento")
-                    .descripcion("No se detectó un acápite explícito de 'Caracterización y Fundamentación de la Asignatura'.")
-                    .sugerencia("Se sugiere incluir el acápite de fundamentación curricular.")
+                    .descripcion("No se detectó una sección explícita de 'Caracterización y Fundamentación de la Asignatura'.")
+                    .sugerencia("Se sugiere incluir la sección de fundamentación curricular.")
                     .build());
         }
 
@@ -563,7 +735,7 @@ public class CurricularLinterService {
                     .codigoRegla("SECCION_COMPETENCIAS_FALTANTE")
                     .seccion("Punto 4: Macrocompetencias")
                     .ubicacion("Cuerpo del documento")
-                    .descripcion("No se detectó un acápite explícito de 'Competencias Profesionales / Macrocompetencias'.")
+                    .descripcion("No se detectó una sección explícita de 'Competencias Profesionales / Macrocompetencias'.")
                     .sugerencia("Se sugiere declarar los elementos de competencia del perfil del egresado.")
                     .build());
         }
@@ -737,7 +909,7 @@ public class CurricularLinterService {
                                 .codigoRegla("BIBLIOGRAFIA_FORMATO_APA_NO_ESTANDAR")
                                 .seccion("Bibliografía")
                                 .ubicacion("Cita: '" + truncate(text, 45) + "'")
-                                .descripcion("La referencia no contiene el año de publicación entre paréntesis según la norma APA 7ma Edición (ej: '(2020)').")
+                                .descripcion("La referencia no contiene el año de publicación entre paréntesis según la norma APA 7ma Edición (ej: '(2020)' o '(s.f.)').")
                                 .sugerencia("Estandarizá la cita en formato APA: Apellido, Inicial. (Año). Título del libro. Editorial.")
                                 .build());
                     }

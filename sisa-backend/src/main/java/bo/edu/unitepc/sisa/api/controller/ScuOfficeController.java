@@ -12,6 +12,7 @@ import bo.edu.unitepc.sisa.exception.ScuException;
 import bo.edu.unitepc.sisa.infrastructure.office.PacExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.PlanesClaseExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoDocxParser;
+import bo.edu.unitepc.sisa.infrastructure.office.ProgramaAnaliticoPdfParser;
 import bo.edu.unitepc.sisa.service.command.ScuExportAsistenciaXlsxCmd;
 import bo.edu.unitepc.sisa.service.command.ScuExportPacXlsxCmd;
 import bo.edu.unitepc.sisa.service.command.ScuExportPlanClasesXlsxCmd;
@@ -26,6 +27,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +50,7 @@ public class ScuOfficeController {
     private final PacExcelParser pacExcelParser;
     private final PlanesClaseExcelParser planesClaseParser;
     private final ProgramaAnaliticoDocxParser programaParser;
+    private final ProgramaAnaliticoPdfParser programaPdfParser;
     private final bo.edu.unitepc.sisa.infrastructure.office.strategy.ParserFactory parserFactory;
 
     public ScuOfficeController(
@@ -58,6 +61,7 @@ public class ScuOfficeController {
             PacExcelParser pacExcelParser,
             PlanesClaseExcelParser planesClaseParser,
             ProgramaAnaliticoDocxParser programaParser,
+            ProgramaAnaliticoPdfParser programaPdfParser,
             bo.edu.unitepc.sisa.infrastructure.office.strategy.ParserFactory parserFactory) {
         this.exportPacCmd = exportPacCmd;
         this.exportPlanClasesCmd = exportPlanClasesCmd;
@@ -66,6 +70,7 @@ public class ScuOfficeController {
         this.pacExcelParser = pacExcelParser;
         this.planesClaseParser = planesClaseParser;
         this.programaParser = programaParser;
+        this.programaPdfParser = programaPdfParser;
         this.parserFactory = parserFactory;
     }
 
@@ -445,7 +450,10 @@ public class ScuOfficeController {
             @RequestParam(value = "asignacionId", required = false) Long asignacionId) {
         try {
             Long effectiveAsignacionId = (asignacionId != null) ? asignacionId : 1L;
-            ScuProgramaAnaliticoRequest parsed = this.programaParser.parseDocx(file.getInputStream(), effectiveAsignacionId);
+            byte[] fileBytes = file.getBytes();
+            ScuProgramaAnaliticoRequest parsed = this.programaPdfParser.isPdf(fileBytes, file.getOriginalFilename())
+                    ? this.programaPdfParser.parsePdf(fileBytes, effectiveAsignacionId)
+                    : this.programaParser.parseDocx(new ByteArrayInputStream(fileBytes), effectiveAsignacionId);
             if (parsed.getUnidades() != null) {
                 for (var u : parsed.getUnidades()) {
                     if (u.getTemas() == null || u.getTemas().isEmpty()) {

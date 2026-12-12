@@ -114,6 +114,13 @@
             <version>${poi.version}</version>
         </dependency>
 
+        <!-- Apache PDFBox (PDF text extraction for Programa Analitico) -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.3</version>
+        </dependency>
+
         <!-- JWT Authentication (JJWT) -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

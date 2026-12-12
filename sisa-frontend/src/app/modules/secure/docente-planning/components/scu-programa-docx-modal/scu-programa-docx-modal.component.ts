@@ -113,7 +113,7 @@ export class ScuProgramaDocxModalComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.isUploading = false;
-          this.errorMessage = err.error?.message || err.message || 'Error al procesar el archivo Word (.docx).';
+          this.errorMessage = err.error?.message || err.message || 'Error al procesar el archivo Word (.docx) o PDF (.pdf).';
           this._cdr.markForCheck();
         }
       });

@@ -1426,7 +1426,7 @@
                   <div class="flex items-center gap-2.5">
                     <i data-lucide="file-text" class="w-4 h-4 text-[var(--sp-purple)] flex-shrink-0"></i>
                     <div>
-                      <h4 class="text-sm font-semibold text-[var(--sp-ink)] font-display">Programa Analítico Oficial (.docx)</h4>
+                      <h4 class="text-sm font-semibold text-[var(--sp-ink)] font-display">Programa Analítico Oficial (.docx / .pdf)</h4>
                       <p class="text-[11px] text-[var(--sp-ink-3)]">Macroestructura curricular, unidades 1 a 4 y bibliografía básica y complementaria.</p>
                     </div>
                   </div>
@@ -1438,7 +1438,7 @@
                       </button>
                       <div id="doc1-actions-popover" data-sp-popover class="hidden sp-dropdown-menu sp-menu absolute right-0 mt-1.5 w-60 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] shadow-lg p-1.5 space-y-1 z-40 text-xs">
                         <button id="btn-import-programa" onclick="window.importProgramaDocx()" class="w-full text-left px-2.5 py-2 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-2 cursor-pointer">
-                          <i data-lucide="upload" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i> <span>Importar Word (.docx)</span>
+                          <i data-lucide="upload" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i> <span>Importar Word o PDF (.docx / .pdf)</span>
                         </button>
                         <button id="btn-export-programa-tab" data-roles="ROLE_DIR_CARRERA,ROLE_DIR_ACADEMICA,ROLE_ADMIN,ROLE_VICERRECTOR_SEDE,ROLE_VICERRECTOR_NACIONAL" onclick="window.exportExactFile('docx')" class="w-full text-left px-2.5 py-2 rounded-lg text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] font-medium flex items-center gap-2 cursor-pointer">
                           <i data-lucide="download" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i> <span>Exportar Programa (.docx)</span>
@@ -1448,7 +1448,7 @@
                         </button>
                       </div>
                     </div>
-                    <input type="file" id="analitico-file-input" class="hidden" accept=".docx">
+                    <input type="file" id="analitico-file-input" class="hidden" accept=".docx,.pdf">
                   </div>
                 </div>
 
@@ -3474,16 +3474,16 @@
           <!-- Hub de Carga Masiva y Linter Curricular Container -->
           <div id="supervision-hub-carga-container" class="space-y-4 hidden">
             <div id="hub-smart-dropzone" class="border border-dashed border-[var(--sp-border-strong)] hover:border-[var(--sp-purple)] rounded-xl p-5 bg-[var(--sp-surface)] transition-colors cursor-pointer text-center group relative">
-              <input type="file" id="hub-batch-file-input" multiple accept=".docx,.xlsx" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" onchange="window.handleHubBatchFiles(this.files)" />
+              <input type="file" id="hub-batch-file-input" multiple accept=".docx,.pdf,.xlsx" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" onchange="window.handleHubBatchFiles(this.files)" />
               <div class="flex flex-col items-center justify-center gap-1.5 pointer-events-none">
                 <div class="w-10 h-10 rounded-xl bg-[var(--sp-purple-soft)] text-[var(--sp-purple)] flex items-center justify-center">
                   <i data-lucide="upload-cloud" class="w-5 h-5"></i>
                 </div>
                 <div>
                   <span class="text-xs font-semibold text-[var(--sp-purple-dark)]">Zona de carga inteligente en lote:</span>
-                  <span class="text-xs text-[var(--sp-ink-3)] ml-1">Arrastre varios archivos Word o Excel juntos. El sistema detecta la materia por código y audita el formato.</span>
+                  <span class="text-xs text-[var(--sp-ink-3)] ml-1">Arrastre varios archivos Word, PDF o Excel juntos. El sistema detecta la materia por código y audita el formato.</span>
                 </div>
-                <span class="text-[11px] text-[var(--sp-ink-4)]">Patrón sugerido: <code class="bg-[var(--sp-surface-2)] px-1.5 py-0.5 rounded font-mono text-[var(--sp-ink-2)] border border-[var(--sp-border)]">SIS-113_ProgAnalitico.docx</code> o <code class="bg-[var(--sp-surface-2)] px-1.5 py-0.5 rounded font-mono text-[var(--sp-ink-2)] border border-[var(--sp-border)]">SIS-113_Matriz7.xlsx</code></span>
+                <span class="text-[11px] text-[var(--sp-ink-4)]">Patrón sugerido: <code class="bg-[var(--sp-surface-2)] px-1.5 py-0.5 rounded font-mono text-[var(--sp-ink-2)] border border-[var(--sp-border)]">SIS-113_ProgAnalitico.pdf</code> / <code class="bg-[var(--sp-surface-2)] px-1.5 py-0.5 rounded font-mono text-[var(--sp-ink-2)] border border-[var(--sp-border)]">.docx</code> o <code class="bg-[var(--sp-surface-2)] px-1.5 py-0.5 rounded font-mono text-[var(--sp-ink-2)] border border-[var(--sp-border)]">SIS-113_Matriz7.xlsx</code></span>
               </div>
             </div>
 
