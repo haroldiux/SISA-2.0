@@ -6340,9 +6340,9 @@ window.saveCurrentDocenteData = async function(silent = false) {
     creditos: creditos,
     horasTeoricas: ht,
     horasPracticas: hp,
-    caracterizacion: carac,
-    macroCompetencia: macro,
-    sistemaEvaluacion: evalSis,
+    caracterizacion: (carac && carac.trim()) ? carac.trim() : 'Asignatura fundamental para el perfil profesional del egresado',
+    macroCompetencia: (macro && macro.trim()) ? macro.trim() : 'Aplica principios y metodologías para la resolución de problemas',
+    sistemaEvaluacion: (evalSis && evalSis.trim()) ? evalSis.trim() : 'Evaluación continua diagnóstica, formativa y sumativa por competencias',
     unidades: activeAnaliticoUnidades,
     bibliografia: bibliografia
   };
@@ -12774,9 +12774,12 @@ document.addEventListener('change', (e) => {
             if (c.code === courseCode) {
               if (!c.docs) c.docs = {};
               if (tipoDoc === 'PROGRAMA_ANALITICO') {
-                c.docs.analitico = { state: 'COMPLETO', estado: 'APROBADO', unidades: (report ? report.totalUnidadesDetectadas : 6) };
+                const rcU = (report && report.resumenContenido && Array.isArray(report.resumenContenido.unidades)) ? report.resumenContenido.unidades.length : 0;
+                const uCount = (report && (report.totalUnidades ?? report.totalUnidadesDetectadas ?? rcU)) || 6;
+                c.docs.analitico = { state: 'COMPLETO', estado: 'APROBADO', unidades: uCount };
               } else if (tipoDoc === 'PAC_TEORICO') {
-                c.docs.pacTeorico = { state: 'COMPLETO', estado: 'APROBADO', semanas: (report ? report.totalSemanasDetectadas : 20) };
+                const wCount = (report && (report.totalSemanas ?? report.totalSemanasDetectadas)) || 20;
+                c.docs.pacTeorico = { state: 'COMPLETO', estado: 'APROBADO', semanas: wCount };
               } else if (tipoDoc === 'PAC_PRACTICO') {
                 c.docs.pacPractico = { state: 'COMPLETO', estado: 'APROBADO', guias: (report ? (report.totalSesiones || 20) : 12) };
               } else {

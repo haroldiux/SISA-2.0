@@ -287,6 +287,10 @@ public class ScuGetPacByCarreraCmd {
             try {
                 for (ProgramaAnalitico prog : this.programaAnaliticoRepository.findAll()) {
                     int units = prog.getUnidades() != null ? prog.getUnidades().size() : 0;
+                    String directCodKey = normKey(prog.getMateriaCodigo());
+                    if (!directCodKey.isEmpty()) idx.progByCodigo.merge(directCodKey, units, Math::max);
+                    String directNomKey = normKey(prog.getMateriaNombre());
+                    if (!directNomKey.isEmpty()) idx.progByNombre.merge(directNomKey, units, Math::max);
                     AsignacionDocente paAsig = prog.getAsignacion();
                     if (paAsig != null) {
                         if (paAsig.getId() != null) {

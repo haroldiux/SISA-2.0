@@ -182,19 +182,31 @@ public class CurricularIngestaController {
                 ScuProgramaAnaliticoRequest parsedReq = this.pdfParser.isPdf(fileBytes, filename)
                         ? this.pdfParser.parsePdf(fileBytes, asignacionId)
                         : this.docxParser.parseDocx(new ByteArrayInputStream(fileBytes), asignacionId);
+                if ((parsedReq.getCodigoAsignatura() == null || parsedReq.getCodigoAsignatura().isBlank()) && codigoEsperado != null && !codigoEsperado.isBlank()) {
+                    parsedReq.setCodigoAsignatura(codigoEsperado.trim());
+                }
+                if ((parsedReq.getNombreAsignatura() == null || parsedReq.getNombreAsignatura().isBlank()) && materiaEsperada != null && !materiaEsperada.isBlank()) {
+                    parsedReq.setNombreAsignatura(materiaEsperada.trim());
+                }
                 this.saveProgramaCmd.execute(parsedReq);
-                log.info("Programa Analitico persistido oficialmente para asignacionId {}", asignacionId);
+                log.info("Programa Analitico persistido oficialmente para asignacionId {} (codigo={})", asignacionId, parsedReq.getCodigoAsignatura());
             } else if ("PAC_TEORICO".equalsIgnoreCase(tipoDoc) || "DOC2".equalsIgnoreCase(tipoDoc) || "CRONOGRAMA".equalsIgnoreCase(tipoDoc) || "MATRIZ7".equalsIgnoreCase(tipoDoc) || "PAC_GENERAL".equalsIgnoreCase(tipoDoc)) {
                 ScuPacRequest parsedPac = this.pacExcelParser.parsePac(new ByteArrayInputStream(fileBytes), asignacionId);
+                if ((parsedPac.getCodigoAsignatura() == null || parsedPac.getCodigoAsignatura().isBlank()) && codigoEsperado != null && !codigoEsperado.isBlank()) {
+                    parsedPac.setCodigoAsignatura(codigoEsperado.trim());
+                }
                 this.savePacCmd.execute(parsedPac);
-                log.info("Cronograma Matriz 7 persistido oficialmente para asignacionId {}", asignacionId);
+                log.info("Cronograma Matriz 7 persistido oficialmente para asignacionId {} (codigo={})", asignacionId, parsedPac.getCodigoAsignatura());
             } else if ("PAC_PRACTICO".equalsIgnoreCase(tipoDoc) || "DOC3".equalsIgnoreCase(tipoDoc)) {
                 ScuPacDto dto = this.pacPracticoParser.parse(new ByteArrayInputStream(fileBytes), file.getOriginalFilename());
                 ScuPacRequest parsedPac = new ScuPacRequest(dto);
                 parsedPac.setAsignacionId(asignacionId);
                 parsedPac.setPacType("PRACTICO");
+                if ((parsedPac.getCodigoAsignatura() == null || parsedPac.getCodigoAsignatura().isBlank()) && codigoEsperado != null && !codigoEsperado.isBlank()) {
+                    parsedPac.setCodigoAsignatura(codigoEsperado.trim());
+                }
                 this.savePacCmd.execute(parsedPac);
-                log.info("PAC Practico persistido oficialmente para asignacionId {}", asignacionId);
+                log.info("PAC Practico persistido oficialmente para asignacionId {} (codigo={})", asignacionId, parsedPac.getCodigoAsignatura());
             } else if ("PLAN_TEORICO".equalsIgnoreCase(tipoDoc) || "PLAN_PRACTICO".equalsIgnoreCase(tipoDoc) || "PLAN_TEORICO_PRACTICO".equalsIgnoreCase(tipoDoc) || "PLAN_CLASE".equalsIgnoreCase(tipoDoc) || "PLANES".equalsIgnoreCase(tipoDoc)) {
                 try {
                     List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), asignacionId);

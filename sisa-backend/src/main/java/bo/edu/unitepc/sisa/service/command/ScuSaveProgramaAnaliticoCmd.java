@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -44,16 +45,50 @@ public class ScuSaveProgramaAnaliticoCmd {
 
     @Transactional
     public ScuProgramaAnaliticoResponse execute(ScuProgramaAnaliticoRequest request) {
-        AsignacionDocente asignacion = this.asignacionRepository.findById(request.getAsignacionId())
-                .orElseThrow(() -> new ScuException("ASIGNACION_NOT_FOUND", "Asignación docente no encontrada", HttpStatus.NOT_FOUND));
+        AsignacionDocente asignacion = null;
+        if (request.getAsignacionId() != null) {
+            asignacion = this.asignacionRepository.findById(request.getAsignacionId()).orElse(null);
+        }
 
-        ProgramaAnalitico programa = this.programaRepository.findByAsignacionId(asignacion.getId())
-                .orElse(new ProgramaAnalitico());
+        String matCode = hasText(request.getCodigoAsignatura())
+                ? request.getCodigoAsignatura().trim().toUpperCase()
+                : (asignacion != null && asignacion.getAsignatura() != null && hasText(asignacion.getAsignatura().getCodigo())
+                        ? asignacion.getAsignatura().getCodigo().trim().toUpperCase()
+                        : null);
+        String matName = hasText(request.getNombreAsignatura())
+                ? request.getNombreAsignatura().trim()
+                : (asignacion != null && asignacion.getAsignatura() != null ? asignacion.getAsignatura().getNombre() : null);
+
+        if (asignacion == null && matCode == null) {
+            throw new ScuException("ASIGNACION_NOT_FOUND", "Asignación o código de asignatura requerido", HttpStatus.NOT_FOUND);
+        }
+
+        Optional<ProgramaAnalitico> existingOpt = Optional.empty();
+        if (asignacion != null) {
+            existingOpt = this.programaRepository.findByAsignacionId(asignacion.getId());
+        }
+        if (existingOpt.isEmpty() && matCode != null) {
+            existingOpt = this.programaRepository.findFirstByMateriaCodigoIgnoreCaseOrderByActualizadoEnDesc(matCode);
+        }
+
+        ProgramaAnalitico programa = existingOpt.orElse(new ProgramaAnalitico());
 
         programa.setAsignacion(asignacion);
-        programa.setCaracterizacion(request.getCaracterizacion());
-        programa.setMacroCompetencia(request.getMacroCompetencia());
-        programa.setSistemaEvaluacion(request.getSistemaEvaluacion());
+        if (matCode != null) {
+            programa.setMateriaCodigo(matCode);
+        }
+        if (hasText(matName)) {
+            programa.setMateriaNombre(matName);
+        }
+        programa.setCaracterizacion(hasText(request.getCaracterizacion())
+                ? request.getCaracterizacion().trim()
+                : "Asignatura fundamental para el perfil profesional del egresado");
+        programa.setMacroCompetencia(hasText(request.getMacroCompetencia())
+                ? request.getMacroCompetencia().trim()
+                : "Aplica principios y metodologías para la resolución de problemas");
+        programa.setSistemaEvaluacion(hasText(request.getSistemaEvaluacion())
+                ? request.getSistemaEvaluacion().trim()
+                : "Evaluación continua diagnóstica, formativa y sumativa por competencias");
         programa.setEstado(EstadoPlanificacion.BORRADOR);
         programa.setActualizadoEn(OffsetDateTime.now());
 
@@ -97,6 +132,10 @@ public class ScuSaveProgramaAnaliticoCmd {
         return this._mapToResponse(saved);
     }
 
+    private static boolean hasText(String s) {
+        return s != null && !s.trim().isEmpty();
+    }
+
     private ScuProgramaAnaliticoResponse _mapToResponse(ProgramaAnalitico p) {
         List<ScuUnidadAprendizajeDto> uDtos = p.getUnidades().stream()
                 .map(u -> new ScuUnidadAprendizajeDto(
@@ -113,7 +152,7 @@ public class ScuSaveProgramaAnaliticoCmd {
 
         return ScuProgramaAnaliticoResponse.builder()
                 .id(p.getId())
-                .asignacionId(p.getAsignacion().getId())
+                .asignacionId(p.getAsignacion() != null ? p.getAsignacion().getId() : null)
                 .estado(p.getEstado())
                 .caracterizacion(p.getCaracterizacion())
                 .macroCompetencia(p.getMacroCompetencia())

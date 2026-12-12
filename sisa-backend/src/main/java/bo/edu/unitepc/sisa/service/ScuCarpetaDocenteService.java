@@ -119,6 +119,12 @@ public class ScuCarpetaDocenteService {
             if (opt.isPresent()) return opt.get();
         }
         for (ProgramaAnalitico pa : this.programaAnaliticoRepository.findAll()) {
+            String directCod = norm(pa.getMateriaCodigo());
+            String directNom = norm(pa.getMateriaNombre());
+            if ((!targetCod.isEmpty() && targetCod.equals(directCod))
+                    || (!targetNom.isEmpty() && targetNom.equals(directNom))) {
+                return pa;
+            }
             AsignacionDocente asig = pa.getAsignacion();
             if (asig == null || asig.getAsignatura() == null) continue;
             String aCod = norm(asig.getAsignatura().getCodigo());
@@ -137,8 +143,8 @@ public class ScuCarpetaDocenteService {
         Asignatura mat = asig != null ? asig.getAsignatura() : null;
         m.put("id", p.getId());
         m.put("asignacionId", asig != null ? asig.getId() : null);
-        m.put("codigoAsignatura", mat != null ? mat.getCodigo() : null);
-        m.put("nombreAsignatura", mat != null ? mat.getNombre() : null);
+        m.put("codigoAsignatura", mat != null ? mat.getCodigo() : p.getMateriaCodigo());
+        m.put("nombreAsignatura", mat != null ? mat.getNombre() : p.getMateriaNombre());
         m.put("semestre", mat != null ? mat.getSemestre() : null);
         m.put("estado", p.getEstado() != null ? p.getEstado().name() : "APROBADO");
         m.put("caracterizacion", p.getCaracterizacion());

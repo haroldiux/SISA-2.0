@@ -17,4 +17,6 @@ public interface ProgramaAnaliticoRepository
         extends JpaRepository<ProgramaAnalitico, Long>, JpaSpecificationExecutor<ProgramaAnalitico> {
 
     Optional<ProgramaAnalitico> findByAsignacionId(Long asignacionId);
+
+    Optional<ProgramaAnalitico> findFirstByMateriaCodigoIgnoreCaseOrderByActualizadoEnDesc(String materiaCodigo);
 }

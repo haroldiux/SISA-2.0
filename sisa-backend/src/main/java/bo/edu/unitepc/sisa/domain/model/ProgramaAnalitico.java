@@ -27,8 +27,20 @@ public class ProgramaAnalitico {
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "asignacion_id", nullable = false, unique = true)
+    @JoinColumn(name = "asignacion_id", nullable = true, unique = true)
     private AsignacionDocente asignacion;
+
+    @Column(name = "materia_codigo", length = 60)
+    private String materiaCodigo;
+
+    @Column(name = "materia_nombre", length = 255)
+    private String materiaNombre;
+
+    @Column(name = "docente_ci", length = 60)
+    private String docenteCi;
+
+    @Column(name = "carrera_codigo", length = 60)
+    private String carreraCodigo;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
