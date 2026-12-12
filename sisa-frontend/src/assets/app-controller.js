@@ -12638,27 +12638,50 @@ document.addEventListener('change', (e) => {
     const previewEl = document.getElementById('linter-preview-content');
     if (previewEl) {
       if (tipoDoc === 'PROGRAMA_ANALITICO') {
+        const rc = report.resumenContenido || {};
+        const unidadesList = Array.isArray(rc.unidades) ? rc.unidades : [];
+        const biblioList = Array.isArray(rc.bibliografia) ? rc.bibliografia : [];
+        const totalUnidades = report.totalUnidades ?? report.totalUnidadesDetectadas ?? unidadesList.length;
+        const totalTemas = report.totalTemas ?? report.totalTemasDetectados ?? unidadesList.reduce((acc, u) => acc + ((u.temas && u.temas.length) || 0), 0);
+        const hasApaIssue = (report.discrepancias || []).some(d =>
+          d.codigoRegla === 'BIBLIOGRAFIA_FORMATO_APA_NO_ESTANDAR'
+          || d.codigoRegla === 'BIBLIOGRAFIA_VACIA'
+          || d.codigoRegla === 'SECCION_BIBLIOGRAFIA_FALTANTE'
+        );
+        const cumpleApa = (report.cumpleBibliografiaApa === true) || (biblioList.length > 0 && !hasApaIssue);
+        const escapeTxt = (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        const unidadesPreviewHtml = unidadesList.length > 0 ? `
+          <div class="mt-3 p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+            <div class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Unidades y bibliografía extraídas:</div>
+            <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+              ${unidadesList.map(u => `<li class="flex items-center justify-between gap-2"><span><strong>Unidad ${u.numeroUnidad}:</strong> ${escapeTxt(u.titulo)}</span><span class="text-[10.5px] font-mono text-indigo-600 dark:text-indigo-400 flex-shrink-0">${(u.temas && u.temas.length) || 0} temas</span></li>`).join('')}
+            </ul>
+            ${biblioList.length > 0 ? `<div class="pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">${biblioList.length} referencia(s) bibliográfica(s) detectada(s)</div>` : ''}
+          </div>
+        ` : '';
+
         previewEl.innerHTML = `
           <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
             <div class="font-bold text-xs uppercase text-slate-500 tracking-wider">Resumen de Extracción del Programa Analítico:</div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-[#4f39f6]">${report.totalUnidadesDetectadas || 0}</div>
+                <div class="text-lg font-black text-[#4f39f6]">${totalUnidades}</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Unidades de Aprendizaje</div>
               </div>
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-indigo-600">${report.totalTemasDetectados || 0}</div>
+                <div class="text-lg font-black text-indigo-600">${totalTemas}</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Temas / Contenidos</div>
               </div>
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-emerald-600">${report.cumpleBibliografiaApa ? 'Sí' : 'No'}</div>
+                <div class="text-lg font-black ${cumpleApa ? 'text-emerald-600' : 'text-amber-600'}">${cumpleApa ? 'Sí' : 'No'}</div>
                 <div class="text-[10px] font-extrabold uppercase text-slate-400">Norma APA 7ma</div>
               </div>
               <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <div class="text-lg font-black text-slate-700 dark:text-slate-200">${report.totalPuntosEstructurales || 14} / 14</div>
-                <div class="text-[10px] font-extrabold uppercase text-slate-400">Puntos Estructurales</div>
+                <div class="text-lg font-black text-slate-700 dark:text-slate-200">${biblioList.length}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Referencias APA</div>
               </div>
             </div>
+            ${unidadesPreviewHtml}
             ${report.resumenEstructuraExtraida ? `
               <div class="mt-3 p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-mono whitespace-pre-wrap text-slate-600 dark:text-slate-300">
                 ${report.resumenEstructuraExtraida}

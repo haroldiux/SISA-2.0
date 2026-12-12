@@ -717,8 +717,13 @@ public class CurricularLinterService {
             }
         }
         String docTextUpper = fullText.toString().toUpperCase();
+        boolean hasOfficialHeaderTable = !doc.getTables().isEmpty()
+                && (docTextUpper.contains("CÓDIGO") || docTextUpper.contains("CODIGO") || docTextUpper.contains("ASIGNATURA"));
+        boolean isOfficialTwoPageTemplate = hasOfficialHeaderTable
+                && docTextUpper.contains("UNIDAD")
+                && docTextUpper.contains("BIBLIOGRAF");
 
-        if (!docTextUpper.contains("CARACTERIZACI") && !docTextUpper.contains("FUNDAMENTACI")) {
+        if (!isOfficialTwoPageTemplate && !docTextUpper.contains("CARACTERIZACI") && !docTextUpper.contains("FUNDAMENTACI")) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
                     .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("SECCION_CARACTERIZACION_FALTANTE")
@@ -729,7 +734,7 @@ public class CurricularLinterService {
                     .build());
         }
 
-        if (!docTextUpper.contains("COMPETENCIA")) {
+        if (!isOfficialTwoPageTemplate && !docTextUpper.contains("COMPETENCIA")) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
                     .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("SECCION_COMPETENCIAS_FALTANTE")
