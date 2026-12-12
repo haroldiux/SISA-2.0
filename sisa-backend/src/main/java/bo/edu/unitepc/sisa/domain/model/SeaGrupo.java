@@ -53,10 +53,18 @@ public class SeaGrupo {
     @Column(name = "component_type", length = 10)
     private String componentType;
 
+    @Column(name = "group_link_id", length = 120)
+    private String groupLinkId;
+
+    @Column(name = "is_lead")
+    private Boolean isLead;
+
     public SeaGrupo(String id, String codigoGrupo, String tipoClase, String docenteNombre, String docenteCi, String horario, String aula, String campus, String materiaId) {
         this(id, codigoGrupo, tipoClase, docenteNombre, docenteCi, horario, aula, campus, materiaId,
                 bo.edu.unitepc.sisa.domain.enums.ComponentType.fromGroupCode(codigoGrupo) != null
                         ? bo.edu.unitepc.sisa.domain.enums.ComponentType.fromGroupCode(codigoGrupo).name()
-                        : null);
+                        : null,
+                null,
+                null);
     }
 }

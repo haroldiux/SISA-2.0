@@ -8369,6 +8369,38 @@ document.addEventListener('change', (e) => {
       return m ? m[0] : '01';
     };
 
+    // 1.5 Normalize missing g.schedules from g.schedule string (mirrors SEA/DB horario fallback so clustering, shifts & blocks always work)
+    const expandHorarioFallback = (g) => {
+      if (!g || (Array.isArray(g.schedules) && g.schedules.length > 0)) return;
+      const raw = String(g.schedule || '').trim();
+      if (!raw) return;
+      const dayMap = {
+        LU: 'Lunes', LUN: 'Lunes', LUNES: 'Lunes',
+        MA: 'Martes', MAR: 'Martes', MARTES: 'Martes',
+        MI: 'Miércoles', MIE: 'Miércoles', MIÉ: 'Miércoles', MIERCOLES: 'Miércoles', MIÉRCOLES: 'Miércoles',
+        JU: 'Jueves', JUE: 'Jueves', JUEVES: 'Jueves',
+        VI: 'Viernes', VIE: 'Viernes', VIERNES: 'Viernes',
+        SA: 'Sábado', SAB: 'Sábado', SÁB: 'Sábado', SABADO: 'Sábado', SÁBADO: 'Sábado',
+        DO: 'Domingo', DOM: 'Domingo', DOMINGO: 'Domingo'
+      };
+      const parsed = [];
+      raw.split(/[,;|]+/).forEach(chunk => {
+        const m = chunk.trim().match(/^([A-Za-zÁÉÍÓÚáéíóúÑñ]{2,10})\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/);
+        if (m) {
+          const dRaw = m[1].toUpperCase();
+          parsed.push({
+            day: dayMap[dRaw] || dRaw,
+            startTime: m[2],
+            endTime: m[3],
+            classroom: g.classroom || '',
+            campus: g.campus || ''
+          });
+        }
+      });
+      if (parsed.length > 0) g.schedules = parsed;
+    };
+    rawList.forEach(expandHorarioFallback);
+
     // 2. Cluster groups strictly into Common Subject Offerings according to the SEA
     // Two groups belong to the same Subject Card ONLY IF they are a common offering in the SEA:
     // a) They share physical schedule slots across careers (e.g. Sistemas + Electrónica pasan juntos en la mañana)
@@ -9055,10 +9087,15 @@ document.addEventListener('change', (e) => {
       }
     }
 
+    const commonItemsCount = items.filter(it => it.isCommon).length;
+    const exclusiveItemsCount = items.length - commonItemsCount;
+
     const summaryBadgeEl = document.getElementById('docente-summary-badge');
     if (summaryBadgeEl) {
       if (isAuditMode) {
         summaryBadgeEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300 font-bold"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> ${totalWeeklyHours} Hrs / Semana • Asignatura en Auditoría • ${targetItem.allGroupsCodes || ''}</span>`;
+      } else if (commonItemsCount > 0) {
+        summaryBadgeEl.textContent = `${totalWeeklyHours} Hrs / Semana • ${commonItemsCount} ${commonItemsCount === 1 ? 'Común' : 'Comunes'} • ${exclusiveItemsCount} ${exclusiveItemsCount === 1 ? 'Exclusiva' : 'Exclusivas'} (${rawList.length} Grupos · ${uniqueCarreras.length} Carreras)`;
       } else {
         summaryBadgeEl.textContent = `${totalWeeklyHours} Hrs / Semana • ${items.length} Materias • ${rawList.length} Grupos a Cargo (${uniqueCarreras.length} Carreras)`;
       }
@@ -9074,9 +9111,8 @@ document.addEventListener('change', (e) => {
       sidebarHoursEl.textContent = isAuditMode ? `1 Materia en Auditoría • ${totalWeeklyHours}h` : `${items.length} Materias • ${totalWeeklyHours}h`;
     }
 
-    // 1. Build Grouped Subject Cards (Grouped by normalized subject name) & Sidebar HTML
+    // 1. Build Subject Cards (Grouped by Materias Comunes vs Exclusivas) & Sidebar HTML
     let cardsHtml = '';
-    const groupedByName = new Map();
     let sidebarHtml = `
       <div class="flex items-center justify-between px-2">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">${isAuditMode ? 'Asignatura en Auditoría' : 'Mis Asignaturas Asignadas'}</span>
@@ -9134,20 +9170,6 @@ document.addEventListener('change', (e) => {
         isNight: item.isNight
       };
 
-      const normGroupKey = String(item.primaryName || item.name || 'ASIGNATURA')
-        .trim()
-        .toUpperCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\s+/g, ' ');
-      if (!groupedByName.has(normGroupKey)) {
-        groupedByName.set(normGroupKey, {
-          title: item.primaryName || item.name || 'Asignatura',
-          items: []
-        });
-      }
-      groupedByName.get(normGroupKey).items.push(item);
-
       // HTML for Sidebar Button
       sidebarHtml += `
         <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] overflow-hidden mb-2">
@@ -9174,61 +9196,84 @@ document.addEventListener('change', (e) => {
       `;
     });
 
-    groupedByName.forEach((grp) => {
-      const grpTotalHours = grp.items.reduce((acc, it) => acc + (it.totalHours || 0), 0);
-      const grpTotalSessions = grp.items.reduce((acc, it) => acc + (it.totalPhysicalSessions || 0), 0);
-      const spanClass = (isAuditMode || grp.items.length > 1) ? 'lg:col-span-2' : '';
+    const renderSubjectRowHtml = (item) => {
+      const mKey = item.key;
+      const shiftText = item.isNight ? 'Nocturno' : (item.shiftLabel === 'Turno Tarde' ? 'Tarde' : 'Mañana');
+      const shiftPillCls = item.isNight
+        ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'
+        : (item.shiftLabel === 'Turno Tarde' ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]');
+      const groupParts = [];
+      if (item.teoDisplayCodes) groupParts.push(`Teo: ${item.teoDisplayCodes}`);
+      if (item.pracDisplayCodes) groupParts.push(`Prác: ${item.pracDisplayCodes}`);
+      const groupsSummary = groupParts.join(' · ');
+      const roomsParts = [];
+      if (item.teoRoomsStr && item.teoRoomsStr !== 'N/A' && item.teoRoomsStr !== 'Aula Asignada') roomsParts.push(`Teo: ${item.teoRoomsStr}`);
+      if (item.pracRoomsStr && item.pracRoomsStr !== 'N/A' && item.pracRoomsStr !== 'Laboratorio') roomsParts.push(`Prác: ${item.pracRoomsStr}`);
+      const roomsSummary = roomsParts.length > 0 ? `${item.campusesStr} (${roomsParts.join(' / ')})` : item.campusesStr;
+      const blockCount = Array.isArray(item.groupedSchedules) ? item.groupedSchedules.length : 0;
 
-      const rowsHtml = grp.items.map((item) => {
-        const mKey = item.key;
-        const shiftText = item.isNight ? 'Nocturno' : (item.shiftLabel === 'Turno Tarde' ? 'Tarde' : 'Mañana');
-        const shiftPillCls = item.isNight
-          ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'
-          : (item.shiftLabel === 'Turno Tarde' ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]');
-        const groupParts = [];
-        if (item.teoDisplayCodes) groupParts.push(`Teo: ${item.teoDisplayCodes}`);
-        if (item.pracDisplayCodes) groupParts.push(`Prác: ${item.pracDisplayCodes}`);
-        const groupsSummary = groupParts.join(' · ');
-        const roomsParts = [];
-        if (item.teoRoomsStr && item.teoRoomsStr !== 'N/A') roomsParts.push(`Teo: ${item.teoRoomsStr}`);
-        if (item.pracRoomsStr && item.pracRoomsStr !== 'N/A') roomsParts.push(`Prác: ${item.pracRoomsStr}`);
-        const roomsSummary = roomsParts.length > 0 ? `${item.campusesStr} (${roomsParts.join(' / ')})` : item.campusesStr;
-
-        return `
-          <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}'); if ((window.__DOCENTE_ITEMS__ || []).length > 2) window.toggleDocenteSubjectsGrid(false);" class="doc-materia-card px-3.5 py-2.5 bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex-shrink-0">${item.code}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)]'} truncate max-w-[220px]">
-                ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (${item.leadTag}): ${item.allCarrerasTags}` : item.allCarrerasTags)}
-              </span>
-              <span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold ${shiftPillCls} flex-shrink-0">${shiftText}</span>
-              ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
-              ${groupsSummary ? `<span class="text-[10.5px] font-mono text-[var(--sp-ink-2)]">${groupsSummary}</span>` : ''}
-              <span class="text-[10px] text-[var(--sp-ink-3)] truncate max-w-[260px]" title="${roomsSummary}">· ${roomsSummary}</span>
-            </div>
-            <div class="flex items-center gap-2.5 flex-shrink-0">
-              <span class="text-[10px] font-medium text-[var(--sp-ink-3)] whitespace-nowrap">${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'Comisión' : 'Comisiones'} · ${item.totalHours}h</span>
-              <span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1 whitespace-nowrap">Seleccionar →</span>
-            </div>
+      return `
+        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}'); if ((window.__DOCENTE_ITEMS__ || []).length > 2) window.toggleDocenteSubjectsGrid(false);" class="doc-materia-card px-3.5 py-2.5 bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            ${item.isCommon
+              ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] flex-shrink-0 inline-flex items-center gap-1"><i data-lucide="layers" class="w-3 h-3"></i> COMÚN</span>`
+              : ''}
+            <span class="font-bold text-xs text-[var(--sp-ink)]">${item.name}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex-shrink-0">${item.code}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] truncate max-w-[260px]" title="${item.isCommon ? 'Líder: ' + item.leadTag : item.allCarrerasTags}">
+              ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `Líder ${item.leadTag} · ${item.allCarrerasTags}` : item.allCarrerasTags)}
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold ${shiftPillCls} flex-shrink-0">${shiftText}</span>
+            ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
+            ${groupsSummary ? `<span class="text-[10.5px] font-mono text-[var(--sp-ink-2)]">${groupsSummary}</span>` : ''}
+            <span class="text-[10px] text-[var(--sp-ink-3)] truncate max-w-[260px]" title="${roomsSummary}">· ${roomsSummary}</span>
           </div>
-        `;
-      }).join('');
-
-      cardsHtml += `
-        <div class="${spanClass} rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] overflow-hidden min-w-0">
-          <div class="px-3.5 py-2 bg-[var(--sp-surface-2)] border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <i data-lucide="book-open" class="w-3.5 h-3.5 text-[var(--sp-purple)] flex-shrink-0"></i>
-              <span class="text-xs font-bold text-[var(--sp-ink)] truncate">${grp.title}</span>
-            </div>
-            <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${grp.items.length} ${grp.items.length === 1 ? 'carrera/bloque' : 'carreras/bloques'} · ${grpTotalSessions} ${grpTotalSessions === 1 ? 'comisión' : 'comisiones'} · ${grpTotalHours}h</span>
-          </div>
-          <div class="divide-y divide-[var(--sp-border)]">
-            ${rowsHtml}
+          <div class="flex items-center gap-2.5 flex-shrink-0">
+            <span class="text-[10px] font-medium text-[var(--sp-ink-3)] whitespace-nowrap">${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'comisión' : 'comisiones'} · ${item.totalHours}h · ${blockCount} ${blockCount === 1 ? 'bloque' : 'bloques'}</span>
+            <span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1 whitespace-nowrap">Seleccionar →</span>
           </div>
         </div>
       `;
-    });
+    };
+
+    const commonItems = items.filter(it => it.isCommon);
+    const exclusiveItems = items.filter(it => !it.isCommon);
+
+    if (commonItems.length > 0) {
+      const commonHrs = commonItems.reduce((acc, it) => acc + (it.totalHours || 0), 0);
+      cardsHtml += `
+        <div class="col-span-full rounded-xl border border-[var(--sp-border)] border-l-[3px] border-l-[var(--sp-warning)] bg-[var(--sp-surface)] overflow-hidden min-w-0">
+          <div class="px-3.5 py-2 bg-[var(--sp-surface-2)] border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-[var(--sp-warning)] flex-shrink-0"></i>
+              <span class="text-xs font-bold text-[var(--sp-ink)]">Materias Comunes (Compartidas entre Carreras · SEA)</span>
+            </div>
+            <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${commonItems.length} ${commonItems.length === 1 ? 'cátedra común' : 'cátedras comunes'} · ${commonHrs}h</span>
+          </div>
+          <div class="divide-y divide-[var(--sp-border)]">
+            ${commonItems.map(renderSubjectRowHtml).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (exclusiveItems.length > 0) {
+      const exclHrs = exclusiveItems.reduce((acc, it) => acc + (it.totalHours || 0), 0);
+      cardsHtml += `
+        <div class="col-span-full rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] overflow-hidden min-w-0">
+          <div class="px-3.5 py-2 bg-[var(--sp-surface-2)] border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="book-open" class="w-3.5 h-3.5 text-[var(--sp-purple)] flex-shrink-0"></i>
+              <span class="text-xs font-bold text-[var(--sp-ink)]">${commonItems.length > 0 ? 'Materias Exclusivas por Carrera' : 'Asignaturas Asignadas'}</span>
+            </div>
+            <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${exclusiveItems.length} ${exclusiveItems.length === 1 ? 'asignatura' : 'asignaturas'} · ${exclHrs}h</span>
+          </div>
+          <div class="divide-y divide-[var(--sp-border)]">
+            ${exclusiveItems.map(renderSubjectRowHtml).join('')}
+          </div>
+        </div>
+      `;
+    }
 
     if (cardsGrid) cardsGrid.innerHTML = cardsHtml;
     if (sidebarContainer) sidebarContainer.innerHTML = sidebarHtml;

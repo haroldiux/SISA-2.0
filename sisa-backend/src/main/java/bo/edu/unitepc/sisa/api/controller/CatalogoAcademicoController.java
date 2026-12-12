@@ -435,9 +435,9 @@ public class CatalogoAcademicoController {
                             sc != null ? sc.getCodigo() : null,
                             mat != null ? (mat.getSyllabusCourseId() != null ? mat.getSyllabusCourseId() : mat.getId()) : g.getMateriaId(),
                             null,
-                            Collections.emptyList(),
-                            null,
-                            null,
+                            parseHorarioToSlots(g.getHorario(), g.getAula(), g.getCampus()),
+                            g.getGroupLinkId(),
+                            g.getIsLead(),
                             sc != null ? sc.getId() : null,
                             branchOfficeId
                     );
@@ -1058,6 +1058,8 @@ public class CatalogoAcademicoController {
                     if (dto.campus() != null) g.setCampus(dto.campus());
                     if (dto.syllabusCourseId() != null) g.setMateriaId(dto.syllabusCourseId());
                 }
+                if (dto.groupLinkId() != null) g.setGroupLinkId(dto.groupLinkId());
+                if (dto.isLead() != null) g.setIsLead(dto.isLead());
                 gruposToSave.put(dto.id(), g);
             }
             if (!gruposToSave.isEmpty()) {
@@ -1066,5 +1068,25 @@ public class CatalogoAcademicoController {
         } catch (Exception e) {
             log.warn("Could not sync remote groups to local cache: {}", e.getMessage());
         }
+    }
+
+    private static final java.util.regex.Pattern HORARIO_SLOT_PATTERN = java.util.regex.Pattern.compile(
+            "([A-Za-zÁÉÍÓÚáéíóúÑñ]{2,10})\\s+(\\d{1,2}:\\d{2})\\s*[-–]\\s*(\\d{1,2}:\\d{2})");
+
+    private List<ScheduleSlotDto> parseHorarioToSlots(String horario, String classroom, String campus) {
+        if (horario == null || horario.isBlank()) {
+            return Collections.emptyList();
+        }
+        List<ScheduleSlotDto> slots = new ArrayList<>();
+        for (String chunk : horario.split("[,;|]+")) {
+            java.util.regex.Matcher m = HORARIO_SLOT_PATTERN.matcher(chunk.trim());
+            while (m.find()) {
+                String day = m.group(1).trim().toUpperCase();
+                String start = m.group(2).trim();
+                String end = m.group(3).trim();
+                slots.add(new ScheduleSlotDto(day, start, end, classroom, campus));
+            }
+        }
+        return slots;
     }
 }
