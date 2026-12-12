@@ -1133,10 +1133,17 @@
           hasPA: false,
           hasPL: false,
           hasPS: false,
+          hasPR: false,
           hasPractice: false,
           hasLabOrSim: false,
+          matrixType: 'TA',
+          reqPacGral: true,
+          reqPacPractico: false,
+          reqPlanTP: true,
+          reqPlanTeo: false,
+          reqPlanPrac: false,
           requiredPac: ['GRAL'],
-          requiredPlan: ['TEORICO'],
+          requiredPlan: ['TEORICO_PRACTICO'],
           summary: 'TA (Teoría)',
           primaryType: 'TA'
         };
@@ -1154,7 +1161,7 @@
           typeStr = String(g.classType || '').toUpperCase();
         }
 
-        // Check explicit classType or prefixes (TA, PA, PL, PS)
+        // Check explicit classType or prefixes (TA, PA, PL, PS, PR)
         if (typeStr === 'TA' || codeStr.startsWith('TA') || typeStr.includes('TEO')) {
           detected.add('TA');
         }
@@ -1167,14 +1174,18 @@
         if (typeStr === 'PS' || codeStr.startsWith('PS') || typeStr.includes('SIM')) {
           detected.add('PS');
         }
+        if (typeStr === 'PR' || codeStr.startsWith('PR') || typeStr.includes('ROT')) {
+          detected.add('PR');
+        }
 
-        // Tokenized fallback checks (e.g. "SIS-213-TA-01", "MED-PL-02")
+        // Tokenized fallback checks (e.g. "SIS-213-TA-01", "MED-PL-02", "MED-PR-01")
         const parts = codeStr.split(/[-_\s/]+/);
         parts.forEach(p => {
           if (p === 'TA') detected.add('TA');
           else if (p === 'PA') detected.add('PA');
           else if (p === 'PL') detected.add('PL');
           else if (p === 'PS') detected.add('PS');
+          else if (p === 'PR') detected.add('PR');
         });
       });
 
@@ -1182,37 +1193,75 @@
         detected.add('TA');
       }
 
-      const order = { 'TA': 1, 'PA': 2, 'PL': 3, 'PS': 4 };
+      const order = { 'TA': 1, 'PA': 2, 'PL': 3, 'PS': 4, 'PR': 5 };
       const sortedTypes = Array.from(detected).sort((a, b) => (order[a] || 99) - (order[b] || 99));
 
       const hasTA = detected.has('TA');
       const hasPA = detected.has('PA');
       const hasPL = detected.has('PL');
       const hasPS = detected.has('PS');
+      const hasPR = detected.has('PR');
       const hasLabOrSim = hasPL || hasPS;
-      const hasPractice = hasPA || hasPL || hasPS;
+      const hasPractice = hasPA || hasPL || hasPS || hasPR;
 
-      // UNITEPC Document Assignment Matrix:
-      // Scenario 1: TA + PA (Same teacher) -> PAC GRAL, Plan TEORICO-PRACTICO
-      // Scenario 2: TA + (PL or PS) -> PAC GRAL + PAC PRACTICO, Plan TEORICO + Plan PRACTICO
-      // Scenario 3: TA only -> PAC GRAL, Plan TEORICO
-      // Scenario 4 & 5: Practice only (PA, PL, or PS) -> PAC PRACTICO, Plan PRACTICO
+      // Official UNITEPC Document Matrix (PAC Simulación & PAC Rotación map to PAC Práctico):
+      // - TA+PA         -> PAC GRAL + Plan TEORICO-PRACTICO
+      // - TA+PL / TA+PS -> PAC GRAL + PAC PRACTICO + Plan TEORIA + Plan PRACTICO
+      // - TA+PR         -> PAC GRAL + PAC PRACTICO
+      // - TA            -> PAC GRAL + Plan TEORICO-PRACTICO
+      // - SOLO PRACTICO -> PAC PRACTICO + Plan PRACTICO
+      let matrixType = 'TA';
+      let reqPacGral = true;
+      let reqPacPractico = false;
+      let reqPlanTP = true;
+      let reqPlanTeo = false;
+      let reqPlanPrac = false;
       let requiredPac = ['GRAL'];
       let requiredPlan = ['TEORICO_PRACTICO'];
 
-      if (hasTA && hasPA && !hasLabOrSim) {
-        requiredPac = ['GRAL'];
-        requiredPlan = ['TEORICO_PRACTICO'];
-      } else if (hasTA && hasLabOrSim) {
-        requiredPac = ['GRAL', 'PRACTICO'];
-        requiredPlan = ['TEORICO', 'PRACTICO'];
-      } else if (hasTA && !hasPractice) {
-        requiredPac = ['GRAL'];
-        requiredPlan = ['TEORICO'];
-      } else if (!hasTA && hasPractice) {
+      if (!hasTA && hasPractice) {
+        matrixType = 'SOLO PRÁCTICO';
+        reqPacGral = false;
+        reqPacPractico = true;
+        reqPlanTP = false;
+        reqPlanTeo = false;
+        reqPlanPrac = true;
         requiredPac = ['PRACTICO'];
         requiredPlan = ['PRACTICO'];
+      } else if (hasTA && hasLabOrSim) {
+        matrixType = hasPL ? 'TA+PL' : 'TA+PS';
+        reqPacGral = true;
+        reqPacPractico = true;
+        reqPlanTP = false;
+        reqPlanTeo = true;
+        reqPlanPrac = true;
+        requiredPac = ['GRAL', 'PRACTICO'];
+        requiredPlan = ['TEORICO', 'PRACTICO'];
+      } else if (hasTA && hasPR) {
+        matrixType = 'TA+PR';
+        reqPacGral = true;
+        reqPacPractico = true;
+        reqPlanTP = false;
+        reqPlanTeo = false;
+        reqPlanPrac = false;
+        requiredPac = ['GRAL', 'PRACTICO'];
+        requiredPlan = [];
+      } else if (hasTA && hasPA) {
+        matrixType = 'TA+PA';
+        reqPacGral = true;
+        reqPacPractico = false;
+        reqPlanTP = true;
+        reqPlanTeo = false;
+        reqPlanPrac = false;
+        requiredPac = ['GRAL'];
+        requiredPlan = ['TEORICO_PRACTICO'];
       } else {
+        matrixType = 'TA';
+        reqPacGral = true;
+        reqPacPractico = false;
+        reqPlanTP = true;
+        reqPlanTeo = false;
+        reqPlanPrac = false;
         requiredPac = ['GRAL'];
         requiredPlan = ['TEORICO_PRACTICO'];
       }
@@ -1223,8 +1272,15 @@
         hasPA: hasPA,
         hasPL: hasPL,
         hasPS: hasPS,
+        hasPR: hasPR,
         hasPractice: hasPractice,
         hasLabOrSim: hasLabOrSim,
+        matrixType: matrixType,
+        reqPacGral: reqPacGral,
+        reqPacPractico: reqPacPractico,
+        reqPlanTP: reqPlanTP,
+        reqPlanTeo: reqPlanTeo,
+        reqPlanPrac: reqPlanPrac,
         requiredPac: requiredPac,
         requiredPlan: requiredPlan,
         primaryType: sortedTypes[0] || 'TA',
@@ -1236,13 +1292,13 @@
     window.evaluateTeacherComponentModality = function(groups) {
       const comp = (typeof window.detectComponentTypes === 'function')
         ? window.detectComponentTypes(groups || [])
-        : { hasTA: true, hasPractice: false };
+        : { reqPacGral: true, reqPacPractico: false, hasTA: true, hasPractice: false };
 
-      if (comp.hasTA && !comp.hasPractice) {
+      if (comp.reqPacGral && !comp.reqPacPractico) {
         return 'TEORICO_ONLY';
-      } else if (!comp.hasTA && comp.hasPractice) {
+      } else if (!comp.reqPacGral && comp.reqPacPractico) {
         return 'PRACTICO_ONLY';
-      } else if (comp.hasTA && comp.hasPractice) {
+      } else if (comp.reqPacGral && comp.reqPacPractico) {
         return 'DUAL_MODALITY';
       }
       return 'TEORICO_ONLY';
@@ -1250,7 +1306,7 @@
     window.activeTeacherModalityMode = 'TEORICO_ONLY';
 
     // ── TASK 5.5: VISUAL BADGES WITH OFFICIAL SEA DESIGN TOKENS ───────────────
-    // TA: #7B47B8 ($sp-purple), PA: #1F9FAD ($sp-teal), PL: #0284C7 ($sp-blue), PS: #D97706 ($sp-amber)
+    // TA: #7B47B8 ($sp-purple), PA: #1F9FAD ($sp-teal), PL: #0284C7 ($sp-blue), PS/PR: #D97706 ($sp-amber)
     window.renderComponentBadge = function(type, small = false, active = false) {
       const t = String(type || 'TA').toUpperCase();
       const config = {
@@ -1278,7 +1334,14 @@
         'PS': {
           code: 'PS',
           label: 'Simulación',
-          fullLabel: 'Práctica de Simulación',
+          fullLabel: 'Práctica de Simulación (usa PAC Práctico)',
+          classToken: 'badge-ps',
+          color: '#D97706'
+        },
+        'PR': {
+          code: 'PR',
+          label: 'Rotación',
+          fullLabel: 'Práctica de Rotación (usa PAC Práctico)',
           classToken: 'badge-ps',
           color: '#D97706'
         }
@@ -10701,14 +10764,14 @@ document.addEventListener('change', (e) => {
         modality = 'PRACTICA_PURA';
       }
       // 2. Component inspection from active academic groups
-      else if (compInfo && compInfo.hasTA && (compInfo.hasLabOrSim || (compInfo.hasPractice && compInfo.hasPL))) {
+      else if (compInfo && compInfo.hasTA && (compInfo.hasLabOrSim || compInfo.hasPR || (compInfo.hasPractice && compInfo.hasPL))) {
         modality = 'TEORICO_PRACTICA';
       }
       else if (compInfo && !compInfo.hasTA && compInfo.hasPractice) {
         modality = 'PRACTICA_PURA';
       }
-      else if (compInfo && compInfo.hasTA && !compInfo.hasLabOrSim) {
-        // TA only or TA + PA (classroom practice without lab) -> In UNITEPC, PA is taught in classroom, no PAC Práctico
+      else if (compInfo && compInfo.hasTA && !compInfo.hasLabOrSim && !compInfo.hasPR) {
+        // TA only or TA + PA -> PAC General + Plan Teórico-Práctico
         modality = 'TEORICA_PURA';
       }
       // 3. Known laboratory / experimental subjects fallback
@@ -10732,8 +10795,32 @@ document.addEventListener('change', (e) => {
         modality = 'TEORICA_PURA';
       }
 
-      let tieneTeoria = (modality !== 'PRACTICA_PURA');
-      let tienePractica = (modality === 'TEORICO_PRACTICA' || modality === 'PRACTICA_PURA');
+      const resolveDocRequirements = (ci, mod) => {
+        if (mod === 'PRACTICA_PURA' || (ci && !ci.hasTA && ci.hasPractice)) {
+          return { matrixType: 'SOLO PRÁCTICO', reqPacGral: false, reqPacPractico: true, reqPlanTP: false, reqPlanTeo: false, reqPlanPrac: true };
+        }
+        if (ci && ci.hasTA && (ci.hasPL || ci.hasPS)) {
+          return { matrixType: ci.hasPL ? 'TA+PL' : 'TA+PS', reqPacGral: true, reqPacPractico: true, reqPlanTP: false, reqPlanTeo: true, reqPlanPrac: true };
+        }
+        if (ci && ci.hasTA && ci.hasPR) {
+          return { matrixType: 'TA+PR', reqPacGral: true, reqPacPractico: true, reqPlanTP: false, reqPlanTeo: false, reqPlanPrac: false };
+        }
+        if (mod === 'TEORICO_PRACTICA') {
+          return { matrixType: 'TA+PL', reqPacGral: true, reqPacPractico: true, reqPlanTP: false, reqPlanTeo: true, reqPlanPrac: true };
+        }
+        return {
+          matrixType: (ci && ci.hasPA) ? 'TA+PA' : 'TA',
+          reqPacGral: true,
+          reqPacPractico: false,
+          reqPlanTP: true,
+          reqPlanTeo: false,
+          reqPlanPrac: false
+        };
+      };
+
+      let docReqs = resolveDocRequirements(compInfo, modality);
+      let tieneTeoria = docReqs.reqPacGral;
+      let tienePractica = docReqs.reqPacPractico;
 
       // Scan localStorage for REAL saved documents belonging to this specific course
       let hasRealProg = false;
@@ -10881,9 +10968,11 @@ document.addEventListener('change', (e) => {
 
       if (hasRealPacPrac || realPlanesPracCount > 0) {
         tienePractica = true;
+        docReqs.reqPacPractico = true;
       }
       if (hasRealPacTeo || realPlanesTeoCount > 0) {
         tieneTeoria = true;
+        docReqs.reqPacGral = true;
       }
       if (tieneTeoria && tienePractica) {
         modality = 'TEORICO_PRACTICA';
@@ -10964,6 +11053,7 @@ document.addEventListener('change', (e) => {
       course.modality = modality;
       course.tieneTeoria = tieneTeoria;
       course.tienePractica = tienePractica;
+      course.docReqs = docReqs;
       course.docs = {
         analitico: {
           estado: analiticoStatus,
@@ -11306,6 +11396,14 @@ document.addEventListener('change', (e) => {
                   };
 
                   let planCellHtml = '';
+                  const reqs = item.docReqs || {
+                    matrixType: (item.tieneTeoria && item.tienePractica) ? 'TA+PL' : (item.tienePractica ? 'SOLO PRÁCTICO' : 'TA'),
+                    reqPacGral: item.tieneTeoria !== false,
+                    reqPacPractico: item.tienePractica === true,
+                    reqPlanTP: (item.tieneTeoria !== false && item.tienePractica !== true),
+                    reqPlanTeo: (item.tieneTeoria !== false && item.tienePractica === true),
+                    reqPlanPrac: item.tienePractica === true
+                  };
                   if (docTab === 'ANALITICO') {
                     planCellHtml = `
                       <div class="flex items-center justify-between gap-2">
@@ -11313,56 +11411,67 @@ document.addEventListener('change', (e) => {
                         ${window.renderDocStateBadge(d.analitico.state, d.analitico.state === 'VACIO' ? '0 Unid' : `${d.analitico.unidades} Unid`)}
                       </div>`;
                   } else if (docTab === 'PAC') {
-                    planCellHtml = item.modality === 'PRACTICA_PURA'
-                      ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC Teórico</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (Práctica pura)</span></div>`
-                      : `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium text-[var(--sp-ink-2)]">PAC Teórico</span>${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}</div>`;
+                    planCellHtml = !reqs.reqPacGral
+                      ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC General</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (${reqs.matrixType})</span></div>`
+                      : `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium text-[var(--sp-ink-2)]">PAC General</span>${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}</div>`;
                   } else if (docTab === 'PRACTICO') {
-                    planCellHtml = item.modality === 'TEORICA_PURA'
-                      ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC Práctico</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (Teórica pura)</span></div>`
+                    planCellHtml = !reqs.reqPacPractico
+                      ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC Práctico</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (${reqs.matrixType})</span></div>`
                       : `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium text-[var(--sp-ink-2)]">PAC Práctico</span>${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}</div>`;
                   } else if (docTab === 'CLASES') {
-                    planCellHtml = (item.tieneTeoria && item.tienePractica) ? `
-                      <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] p-2 space-y-1.5 min-w-[235px]">
-                        <div class="flex items-center justify-between text-[10.5px] gap-2">
-                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
-                            <span>📅</span> Plan Clase Teórico:
-                          </span>
-                          ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
-                        </div>
-                        <div class="flex items-center justify-between text-[10.5px] gap-2">
-                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
-                            <span>📋</span> Plan Clase Práctico:
-                          </span>
+                    if (!reqs.reqPlanTP && !reqs.reqPlanTeo && !reqs.reqPlanPrac) {
+                      planCellHtml = `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">Planes de Clase</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (${reqs.matrixType})</span></div>`;
+                    } else if (reqs.reqPlanTP) {
+                      planCellHtml = `
+                        <div class="flex items-center justify-between gap-2 min-w-[235px]">
+                          <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Plan Clase Teórico-Práctico</span>
+                          ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
+                        </div>`;
+                    } else if (reqs.reqPlanTeo && reqs.reqPlanPrac) {
+                      planCellHtml = `
+                        <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] p-2 space-y-1.5 min-w-[235px]">
+                          <div class="flex items-center justify-between text-[10.5px] gap-2">
+                            <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                              <span>📅</span> Plan Clase Teoría:
+                            </span>
+                            ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
+                          </div>
+                          <div class="flex items-center justify-between text-[10.5px] gap-2">
+                            <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                              <span>📋</span> Plan Clase Práctico:
+                            </span>
+                            ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
+                          </div>
+                          <div class="pt-1 border-t border-[var(--sp-border)] flex items-center justify-between text-[9.5px] text-[var(--sp-ink-3)]">
+                            <span>Total: ${d.planesClase.completados} de ${d.planesClase.total} Sesiones</span>
+                            <span class="font-bold text-[var(--sp-purple)]">${d.planesClase.pct}%</span>
+                          </div>
+                        </div>`;
+                    } else {
+                      planCellHtml = `
+                        <div class="flex items-center justify-between gap-2 min-w-[210px]">
+                          <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Plan Clase Práctico (${d.planesClase.pct}%)</span>
                           ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
-                        </div>
-                        <div class="pt-1 border-t border-[var(--sp-border)] flex items-center justify-between text-[9.5px] text-[var(--sp-ink-3)]">
-                          <span>Total: ${d.planesClase.completados} de ${d.planesClase.total} Sesiones</span>
-                          <span class="font-bold text-[var(--sp-purple)]">${d.planesClase.pct}%</span>
-                        </div>
-                      </div>
-                    ` : `
-                      <div class="flex items-center justify-between gap-2 min-w-[210px]">
-                        <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">${item.tienePractica ? 'Plan Clase Práctico' : 'Plan Clase Teórico'} (${d.planesClase.pct}%)</span>
-                        ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
-                      </div>`;
+                        </div>`;
+                    }
                   } else {
                     planCellHtml = `
-                      <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] p-2 space-y-1.5 min-w-[235px]">
+                      <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] p-2 space-y-1.5 min-w-[245px]">
                         <div class="flex items-center justify-between text-[10.5px] gap-2">
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                             <span class="text-xs">📑</span> Prog. Analítico:
                           </span>
                           ${window.renderDocStateBadge(d.analitico.state, d.analitico.state === 'VACIO' ? '0 Unid' : `${d.analitico.unidades} Unid`)}
                         </div>
-                        ${item.tieneTeoria ? `
+                        ${reqs.reqPacGral ? `
                         <div class="flex items-center justify-between text-[10.5px] gap-2">
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
-                            <span class="text-xs">📘</span> PAC General / Teórico:
+                            <span class="text-xs">📘</span> PAC General:
                           </span>
                           ${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}
                         </div>
                         ` : ''}
-                        ${item.tienePractica ? `
+                        ${reqs.reqPacPractico ? `
                         <div class="flex items-center justify-between text-[10.5px] gap-2">
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                             <span class="text-xs">🔬</span> PAC Práctico:
@@ -11370,15 +11479,23 @@ document.addEventListener('change', (e) => {
                           ${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}
                         </div>
                         ` : ''}
-                        ${item.tieneTeoria ? `
+                        ${reqs.reqPlanTP ? `
                         <div class="flex items-center justify-between text-[10.5px] gap-2">
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
-                            <span class="text-xs">📅</span> Plan Clase Teórico:
+                            <span class="text-xs">📅</span> Plan Clase Teórico-Práctico:
+                          </span>
+                          ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
+                        </div>
+                        ` : ''}
+                        ${reqs.reqPlanTeo ? `
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span class="text-xs">📅</span> Plan Clase Teoría:
                           </span>
                           ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
                         </div>
                         ` : ''}
-                        ${item.tienePractica ? `
+                        ${reqs.reqPlanPrac ? `
                         <div class="flex items-center justify-between text-[10.5px] gap-2">
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                             <span class="text-xs">📋</span> Plan Clase Práctico:
@@ -11401,7 +11518,8 @@ document.addEventListener('change', (e) => {
                       <td class="p-3">
                         <div class="font-semibold text-[var(--sp-ink)]">${item.courseName}</div>
                         <div class="text-[10px] text-[var(--sp-ink-3)] mt-0.5 flex flex-wrap items-center gap-1.5">
-                          <span>${modalityLabel}</span>
+                          <span class="font-semibold text-[var(--sp-ink-2)]">${reqs.matrixType}</span>
+                          <span>· ${modalityLabel}</span>
                           ${item.isCommon && item.commonCareersText ? `<span>· Común: <strong class="text-[var(--sp-ink-2)]">${item.commonCareersText}</strong></span>` : ''}
                         </div>
                       </td>
@@ -12127,9 +12245,17 @@ document.addEventListener('change', (e) => {
       const safeCourseName = (c.courseName || c.name || c.code || '').replace(/'/g, "\\'");
       const asigId = c.asignacionId || c.id || 1;
 
-      // Modality & Didactic Nature
-      const tieneTeoria = (c.tieneTeoria !== false);
-      const tienePractica = (c.tienePractica === true || c.modality === 'TEORICO_PRACTICA' || c.modality === 'PRACTICA_PURA');
+      // Modality & Didactic Nature according to UNITEPC Document Matrix
+      const reqs = c.docReqs || {
+        matrixType: (c.tieneTeoria !== false && c.tienePractica === true) ? 'TA+PL' : (c.tienePractica === true ? 'SOLO PRÁCTICO' : 'TA'),
+        reqPacGral: (c.tieneTeoria !== false),
+        reqPacPractico: (c.tienePractica === true || c.modality === 'TEORICO_PRACTICA' || c.modality === 'PRACTICA_PURA'),
+        reqPlanTP: (c.tieneTeoria !== false && !c.tienePractica),
+        reqPlanTeo: (c.tieneTeoria !== false && c.tienePractica === true),
+        reqPlanPrac: (c.tienePractica === true || c.modality === 'TEORICO_PRACTICA' || c.modality === 'PRACTICA_PURA')
+      };
+      const tieneTeoria = reqs.reqPacGral;
+      const tienePractica = reqs.reqPacPractico;
 
       let modalityBadge = '';
       if (tieneTeoria && tienePractica) {
@@ -12206,12 +12332,13 @@ document.addEventListener('change', (e) => {
           ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Avance (${doc4Count})</span>`
           : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Pendiente</span>`);
 
-      // Assemble individual cards ONLY for required documents
+      // Assemble individual cards strictly according to UNITEPC Document Matrix
       const cards = [];
+      let docIdx = 1;
 
-      // 1. Programa Analítico (Siempre obligatorio)
+      // Programa Analítico (Siempre obligatorio)
       cards.push(renderDocCard(
-        '1. Programa Analítico',
+        `${docIdx++}. Programa Analítico`,
         'Word o PDF oficial con competencias y unidades (.docx / .pdf)',
         'file-text',
         'text-indigo-600',
@@ -12222,10 +12349,10 @@ document.addEventListener('change', (e) => {
         'Subir .docx / .pdf'
       ));
 
-      // 2. PAC General / Teórico (Solo si tiene teoría)
-      if (tieneTeoria) {
+      // PAC General (TA, TA+PA, TA+PL, TA+PS, TA+PR)
+      if (reqs.reqPacGral) {
         cards.push(renderDocCard(
-          '2. PAC General / Teórico',
+          `${docIdx++}. PAC General`,
           'Matriz 7 de avance en aula (20 Semanas / .xlsx)',
           'calendar',
           'text-emerald-600',
@@ -12237,11 +12364,11 @@ document.addEventListener('change', (e) => {
         ));
       }
 
-      // 3. PAC Práctico (Solo si tiene práctica)
-      if (tienePractica) {
+      // PAC Práctico (TA+PL, TA+PS, TA+PR, SOLO PRÁCTICO)
+      if (reqs.reqPacPractico) {
         cards.push(renderDocCard(
-          '3. PAC Práctico / Talleres',
-          'Cronograma de prácticas y guías de lab (.xlsx)',
+          `${docIdx++}. PAC Práctico`,
+          'Cronograma de prácticas, simulación/rotación y guías (.xlsx)',
           'flask-conical',
           'text-teal-600',
           'border-teal-300 dark:border-teal-800 hover:border-teal-600 text-teal-700 dark:text-teal-400',
@@ -12252,20 +12379,58 @@ document.addEventListener('change', (e) => {
         ));
       }
 
-      // 4. Planes de Clase (Teórico / Práctico / Teórico-Práctico)
-      const planesTitle = (tieneTeoria && tienePractica) ? '4. Planes de Clase' : (tieneTeoria ? '3. Plan Clase Teórico' : '3. Plan Clase Práctico');
-      const planesSubtitle = (tieneTeoria && tienePractica) ? 'Microplanificación didáctica Teo/Prac/TP (.xlsx)' : 'Microplanificación didáctica por momentos (.xlsx)';
-      cards.push(renderDocCard(
-        planesTitle,
-        planesSubtitle,
-        'calendar-days',
-        'text-purple-600',
-        'border-purple-300 dark:border-purple-800 hover:border-purple-600 text-purple-700 dark:text-purple-400',
-        doc4Badge,
-        'PLAN_CLASE',
-        '.xlsx',
-        'Subir Planes .xlsx'
-      ));
+      // Plan de Clase Teórico-Práctico (TA, TA+PA)
+      if (reqs.reqPlanTP) {
+        cards.push(renderDocCard(
+          `${docIdx++}. Plan de Clase Teórico-Práctico`,
+          'Microplanificación didáctica por momentos (.xlsx)',
+          'calendar-days',
+          'text-purple-600',
+          'border-purple-300 dark:border-purple-800 hover:border-purple-600 text-purple-700 dark:text-purple-400',
+          doc4Badge,
+          'PLAN_TEORICO_PRACTICO',
+          '.xlsx',
+          'Subir Plan T-P .xlsx'
+        ));
+      }
+
+      // Plan de Clase Teoría (TA+PL, TA+PS)
+      if (reqs.reqPlanTeo) {
+        cards.push(renderDocCard(
+          `${docIdx++}. Plan de Clase Teoría`,
+          'Microplanificación didáctica de sesiones teóricas (.xlsx)',
+          'calendar-days',
+          'text-purple-600',
+          'border-purple-300 dark:border-purple-800 hover:border-purple-600 text-purple-700 dark:text-purple-400',
+          doc4Badge,
+          'PLAN_TEORICO',
+          '.xlsx',
+          'Subir Plan Teoría .xlsx'
+        ));
+      }
+
+      // Plan de Clase Práctico (TA+PL, TA+PS, SOLO PRÁCTICO)
+      if (reqs.reqPlanPrac) {
+        cards.push(renderDocCard(
+          `${docIdx++}. Plan de Clase Práctico`,
+          'Microplanificación didáctica de sesiones prácticas (.xlsx)',
+          'calendar-days',
+          'text-purple-600',
+          'border-purple-300 dark:border-purple-800 hover:border-purple-600 text-purple-700 dark:text-purple-400',
+          doc4Badge,
+          'PLAN_PRACTICO',
+          '.xlsx',
+          'Subir Plan Práctico .xlsx'
+        ));
+      }
+
+      if (tieneTeoria && tienePractica) {
+        modalityBadge = `<span class="text-[9px] font-black bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 px-2 py-0.5 rounded-full flex items-center gap-1"><i data-lucide="layers" class="w-3 h-3"></i> ${reqs.matrixType} (${cards.length} Documentos)</span>`;
+      } else if (!tienePractica) {
+        modalityBadge = `<span class="text-[9px] font-black bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 px-2 py-0.5 rounded-full flex items-center gap-1"><i data-lucide="book-open" class="w-3 h-3"></i> ${reqs.matrixType} (${cards.length} Documentos)</span>`;
+      } else {
+        modalityBadge = `<span class="text-[9px] font-black bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1"><i data-lucide="flask-conical" class="w-3 h-3"></i> ${reqs.matrixType} (${cards.length} Documentos)</span>`;
+      }
 
       return `
         <div class="p-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/40 dark:hover:bg-slate-800/20 transition-all space-y-3.5">
@@ -13213,14 +13378,17 @@ document.addEventListener('change', (e) => {
     if (schedEl) schedEl.textContent = `${shiftsStr} • ${classroomsStr}`;
 
     if (badgeEl) {
-      if (targetCourse.modality === 'PRACTICA_PURA') {
+      if (targetCourse.docReqs?.matrixType === 'TA+PR') {
+        badgeEl.textContent = '🏥 Asignatura con Rotación (TA+PR • PAC General y PAC Práctico)';
+        badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300';
+      } else if (targetCourse.modality === 'PRACTICA_PURA') {
         badgeEl.textContent = '🛠️ Asignatura de Práctica Pura (100% Práctica • PAC Teórico N/A)';
         badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300';
       } else if (targetCourse.modality === 'TEORICA_PURA') {
-        badgeEl.textContent = '📖 Asignatura Teórica Pura (100% Teórica • PAC Práctico N/A)';
+        badgeEl.textContent = '📖 Asignatura Teórica Pura (PAC General y Plan Teórico-Práctico)';
         badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300';
       } else {
-        badgeEl.textContent = '🔬 Asignatura Teórico-Práctica (Requiere PAC Teórico y PAC Práctico con Guías)';
+        badgeEl.textContent = '🔬 Asignatura Teórico-Práctica (Requiere PAC General y PAC Práctico con Guías)';
         badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300';
       }
     }
