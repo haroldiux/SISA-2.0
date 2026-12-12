@@ -11321,19 +11321,72 @@ document.addEventListener('change', (e) => {
                       ? `<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[var(--sp-ink-3)]">PAC Práctico</span><span class="text-[10px] text-[var(--sp-ink-4)]">N/A (Teórica pura)</span></div>`
                       : `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-medium text-[var(--sp-ink-2)]">PAC Práctico</span>${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}</div>`;
                   } else if (docTab === 'CLASES') {
-                    planCellHtml = `
-                      <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Planes (${d.planesClase.pct}%)</span>
+                    planCellHtml = (item.tieneTeoria && item.tienePractica) ? `
+                      <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] p-2 space-y-1.5 min-w-[235px]">
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span>📅</span> Plan Clase Teórico:
+                          </span>
+                          ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
+                        </div>
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span>📋</span> Plan Clase Práctico:
+                          </span>
+                          ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
+                        </div>
+                        <div class="pt-1 border-t border-[var(--sp-border)] flex items-center justify-between text-[9.5px] text-[var(--sp-ink-3)]">
+                          <span>Total: ${d.planesClase.completados} de ${d.planesClase.total} Sesiones</span>
+                          <span class="font-bold text-[var(--sp-purple)]">${d.planesClase.pct}%</span>
+                        </div>
+                      </div>
+                    ` : `
+                      <div class="flex items-center justify-between gap-2 min-w-[210px]">
+                        <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">${item.tienePractica ? 'Plan Clase Práctico' : 'Plan Clase Teórico'} (${d.planesClase.pct}%)</span>
                         ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
                       </div>`;
                   } else {
-                    const summaryParts = [
-                      miniPill('Analítico', `Programa Analítico (${d.analitico.unidades || 0} unid.)`, d.analitico),
-                      item.tieneTeoria ? miniPill('PAC T', `PAC Teórico (${d.pacTeorico.semanas || 0} sem.)`, d.pacTeorico) : '',
-                      item.tienePractica ? miniPill('PAC P', `PAC Práctico (${d.pacPractico.guias || 0} guías)`, d.pacPractico) : '',
-                      miniPill(`Planes ${d.planesClase.pct || 0}%`, `Planes de Clase (${d.planesClase.completados || 0}/${d.planesClase.total || 20})`, d.planesClase)
-                    ].filter(Boolean).join('');
-                    planCellHtml = `<div class="flex flex-wrap items-center gap-1">${summaryParts}</div>`;
+                    planCellHtml = `
+                      <div class="rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] p-2 space-y-1.5 min-w-[235px]">
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span class="text-xs">📑</span> Prog. Analítico:
+                          </span>
+                          ${window.renderDocStateBadge(d.analitico.state, d.analitico.state === 'VACIO' ? '0 Unid' : `${d.analitico.unidades} Unid`)}
+                        </div>
+                        ${item.tieneTeoria ? `
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span class="text-xs">📘</span> PAC General / Teórico:
+                          </span>
+                          ${window.renderDocStateBadge(d.pacTeorico.state, d.pacTeorico.state === 'VACIO' ? '0 sem' : `${d.pacTeorico.semanas} sem`)}
+                        </div>
+                        ` : ''}
+                        ${item.tienePractica ? `
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span class="text-xs">🔬</span> PAC Práctico:
+                          </span>
+                          ${window.renderDocStateBadge(d.pacPractico.state, d.pacPractico.state === 'VACIO' ? '0 guías' : `${d.pacPractico.guias} guías`)}
+                        </div>
+                        ` : ''}
+                        ${item.tieneTeoria ? `
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span class="text-xs">📅</span> Plan Clase Teórico:
+                          </span>
+                          ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
+                        </div>
+                        ` : ''}
+                        ${item.tienePractica ? `
+                        <div class="flex items-center justify-between text-[10.5px] gap-2">
+                          <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
+                            <span class="text-xs">📋</span> Plan Clase Práctico:
+                          </span>
+                          ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
+                        </div>
+                        ` : ''}
+                      </div>`;
                   }
 
                   return `
