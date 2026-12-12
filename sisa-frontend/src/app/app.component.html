@@ -1210,20 +1210,25 @@
               </button>
             </div>
 
-            <!-- TEACHER'S SUBJECTS SELECTOR STRIP (no-print) -->
-            <div class="space-y-2 no-print">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- TEACHER'S SUBJECTS COLLAPSIBLE GROUPED SELECTOR (no-print) -->
+            <div id="doc-sec-asignaturas" class="bg-[var(--sp-surface)] border border-[var(--sp-border)] rounded-xl no-print overflow-hidden">
+              <div onclick="window.toggleDocenteSubjectsGrid()" class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none hover:bg-[var(--sp-surface-hover)]/60 transition-colors">
                 <div class="flex flex-wrap items-center gap-2 min-w-0">
                   <h3 class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--sp-ink-3)]">Mis asignaturas</h3>
-                  <span id="docente-summary-badge" class="text-[11px] font-semibold text-[var(--sp-ink-2)] bg-[var(--sp-surface)] px-2.5 py-0.5 rounded-full border border-[var(--sp-border)] max-w-full whitespace-normal leading-snug">Cargando cátedras...</span>
+                  <span id="docente-summary-badge" class="text-[11px] font-semibold text-[var(--sp-ink-2)] bg-[var(--sp-surface-2)] px-2.5 py-0.5 rounded-full border border-[var(--sp-border)] max-w-full whitespace-normal leading-snug">Cargando cátedras...</span>
                 </div>
-                <span class="text-[11px] text-[var(--sp-ink-3)]">Selecciona una asignatura para gestionar su documentación</span>
+                <button type="button" id="btn-toggle-doc-materias" onclick="event.stopPropagation(); window.toggleDocenteSubjectsGrid()" class="px-2.5 py-1 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] text-[var(--sp-ink-2)] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer flex-shrink-0">
+                  <span id="doc-materias-toggle-label">Cambiar asignatura</span>
+                  <i id="doc-materias-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-[var(--sp-ink-3)] transition-transform duration-200"></i>
+                </button>
               </div>
 
-              <div id="doc-materia-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-2.5 animate-pulse">
-                  <div class="h-20 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)] p-3"></div>
-                  <div class="h-20 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)] p-3"></div>
+              <div id="doc-materias-grid-wrap" class="border-t border-[var(--sp-border)] p-3 bg-[var(--sp-bg-warm)]/40">
+                <div id="doc-materia-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-2.5 animate-pulse">
+                    <div class="h-20 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)] p-3"></div>
+                    <div class="h-20 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)] p-3"></div>
+                  </div>
                 </div>
               </div>
             </div>

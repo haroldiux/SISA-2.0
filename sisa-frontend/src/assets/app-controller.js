@@ -2600,16 +2600,16 @@
       const data = materiasData[activeMateriaKey] || (Object.values(materiasData)[0] || {});
       activeAsignacionId = data.asignacionId || 1;
       
-      // Update Main Subject Cards Highlight
-      const activeCardClasses = ['border-2', 'border-[var(--sp-purple)]', 'bg-[var(--sp-purple-tint)]', 'shadow-sm'];
-      const inactiveCardClasses = ['border', 'border-[var(--sp-border)]', 'bg-[var(--sp-surface)]', 'hover:border-[var(--sp-purple)]/50'];
+      // Update Main Subject Cards Highlight (grouped rows)
+      const activeCardClasses = ['bg-[var(--sp-purple-soft)]/50', 'border-l-[3px]', 'border-l-[var(--sp-purple)]'];
+      const inactiveCardClasses = ['bg-[var(--sp-surface)]', 'hover:bg-[var(--sp-surface-hover)]'];
 
       document.querySelectorAll('.doc-materia-card').forEach(card => {
         card.classList.remove(...activeCardClasses);
         card.classList.add(...inactiveCardClasses);
         const badge = card.querySelector('.doc-card-action-badge');
         if (badge) {
-          badge.outerHTML = '<span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1">Ver carga →</span>';
+          badge.outerHTML = '<span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1 whitespace-nowrap">Seleccionar →</span>';
         }
       });
       const selectedCard = document.getElementById('doc-materia-card-' + activeMateriaKey);
@@ -2618,7 +2618,7 @@
         selectedCard.classList.add(...activeCardClasses);
         const badge = selectedCard.querySelector('.doc-card-action-badge');
         if (badge) {
-          badge.outerHTML = '<span class="doc-card-action-badge px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple)] text-white flex items-center gap-1.5"><span class="w-1.5 h-1.5 bg-white rounded-full"></span> Activa</span>';
+          badge.outerHTML = '<span class="doc-card-action-badge px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple)] text-white inline-flex items-center gap-1.5 whitespace-nowrap"><span class="w-1.5 h-1.5 bg-white rounded-full"></span> Activa</span>';
         }
       }
 
@@ -9066,12 +9066,7 @@ document.addEventListener('change', (e) => {
 
     const sectionTitle = document.querySelector('#doc-sec-asignaturas h3');
     if (sectionTitle) {
-      sectionTitle.textContent = isAuditMode ? 'Asignatura en Auditoría Curricular:' : 'Mis Asignaturas & Cátedras Asignadas:';
-    }
-
-    const sectionSubtitle = document.querySelector('#doc-sec-asignaturas .space-y-2 > .flex > span:last-child');
-    if (sectionSubtitle) {
-      sectionSubtitle.textContent = isAuditMode ? 'Auditoría y revisión pedagógica exclusiva de la asignatura abierta desde Supervisión' : 'Selecciona materia para gestionar su documentación:';
+      sectionTitle.textContent = isAuditMode ? 'Asignatura en auditoría' : 'Mis asignaturas';
     }
 
     const sidebarHoursEl = document.getElementById('sidebar-summary-hours');
@@ -9079,8 +9074,9 @@ document.addEventListener('change', (e) => {
       sidebarHoursEl.textContent = isAuditMode ? `1 Materia en Auditoría • ${totalWeeklyHours}h` : `${items.length} Materias • ${totalWeeklyHours}h`;
     }
 
-    // 1. Build Top Horizontal Cards Grid (One per distinct subject)
+    // 1. Build Grouped Subject Cards (Grouped by normalized subject name) & Sidebar HTML
     let cardsHtml = '';
+    const groupedByName = new Map();
     let sidebarHtml = `
       <div class="flex items-center justify-between px-2">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">${isAuditMode ? 'Asignatura en Auditoría' : 'Mis Asignaturas Asignadas'}</span>
@@ -9138,84 +9134,19 @@ document.addEventListener('change', (e) => {
         isNight: item.isNight
       };
 
-      // Distinct Days Badges for the Compact Card
-      const uniqueDays = [...new Set(item.groupedSchedules.map(s => s.dayName.substring(0, 3)))];
-      const daysBadges = uniqueDays.length > 0 
-        ? uniqueDays.map(d => `<span class="px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 font-bold border border-brand-200 dark:border-brand-800/60 text-[9px]">${d}</span>`).join(' ')
-        : '<span class="text-[9px] text-slate-400">Regular</span>';
-
-      const shiftBadgeHtml = item.isNight
-        ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex items-center gap-1">Nocturno</span>`
-        : (item.shiftLabel === 'Turno Tarde'
-          ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)] flex items-center gap-1">Tarde</span>`
-          : `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)] flex items-center gap-1">Mañana</span>`);
-
-      // HTML for Top Horizontal Card (unitepc-pro compact surface):
-      cardsHtml += `
-        <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}')" class="doc-materia-card ${isAuditMode ? 'col-span-full' : ''} p-3.5 rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] hover:border-[var(--sp-purple)]/50 cursor-pointer relative transition-colors flex flex-col justify-between min-w-0 overflow-hidden">
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch min-w-0">
-            
-            <!-- Columna Izquierda (sm:col-span-7): Carrera, Título, Códigos y Grupos -->
-            <div class="sm:col-span-7 space-y-1.5 min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'} truncate max-w-full">
-                  ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (LÍDER: ${item.leadTag}): ` + item.allCarrerasTags : item.allCarrerasTags)}
-                </span>
-                ${shiftBadgeHtml}
-                ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
-                <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-medium bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)] flex-shrink-0">
-                  ${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'Comisión' : 'Comisiones'} · ${item.totalHours}h
-                </span>
-              </div>
-
-              <!-- Nombre Principal de la Materia -->
-              <h3 class="text-sm font-bold text-[var(--sp-ink)] tracking-tight leading-snug line-clamp-1 flex items-center gap-1.5" title="${item.name} (${item.shiftLabel})">
-                <span class="truncate">${item.name}</span>
-              </h3>
-
-              <!-- Códigos & Grupos a Cargo -->
-              <div class="flex items-center gap-2 flex-wrap text-[10.5px]">
-                <div class="flex items-center gap-1">
-                  ${item.codesList.map(c => `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] font-mono font-semibold text-[10px]">${c}</span>`).join('')}
-                </div>
-                <div class="flex items-center gap-1 font-mono text-[9.5px] font-medium flex-wrap">
-                  ${item.teoDisplayCodes ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)]">Teo: ${item.teoDisplayCodes}</span>` : ''}
-                  ${item.pracDisplayCodes ? `<span class="px-1.5 py-0.5 rounded bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]">Prác: ${item.pracDisplayCodes}</span>` : ''}
-                </div>
-              </div>
-            </div>
-
-            <!-- Columna Derecha (sm:col-span-5): Campus, Aulas y Días -->
-            <div class="sm:col-span-5 bg-[var(--sp-surface-2)] p-2.5 rounded-lg border border-[var(--sp-border)] text-[10px] space-y-1 min-w-0 overflow-hidden">
-              <div class="flex items-center justify-between gap-2 text-[9.5px]">
-                <span class="font-semibold text-[var(--sp-ink-3)] uppercase tracking-wider flex items-center gap-1 shrink-0">
-                  <i data-lucide="map-pin" class="w-3 h-3 text-[var(--sp-purple)]"></i> Campus
-                </span>
-                <span class="font-semibold text-[var(--sp-ink)] truncate min-w-0 text-right">${item.campusesStr}</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 text-[9.5px]">
-                <span class="text-[var(--sp-ink-3)] font-medium shrink-0">Teoría:</span>
-                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate min-w-0 text-right">${item.teoRoomsStr}</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 text-[9.5px]">
-                <span class="text-[var(--sp-ink-3)] font-medium shrink-0">Práctica:</span>
-                <span class="font-semibold font-mono text-[var(--sp-ink)] truncate min-w-0 text-right">${item.pracRoomsStr}</span>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--sp-border)] text-[9px]">
-                <div class="flex flex-wrap items-center gap-1 min-w-0">${daysBadges}</div>
-                <span class="font-semibold text-[var(--sp-purple-dark)] whitespace-nowrap ml-auto">${item.groupedSchedules.length} ${item.groupedSchedules.length === 1 ? 'bloque' : 'bloques'}</span>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- Footer -->
-          <div class="mt-2.5 pt-2 border-t border-[var(--sp-border)] flex items-center justify-between text-[10px]">
-            <span class="text-[var(--sp-teal-dark)] font-semibold flex items-center gap-1"><i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Carpeta docente</span>
-            <span class="doc-card-action-badge text-[var(--sp-ink-3)] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1">Ver carga →</span>
-          </div>
-        </div>
-      `;
+      const normGroupKey = String(item.primaryName || item.name || 'ASIGNATURA')
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ');
+      if (!groupedByName.has(normGroupKey)) {
+        groupedByName.set(normGroupKey, {
+          title: item.primaryName || item.name || 'Asignatura',
+          items: []
+        });
+      }
+      groupedByName.get(normGroupKey).items.push(item);
 
       // HTML for Sidebar Button
       sidebarHtml += `
@@ -9238,6 +9169,62 @@ document.addEventListener('change', (e) => {
               </div>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 flex-shrink-0"></i>
             </button>
+          </div>
+        </div>
+      `;
+    });
+
+    groupedByName.forEach((grp) => {
+      const grpTotalHours = grp.items.reduce((acc, it) => acc + (it.totalHours || 0), 0);
+      const grpTotalSessions = grp.items.reduce((acc, it) => acc + (it.totalPhysicalSessions || 0), 0);
+      const spanClass = (isAuditMode || grp.items.length > 1) ? 'lg:col-span-2' : '';
+
+      const rowsHtml = grp.items.map((item) => {
+        const mKey = item.key;
+        const shiftText = item.isNight ? 'Nocturno' : (item.shiftLabel === 'Turno Tarde' ? 'Tarde' : 'Mañana');
+        const shiftPillCls = item.isNight
+          ? 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]'
+          : (item.shiftLabel === 'Turno Tarde' ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-teal-soft)] text-[var(--sp-teal-dark)]');
+        const groupParts = [];
+        if (item.teoDisplayCodes) groupParts.push(`Teo: ${item.teoDisplayCodes}`);
+        if (item.pracDisplayCodes) groupParts.push(`Prác: ${item.pracDisplayCodes}`);
+        const groupsSummary = groupParts.join(' · ');
+        const roomsParts = [];
+        if (item.teoRoomsStr && item.teoRoomsStr !== 'N/A') roomsParts.push(`Teo: ${item.teoRoomsStr}`);
+        if (item.pracRoomsStr && item.pracRoomsStr !== 'N/A') roomsParts.push(`Prác: ${item.pracRoomsStr}`);
+        const roomsSummary = roomsParts.length > 0 ? `${item.campusesStr} (${roomsParts.join(' / ')})` : item.campusesStr;
+
+        return `
+          <div id="doc-materia-card-${mKey}" onclick="window.selectDocenteMateria('${mKey}'); if ((window.__DOCENTE_ITEMS__ || []).length > 2) window.toggleDocenteSubjectsGrid(false);" class="doc-materia-card px-3.5 py-2.5 bg-[var(--sp-surface)] hover:bg-[var(--sp-surface-hover)] cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)] flex-shrink-0">${item.code}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.isCommon ? 'bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]' : 'bg-[var(--sp-surface-2)] text-[var(--sp-ink-2)] border border-[var(--sp-border)]'} truncate max-w-[220px]">
+                ${item.isScopedDirector ? item.allCarrerasTags : (item.isCommon ? `COMÚN (${item.leadTag}): ${item.allCarrerasTags}` : item.allCarrerasTags)}
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold ${shiftPillCls} flex-shrink-0">${shiftText}</span>
+              ${(item.components && item.components.types) ? item.components.types.map(t => window.renderComponentBadge(t, true)).join(' ') : ''}
+              ${groupsSummary ? `<span class="text-[10.5px] font-mono text-[var(--sp-ink-2)]">${groupsSummary}</span>` : ''}
+              <span class="text-[10px] text-[var(--sp-ink-3)] truncate max-w-[260px]" title="${roomsSummary}">· ${roomsSummary}</span>
+            </div>
+            <div class="flex items-center gap-2.5 flex-shrink-0">
+              <span class="text-[10px] font-medium text-[var(--sp-ink-3)] whitespace-nowrap">${item.totalPhysicalSessions} ${item.totalPhysicalSessions === 1 ? 'Comisión' : 'Comisiones'} · ${item.totalHours}h</span>
+              <span class="doc-card-action-badge text-[var(--sp-ink-3)] text-[10px] font-semibold hover:text-[var(--sp-purple)] transition-colors flex items-center gap-1 whitespace-nowrap">Seleccionar →</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      cardsHtml += `
+        <div class="${spanClass} rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] overflow-hidden min-w-0">
+          <div class="px-3.5 py-2 bg-[var(--sp-surface-2)] border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="book-open" class="w-3.5 h-3.5 text-[var(--sp-purple)] flex-shrink-0"></i>
+              <span class="text-xs font-bold text-[var(--sp-ink)] truncate">${grp.title}</span>
+            </div>
+            <span class="text-[10.5px] font-semibold text-[var(--sp-ink-3)] whitespace-nowrap">${grp.items.length} ${grp.items.length === 1 ? 'carrera/bloque' : 'carreras/bloques'} · ${grpTotalSessions} ${grpTotalSessions === 1 ? 'comisión' : 'comisiones'} · ${grpTotalHours}h</span>
+          </div>
+          <div class="divide-y divide-[var(--sp-border)]">
+            ${rowsHtml}
           </div>
         </div>
       `;
@@ -9280,13 +9267,22 @@ document.addEventListener('change', (e) => {
     const itemToSelect = targetItem || items[0];
     if (itemToSelect) {
       window.selectDocenteMateria(itemToSelect.key);
-      setTimeout(() => {
-        const cardEl = document.getElementById('doc-materia-card-' + itemToSelect.key);
-        if (cardEl && typeof cardEl.scrollIntoView === 'function') {
-          cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        }
-      }, 50);
     }
+    if (typeof window.toggleDocenteSubjectsGrid === 'function') {
+      window.toggleDocenteSubjectsGrid(isAuditMode || items.length <= 2);
+    }
+  };
+
+  window.toggleDocenteSubjectsGrid = function(forceOpen) {
+    const wrap = document.getElementById('doc-materias-grid-wrap');
+    const lbl = document.getElementById('doc-materias-toggle-label');
+    const chev = document.getElementById('doc-materias-chevron');
+    if (!wrap) return;
+    const isCurrentlyHidden = wrap.classList.contains('hidden');
+    const shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : isCurrentlyHidden;
+    wrap.classList.toggle('hidden', !shouldOpen);
+    if (lbl) lbl.textContent = shouldOpen ? 'Ocultar lista' : 'Cambiar asignatura';
+    if (chev) chev.classList.toggle('rotate-180', shouldOpen);
   };
 
   // ── DOCENTE EXCLUSIVE DASHBOARD ENGINE ─────────────────────────────────
