@@ -195,7 +195,7 @@ public class CurricularLinterService {
 
             if (sesiones.isEmpty()) {
                 report.addDiscrepancia(CurricularDiscrepancy.builder()
-                        .severidad(CurricularSeverity.BLOQUEANTE)
+                        .severidad(CurricularSeverity.ADVERTENCIA)
                         .codigoRegla("PAC_PRACTICO_SIN_SESIONES")
                         .seccion("Cronograma Práctico")
                         .ubicacion("Hoja de Prácticas")
@@ -210,7 +210,7 @@ public class CurricularLinterService {
                 String cleanExp = expectedCourseCode.replaceAll("[^a-zA-Z0-9]", "").toUpperCase();
                 if (!cleanParsed.isEmpty() && !cleanExp.isEmpty() && !cleanParsed.equals(cleanExp)) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("CODIGO_MATERIA_DISCORDANTE")
                             .seccion("Datos Generales")
                             .ubicacion("Código de Asignatura")
@@ -284,7 +284,7 @@ public class CurricularLinterService {
 
             if (planes.isEmpty()) {
                 report.addDiscrepancia(CurricularDiscrepancy.builder()
-                        .severidad(CurricularSeverity.BLOQUEANTE)
+                        .severidad(CurricularSeverity.ADVERTENCIA)
                         .codigoRegla("SIN_HOJAS_DE_PLAN_DE_CLASE")
                         .seccion("Planes de Clase")
                         .ubicacion("Libro Excel")
@@ -359,7 +359,7 @@ public class CurricularLinterService {
             // 1. Check Session Count Quota
             if (sesiones.size() < targetSessions) {
                 report.addDiscrepancia(CurricularDiscrepancy.builder()
-                        .severidad(CurricularSeverity.BLOQUEANTE)
+                        .severidad(CurricularSeverity.ADVERTENCIA)
                         .codigoRegla("DEFICIT_SESIONES_SEMESTRALES")
                         .seccion("Cronograma Semestral")
                         .ubicacion("Total de filas de sesiones")
@@ -384,7 +384,7 @@ public class CurricularLinterService {
                 if (ses.getNroSesion() != null) {
                     if (seenSessionNumbers.contains(ses.getNroSesion())) {
                         report.addDiscrepancia(CurricularDiscrepancy.builder()
-                                .severidad(CurricularSeverity.BLOQUEANTE)
+                                .severidad(CurricularSeverity.ADVERTENCIA)
                                 .codigoRegla("SESION_DUPLICADA")
                                 .seccion("Matriz 7")
                                 .ubicacion(posStr)
@@ -398,7 +398,7 @@ public class CurricularLinterService {
                 // Check Non-emptiness of Knowledges & Criteria
                 if (isBlank(ses.getUnidadTematica())) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("UNIDAD_TEMATICA_VACIA")
                             .seccion("Matriz 7")
                             .ubicacion(posStr + " (Semana " + ses.getSemana() + ")")
@@ -409,7 +409,7 @@ public class CurricularLinterService {
 
                 if (isBlank(ses.getContenidoEspecifico())) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("CONTENIDO_ESPECIFICO_VACIO")
                             .seccion("Matriz 7")
                             .ubicacion(posStr + " (Semana " + ses.getSemana() + ")")
@@ -420,7 +420,7 @@ public class CurricularLinterService {
 
                 if (isBlank(ses.getSaberConceptual())) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("SABER_CONCEPTUAL_VACIO")
                             .seccion("Matriz 7")
                             .ubicacion(posStr + " (Semana " + ses.getSemana() + ")")
@@ -435,7 +435,7 @@ public class CurricularLinterService {
 
                 if (isBlank(ses.getCriterioDesempeno())) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("CRITERIO_DESEMPENO_VACIO")
                             .seccion("Matriz 7")
                             .ubicacion(posStr + " (Semana " + ses.getSemana() + ")")
@@ -509,7 +509,7 @@ public class CurricularLinterService {
         List<XWPFTable> tables = doc.getTables();
         if (tables.isEmpty()) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
-                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("TABLA_CARATULA_FALTANTE")
                     .seccion("Carátula y Datos Generales")
                     .ubicacion("Página 1")
@@ -545,7 +545,7 @@ public class CurricularLinterService {
                     String normNameDet = normalize(detectedName);
                     if (!normNameDet.contains(normNameExp) && !normNameExp.contains(normNameDet)) {
                         report.addDiscrepancia(CurricularDiscrepancy.builder()
-                                .severidad(CurricularSeverity.BLOQUEANTE)
+                                .severidad(CurricularSeverity.ADVERTENCIA)
                                 .codigoRegla("MISMATCH_ASIGNATURA")
                                 .seccion("Datos de Asignatura")
                                 .ubicacion("Página 1 (Tabla de Encabezado)")
@@ -598,7 +598,7 @@ public class CurricularLinterService {
                             || normalize(expectedCourseName).contains(normalize(detectedName)));
                     if (!nameMatches) {
                         report.addDiscrepancia(CurricularDiscrepancy.builder()
-                                .severidad(CurricularSeverity.BLOQUEANTE)
+                                .severidad(CurricularSeverity.ADVERTENCIA)
                                 .codigoRegla("MISMATCH_ASIGNATURA")
                                 .seccion("Datos de Asignatura")
                                 .ubicacion("Encabezado del PDF")
@@ -747,7 +747,7 @@ public class CurricularLinterService {
 
         if (!docTextUpper.contains("UNIDAD") && !docTextUpper.contains("APRENDIZAJE")) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
-                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("SECCION_UNIDADES_FALTANTE")
                     .seccion("Punto 5: Unidades de Aprendizaje")
                     .ubicacion("Cuerpo del documento")
@@ -758,7 +758,7 @@ public class CurricularLinterService {
 
         if (!docTextUpper.contains("BIBLIOGRAF")) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
-                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("SECCION_BIBLIOGRAFIA_FALTANTE")
                     .seccion("Punto 14: Bibliografía")
                     .ubicacion("Final del documento")
@@ -800,7 +800,7 @@ public class CurricularLinterService {
 
                 if (detectedUnitNum != expectedUnitNumber) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("SALTO_CORRELATIVO_UNIDADES")
                             .seccion("Unidades de Aprendizaje")
                             .ubicacion("Párrafo: '" + truncate(text, 50) + "'")
@@ -834,7 +834,7 @@ public class CurricularLinterService {
 
                 if (!matchesCorrelativity) {
                     report.addDiscrepancia(CurricularDiscrepancy.builder()
-                            .severidad(CurricularSeverity.BLOQUEANTE)
+                            .severidad(CurricularSeverity.ADVERTENCIA)
                             .codigoRegla("SALTO_CORRELATIVO_TEMAS")
                             .seccion("Unidad " + currentUnitNumber)
                             .ubicacion("Párrafo: '" + truncate(text, 50) + "'")
@@ -868,7 +868,7 @@ public class CurricularLinterService {
 
         if (totalUnitsCount == 0) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
-                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("CERO_UNIDADES_DETECTADAS")
                     .seccion("Unidades de Aprendizaje")
                     .ubicacion("Estructura global")
@@ -877,7 +877,7 @@ public class CurricularLinterService {
                     .build());
         } else if (totalTopicsCount == 0) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
-                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("CERO_TEMAS_DETECTADOS")
                     .seccion("Contenidos Analíticos")
                     .ubicacion("Unidades de Aprendizaje")
@@ -924,7 +924,7 @@ public class CurricularLinterService {
 
         if (count == 0) {
             report.addDiscrepancia(CurricularDiscrepancy.builder()
-                    .severidad(CurricularSeverity.BLOQUEANTE)
+                    .severidad(CurricularSeverity.ADVERTENCIA)
                     .codigoRegla("BIBLIOGRAFIA_VACIA")
                     .seccion("Bibliografía")
                     .ubicacion("Punto 14")
