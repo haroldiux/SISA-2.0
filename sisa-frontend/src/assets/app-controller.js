@@ -7662,20 +7662,6 @@ window.triggerAutoCapture = function() {
   window.showOfficialUploadModal();
 };
 
-// Global interceptor for all "Guardar" buttons
-
-
-// Global interceptor for all "Guardar" buttons
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('button');
-  if (btn && (btn.textContent.trim().includes('Guardar') || btn.querySelector('[data-lucide="save"]'))) {
-    if (typeof window.saveCurrentDocenteData === 'function') {
-      e.preventDefault();
-      e.stopPropagation();
-      window.saveCurrentDocenteData();
-    }
-  }
-}, true);
 // Global reactive auto-save trigger on any typing or value changes
 document.addEventListener('input', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
@@ -12775,21 +12761,31 @@ document.addEventListener('change', (e) => {
               if (!c.docs) c.docs = {};
               if (tipoDoc === 'PROGRAMA_ANALITICO') {
                 const rcU = (report && report.resumenContenido && Array.isArray(report.resumenContenido.unidades)) ? report.resumenContenido.unidades.length : 0;
-                const uCount = (report && (report.totalUnidades ?? report.totalUnidadesDetectadas ?? rcU)) || 6;
-                c.docs.analitico = { state: 'COMPLETO', estado: 'APROBADO', unidades: uCount };
+                const uCount = (report && (report.totalUnidades ?? report.totalUnidadesDetectadas ?? rcU)) || 4;
+                c.docs.analitico = { state: uCount >= 4 ? 'COMPLETO' : 'INCOMPLETO', estado: 'APROBADO', unidades: uCount };
               } else if (tipoDoc === 'PAC_TEORICO') {
                 const wCount = (report && (report.totalSemanas ?? report.totalSemanasDetectadas)) || 20;
-                c.docs.pacTeorico = { state: 'COMPLETO', estado: 'APROBADO', semanas: wCount };
+                c.docs.pacTeorico = { state: wCount >= 20 ? 'COMPLETO' : 'INCOMPLETO', estado: 'APROBADO', semanas: wCount };
               } else if (tipoDoc === 'PAC_PRACTICO') {
-                c.docs.pacPractico = { state: 'COMPLETO', estado: 'APROBADO', guias: (report ? (report.totalSesiones || 20) : 12) };
+                const gCount = (report && (report.totalSesiones || 19)) || 19;
+                c.docs.pacPractico = { state: gCount >= 12 ? 'COMPLETO' : 'INCOMPLETO', estado: 'APROBADO', guias: gCount };
               } else {
-                c.docs.planesClase = { state: 'COMPLETO', estado: 'APROBADO', completados: (report ? (report.totalSesiones || 40) : 40) };
+                const sCount = (report && (report.totalSesiones || 20)) || 20;
+                if (tipoDoc === 'PLAN_TEORICO' || tipoDoc === 'PLAN_TEORICO_PRACTICO') {
+                  c.docs.planesTeorico = { total: 20, completados: sCount, state: sCount >= 20 ? 'COMPLETO' : 'INCOMPLETO', pct: Math.min(100, Math.round((sCount / 20) * 100)) };
+                }
+                if (tipoDoc === 'PLAN_PRACTICO' || tipoDoc === 'PLAN_TEORICO_PRACTICO') {
+                  c.docs.planesPractico = { total: 20, completados: sCount, state: sCount >= 20 ? 'COMPLETO' : 'INCOMPLETO', pct: Math.min(100, Math.round((sCount / 20) * 100)) };
+                }
+                c.docs.planesClase = { total: (c.tieneTeoria && c.tienePractica) ? 40 : 20, completados: sCount, state: 'COMPLETO', estado: 'APROBADO', pct: 100 };
               }
             }
           });
         });
       }
 
+      if (confirmBtn) confirmBtn.disabled = false;
+      if (confirmLabel) confirmLabel.textContent = 'Confirmar y Guardar Oficialmente';
       window.closeLinterModal();
       window.renderSupervisionHubCarga();
       if (typeof window.renderSupervisionAccordions === 'function') {
