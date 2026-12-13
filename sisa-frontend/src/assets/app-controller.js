@@ -18752,6 +18752,22 @@ document.addEventListener('change', (e) => {
       return Boolean(nextUnit) && nextUnit !== curUnit;
     };
 
+    const annotateCrossMonthHoliday = (rawText, sessionObj) => {
+      const base = String(rawText || '').trim();
+      if (!base || base.includes('[Nota: feriado de gestión planificada]')) return base;
+      const feriadoMatch = base.match(/FERIADO[^(]*\((\d{1,2})\/(\d{1,2})\)/i);
+      const sesIso = sessionObj && (sessionObj.fecha || sessionObj.date);
+      if (feriadoMatch && sesIso) {
+        const holidayMonth = parseInt(feriadoMatch[2], 10);
+        const sesParts = String(sesIso).split('-');
+        const sesMonth = sesParts.length >= 2 ? parseInt(sesParts[1], 10) : null;
+        if (sesMonth && holidayMonth && sesMonth !== holidayMonth) {
+          return base + ' [Nota: feriado de gestión planificada]';
+        }
+      }
+      return base;
+    };
+
     if (isPractica) {
       // PAC Práctico (Sección 8 - Laboratorio / Simulación)
       let pracList = [];
@@ -18783,7 +18799,7 @@ document.addEventListener('change', (e) => {
 
       if (matchedRow) {
         unidadOficial = (matchedRow.titulo || matchedRow.unidadTematica || ('Práctica Semana ' + ses.week)).trim();
-        temaOficial = (matchedRow.actividad || matchedRow.contenidoEspecifico || matchedRow.tema || ses.tema || '').trim();
+        temaOficial = annotateCrossMonthHoliday((matchedRow.actividad || matchedRow.contenidoEspecifico || matchedRow.tema || ses.tema || '').trim(), ses);
         saberProcedimental = (matchedRow.desempeno || matchedRow.saberProcedimental || matchedRow.criterioDesempeno || '— (No planificado)').trim();
         criterioDesempeno = (matchedRow.criterioDesempeno || matchedRow.desempeno || '— (No planificado)').trim();
         instrumentoEvaluacion = (matchedRow.instrumento || matchedRow.instrumentoEvaluacion || '— (No asignado)').trim();
@@ -18827,17 +18843,7 @@ document.addEventListener('change', (e) => {
 
       if (matchedRow) {
         unidadOficial = (matchedRow.unidadTematica || '— (Sin unidad)').trim();
-        let rawTemaOficial = (matchedRow.contenidoEspecifico || matchedRow.tema || ses.tema || '').trim();
-        const feriadoMatch = rawTemaOficial.match(/FERIADO[^(]*\((\d{1,2})\/(\d{1,2})\)/i);
-        if (feriadoMatch && ses && ses.date) {
-          const holidayMonth = parseInt(feriadoMatch[2], 10);
-          const sesParts = String(ses.date).split('-');
-          const sesMonth = sesParts.length >= 2 ? parseInt(sesParts[1], 10) : null;
-          if (sesMonth && holidayMonth && sesMonth !== holidayMonth) {
-            rawTemaOficial += ' [Nota: feriado de gestión planificada]';
-          }
-        }
-        temaOficial = rawTemaOficial;
+        temaOficial = annotateCrossMonthHoliday((matchedRow.contenidoEspecifico || matchedRow.tema || ses.tema || '').trim(), ses);
         saberConceptual = (matchedRow.saberConceptual || matchedRow.saberesConceptual || '— (No planificado)').trim();
         saberProcedimental = (matchedRow.saberProcedimental || matchedRow.saberesProcedimental || '— (No planificado)').trim();
         saberActitudinal = (matchedRow.saberActitudinal || matchedRow.saberesActitudinal || '— (No planificado)').trim();

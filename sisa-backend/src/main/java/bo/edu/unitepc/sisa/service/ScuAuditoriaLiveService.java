@@ -3,6 +3,8 @@ package bo.edu.unitepc.sisa.service;
 import bo.edu.unitepc.sisa.api.dto.AuditoriaInSituSeaDto;
 import bo.edu.unitepc.sisa.api.dto.gateway.BranchOfficeDto;
 import bo.edu.unitepc.sisa.api.dto.gateway.CampusDto;
+import bo.edu.unitepc.sisa.api.dto.gateway.CareerDto;
+import bo.edu.unitepc.sisa.api.dto.gateway.CourseDto;
 import bo.edu.unitepc.sisa.api.dto.gateway.GroupItemDto;
 import bo.edu.unitepc.sisa.api.dto.gateway.ScheduleSlotDto;
 import bo.edu.unitepc.sisa.api.request.GuardarAuditoriaSeaRequest;
@@ -23,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,7 +41,10 @@ public class ScuAuditoriaLiveService {
 
     private static final Logger log = LoggerFactory.getLogger(ScuAuditoriaLiveService.class);
     private static final ZoneId BOLIVIA_ZONE = ZoneId.of("America/La_Paz");
+    private static final long COURSE_LOOKUP_TTL_MS = 10 * 60 * 1000L;
     private static final Pattern TEXT_SCHEDULE_TIME = Pattern.compile("(\\d{1,2}:\\d{2})\\s*-\\s*(\\d{1,2}:\\d{2})");
+
+    private final ConcurrentHashMap<String, CachedCourseLookup> courseLookupCache = new ConcurrentHashMap<>();
 
     private static final Map<String, String> BRANCH_UUID_BY_SEDE_CODE = Map.ofEntries(
             Map.entry("CBB", "ea4fb26e-11a9-452f-9bae-4962de2dd931"),
@@ -126,7 +132,7 @@ public class ScuAuditoriaLiveService {
         List<GroupItemDto> groups = loadGroupsForBranch(scope.branchUuid());
         List<String> campuses = loadCampusesForBranch(scope.branchUuid(), groups);
 
-        CourseLookup courseLookup = buildCourseLookup();
+        CourseLookup courseLookup = buildCourseLookup(scope.sedeCodigo());
         Map<String, SeguimientoAccionCarrera> escalatedByMateria = new HashMap<>();
         Map<String, SeguimientoAccionCarrera> escalatedByDocenteCi = new HashMap<>();
         loadEscalationIndexes(scope.sedeId(), escalatedByMateria, escalatedByDocenteCi);
@@ -743,12 +749,25 @@ public class ScuAuditoriaLiveService {
     }
 
     private CourseLookup buildCourseLookup() {
-        Map<String, String> bySyllabus = new HashMap<>();
-        Map<String, String> byCareerAndName = new HashMap<>();
-        Map<String, String> byName = new HashMap<>();
-        Map<String, String> careerBySyllabus = new HashMap<>();
-        Map<String, String> careerByMateriaCode = new HashMap<>();
-        Map<String, String> careerByName = new HashMap<>();
+        return buildCourseLookup("CBA");
+    }
+
+    private CourseLookup buildCourseLookup(String sedeCode) {
+        String rawSede = hasText(sedeCode) ? sedeCode.trim().toUpperCase() : "CBA";
+        String branchCode = ("CBB".equals(rawSede) || "CBBA".equals(rawSede)) ? "CBA" : rawSede;
+
+        long now = System.currentTimeMillis();
+        CachedCourseLookup cached = this.courseLookupCache.get(branchCode);
+        if (cached != null && (now - cached.cachedAtMs()) < COURSE_LOOKUP_TTL_MS) {
+            return cached.lookup();
+        }
+
+        Map<String, String> bySyllabus = new ConcurrentHashMap<>();
+        Map<String, String> byCareerAndName = new ConcurrentHashMap<>();
+        Map<String, String> byName = new ConcurrentHashMap<>();
+        Map<String, String> careerBySyllabus = new ConcurrentHashMap<>();
+        Map<String, String> careerByMateriaCode = new ConcurrentHashMap<>();
+        Map<String, String> careerByName = new ConcurrentHashMap<>();
         Map<String, String> careerCodeById = new HashMap<>();
         if (this.seaCarreraRepository != null) {
             for (SeaCarrera c : this.seaCarreraRepository.findAll()) {
@@ -788,7 +807,64 @@ public class ScuAuditoriaLiveService {
                 }
             }
         }
-        return new CourseLookup(bySyllabus, byCareerAndName, byName, careerBySyllabus, careerByMateriaCode, careerByName);
+
+        if (this.gatewayClient != null) {
+            try {
+                List<CareerDto> careers = this.gatewayClient.getCareers(branchCode);
+                if (careers != null && !careers.isEmpty()) {
+                    careers.parallelStream()
+                            .filter(c -> c != null && hasText(c.code()))
+                            .forEach(c -> {
+                                String fallbackCareer = c.code().trim().toUpperCase();
+                                try {
+                                    List<CourseDto> courses = this.gatewayClient.getCourses(branchCode, fallbackCareer);
+                                    if (courses == null) return;
+                                    for (CourseDto course : courses) {
+                                        if (course == null) continue;
+                                        String careerCod = hasText(course.careerCode())
+                                                ? course.careerCode().trim().toUpperCase()
+                                                : fallbackCareer;
+                                        String matCod = hasText(course.code())
+                                                ? course.code().trim().toUpperCase()
+                                                : null;
+                                        String normName = hasText(course.name())
+                                                ? normalizeText(course.name())
+                                                : null;
+
+                                        if (hasText(course.syllabusCourseId())) {
+                                            String sid = course.syllabusCourseId().trim();
+                                            careerBySyllabus.putIfAbsent(sid, careerCod);
+                                            if (matCod != null) bySyllabus.putIfAbsent(sid, matCod);
+                                        }
+                                        if (hasText(course.id())) {
+                                            String cid = course.id().trim();
+                                            careerBySyllabus.putIfAbsent(cid, careerCod);
+                                            if (matCod != null) bySyllabus.putIfAbsent(cid, matCod);
+                                        }
+                                        if (matCod != null) {
+                                            careerByMateriaCode.putIfAbsent(matCod, careerCod);
+                                        }
+                                        if (normName != null) {
+                                            careerByName.putIfAbsent(normName, careerCod);
+                                            if (matCod != null) {
+                                                byName.putIfAbsent(normName, matCod);
+                                                byCareerAndName.putIfAbsent(careerCod + "::" + normName, matCod);
+                                            }
+                                        }
+                                    }
+                                } catch (Exception ex) {
+                                    log.debug("Gateway courses skipped for {}/{}: {}", branchCode, fallbackCareer, ex.getMessage());
+                                }
+                            });
+                }
+            } catch (Exception ex) {
+                log.warn("Gateway careers lookup unavailable for branch {}: {}", branchCode, ex.getMessage());
+            }
+        }
+
+        CourseLookup lookup = new CourseLookup(bySyllabus, byCareerAndName, byName, careerBySyllabus, careerByMateriaCode, careerByName);
+        this.courseLookupCache.put(branchCode, new CachedCourseLookup(now, lookup));
+        return lookup;
     }
 
     private String resolveCareerCode(GroupItemDto g, String resolvedMateriaCode, CourseLookup lookup) {
@@ -976,4 +1052,5 @@ public class ScuAuditoriaLiveService {
             Map<String, String> careerBySyllabus,
             Map<String, String> careerByMateriaCode,
             Map<String, String> careerByName) {}
+    private record CachedCourseLookup(long cachedAtMs, CourseLookup lookup) {}
 }
