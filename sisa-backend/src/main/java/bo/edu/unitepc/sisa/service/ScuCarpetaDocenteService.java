@@ -145,17 +145,18 @@ public class ScuCarpetaDocenteService {
         m.put("asignacionId", asig != null ? asig.getId() : null);
         m.put("codigoAsignatura", mat != null ? mat.getCodigo() : p.getMateriaCodigo());
         m.put("nombreAsignatura", mat != null ? mat.getNombre() : p.getMateriaNombre());
-        m.put("semestre", mat != null ? mat.getSemestre() : null);
+        m.put("semestre", p.getSemestre() != null && !p.getSemestre().isBlank()
+                ? p.getSemestre()
+                : (mat != null && mat.getSemestre() != null ? String.valueOf(mat.getSemestre()) : null));
+        m.put("creditos", p.getCreditos() != null ? p.getCreditos() : (mat != null ? mat.getCreditos() : null));
+        m.put("horasTeoricas", p.getHorasTeoricas() != null ? p.getHorasTeoricas() : (mat != null ? mat.getHorasTeoricas() : null));
+        m.put("horasPracticas", p.getHorasPracticas() != null ? p.getHorasPracticas() : (mat != null ? mat.getHorasPracticas() : null));
+        m.put("horasSemestre", p.getHorasSemestre());
+        m.put("numeroHojas", p.getNumeroHojas());
         m.put("estado", p.getEstado() != null ? p.getEstado().name() : "APROBADO");
         m.put("caracterizacion", p.getCaracterizacion());
         m.put("macroCompetencia", p.getMacroCompetencia());
         m.put("sistemaEvaluacion", p.getSistemaEvaluacion());
-
-        List<SesionMatriz7> refSessions = (referencePac != null && referencePac.getSesiones() != null)
-                ? referencePac.getSesiones().stream()
-                    .sorted(Comparator.comparingInt(s -> s.getSemana() != null ? s.getSemana() : 0))
-                    .collect(Collectors.toList())
-                : Collections.emptyList();
 
         List<UnidadAprendizaje> rawUnidades = p.getUnidades() != null
                 ? p.getUnidades().stream()
@@ -163,9 +164,10 @@ public class ScuCarpetaDocenteService {
                     .collect(Collectors.toList())
                 : Collections.emptyList();
 
-        int unitCount = Math.max(1, rawUnidades.size());
         int globalTema = 1;
         List<Map<String, Object>> uList = new ArrayList<>();
+        java.util.regex.Pattern temaHeaderPattern = java.util.regex.Pattern.compile(
+                "^(?i)Tema\\s+(\\d+)\\s*[:.\\-]+\\s*(.+)$");
         for (int idx = 0; idx < rawUnidades.size(); idx++) {
             UnidadAprendizaje u = rawUnidades.get(idx);
             int numUnit = u.getNumeroUnidad() != null ? u.getNumeroUnidad() : (idx + 1);
@@ -180,37 +182,58 @@ public class ScuCarpetaDocenteService {
             um.put("horasAcademicas", u.getHorasAcademicas());
 
             List<Map<String, Object>> temas = new ArrayList<>();
-            if (!refSessions.isEmpty()) {
-                int chunkSize = Math.max(1, (int) Math.ceil((double) refSessions.size() / unitCount));
-                int start = idx * chunkSize;
-                int end = (idx == rawUnidades.size() - 1)
-                        ? refSessions.size()
-                        : Math.min(refSessions.size(), start + chunkSize);
-                for (int sIdx = start; sIdx < end; sIdx++) {
-                    SesionMatriz7 sm = refSessions.get(sIdx);
-                    Map<String, Object> tm = new LinkedHashMap<>();
-                    tm.put("numeroTema", globalTema++);
-                    tm.put("titulo", firstNonBlank(sm.getContenidoEspecifico(), "Tema Semana " + sm.getSemana()));
-                    tm.put("contenido", String.join("\n",
-                            "Conceptual: " + safe(sm.getSaberConceptual()),
-                            "Procedimental: " + safe(sm.getSaberProcedimental()),
-                            "Actitudinal: " + safe(sm.getSaberActitudinal()),
-                            "Criterio de desempeño: " + safe(sm.getCriterioDesempeno())));
-                    temas.add(tm);
+            String rawConceptuales = safe(u.getSaberesConceptuales()).trim();
+            if (!rawConceptuales.isEmpty()) {
+                String currentTitulo = null;
+                Integer currentNum = null;
+                List<String> currentBody = new ArrayList<>();
+                for (String rawLine : rawConceptuales.split("\\r?\\n")) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty()) continue;
+                    java.util.regex.Matcher tm = temaHeaderPattern.matcher(line);
+                    if (tm.matches()) {
+                        if (currentTitulo != null) {
+                            Map<String, Object> tmMap = new LinkedHashMap<>();
+                            tmMap.put("numeroTema", currentNum != null ? currentNum : globalTema);
+                            tmMap.put("titulo", currentTitulo);
+                            tmMap.put("contenido", String.join("\n", currentBody));
+                            temas.add(tmMap);
+                            globalTema++;
+                        }
+                        try {
+                            currentNum = Integer.parseInt(tm.group(1));
+                        } catch (NumberFormatException ignored) {
+                            currentNum = globalTema;
+                        }
+                        currentTitulo = tm.group(2).trim();
+                        currentBody = new ArrayList<>();
+                    } else if (currentTitulo != null) {
+                        currentBody.add(line);
+                    } else {
+                        currentBody.add(line);
+                    }
+                }
+                if (currentTitulo != null) {
+                    Map<String, Object> tmMap = new LinkedHashMap<>();
+                    tmMap.put("numeroTema", currentNum != null ? currentNum : globalTema);
+                    tmMap.put("titulo", currentTitulo);
+                    tmMap.put("contenido", String.join("\n", currentBody));
+                    temas.add(tmMap);
+                    globalTema++;
+                } else if (!currentBody.isEmpty()) {
+                    Map<String, Object> tmMap = new LinkedHashMap<>();
+                    tmMap.put("numeroTema", globalTema++);
+                    tmMap.put("titulo", safe(u.getTitulo()));
+                    tmMap.put("contenido", String.join("\n", currentBody));
+                    temas.add(tmMap);
                 }
             }
             if (temas.isEmpty()) {
                 Map<String, Object> tm1 = new LinkedHashMap<>();
                 tm1.put("numeroTema", globalTema++);
-                tm1.put("titulo", "Fundamentos Conceptuales de " + safe(u.getTitulo()));
-                tm1.put("contenido", safe(u.getSaberesConceptuales()) + "\n" + safe(u.getSaberesActitudinales()));
+                tm1.put("titulo", safe(u.getTitulo()));
+                tm1.put("contenido", safe(u.getSaberesConceptuales()));
                 temas.add(tm1);
-
-                Map<String, Object> tm2 = new LinkedHashMap<>();
-                tm2.put("numeroTema", globalTema++);
-                tm2.put("titulo", "Aplicación Procedimental y Criterios");
-                tm2.put("contenido", safe(u.getSaberesProcedimentales()) + "\n" + safe(u.getCriteriosDesempeno()));
-                temas.add(tm2);
             }
             um.put("temas", temas);
             uList.add(um);

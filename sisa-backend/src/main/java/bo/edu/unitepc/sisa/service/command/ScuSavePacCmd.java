@@ -61,6 +61,11 @@ public class ScuSavePacCmd {
         String matCode = hasText(request.getCodigoAsignatura())
                 ? request.getCodigoAsignatura().trim().toUpperCase()
                 : (asignacion != null && asignacion.getAsignatura() != null ? asignacion.getAsignatura().getCodigo().toUpperCase() : null);
+        if (asignacion != null && hasText(matCode) && asignacion.getAsignatura() != null
+                && hasText(asignacion.getAsignatura().getCodigo())
+                && !matCode.equalsIgnoreCase(asignacion.getAsignatura().getCodigo().trim())) {
+            asignacion = null;
+        }
         String docCi = hasText(request.getDocenteCi())
                 ? request.getDocenteCi().trim()
                 : (asignacion != null && asignacion.getDocente() != null ? asignacion.getDocente().getCi() : null);
@@ -79,6 +84,10 @@ public class ScuSavePacCmd {
         if (existingOpt.isEmpty() && hasText(matCode) && hasText(docCi)) {
             existingOpt = this.pacRepository.findFirstByMateriaCodigoIgnoreCaseAndDocenteCiIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(
                     matCode, docCi, normalizedPacType);
+        }
+        if (existingOpt.isEmpty() && hasText(matCode)) {
+            existingOpt = this.pacRepository.findFirstByMateriaCodigoIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(
+                    matCode, normalizedPacType);
         }
 
         Pac pac = existingOpt.orElse(new Pac());

@@ -45,6 +45,9 @@ public interface PacRepository extends JpaRepository<Pac, Long>, JpaSpecificatio
     Optional<Pac> findFirstByMateriaCodigoIgnoreCaseAndDocenteCiIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(
             String materiaCodigo, String docenteCi, String pacType);
 
+    Optional<Pac> findFirstByMateriaCodigoIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(
+            String materiaCodigo, String pacType);
+
     List<Pac> findByDocenteCiIgnoreCaseOrderByActualizadoEnDesc(String docenteCi);
 
     @Query("SELECT DISTINCT p FROM Pac p WHERE UPPER(p.carreraCodigo) IN :codigos ORDER BY p.actualizadoEn DESC")

@@ -42,6 +42,24 @@ public class ProgramaAnalitico {
     @Column(name = "carrera_codigo", length = 60)
     private String carreraCodigo;
 
+    @Column(length = 30)
+    private String semestre;
+
+    @Column
+    private Integer creditos;
+
+    @Column(name = "horas_teoricas")
+    private Integer horasTeoricas;
+
+    @Column(name = "horas_practicas")
+    private Integer horasPracticas;
+
+    @Column(name = "horas_semestre")
+    private Integer horasSemestre;
+
+    @Column(name = "numero_hojas")
+    private Integer numeroHojas;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EstadoPlanificacion estado = EstadoPlanificacion.BORRADOR;

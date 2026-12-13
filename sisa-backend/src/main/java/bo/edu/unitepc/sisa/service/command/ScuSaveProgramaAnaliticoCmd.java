@@ -59,6 +59,12 @@ public class ScuSaveProgramaAnaliticoCmd {
                 ? request.getNombreAsignatura().trim()
                 : (asignacion != null && asignacion.getAsignatura() != null ? asignacion.getAsignatura().getNombre() : null);
 
+        if (asignacion != null && matCode != null && asignacion.getAsignatura() != null
+                && hasText(asignacion.getAsignatura().getCodigo())
+                && !matCode.equalsIgnoreCase(asignacion.getAsignatura().getCodigo().trim())) {
+            asignacion = null;
+        }
+
         if (asignacion == null && matCode == null) {
             throw new ScuException("ASIGNACION_NOT_FOUND", "Asignación o código de asignatura requerido", HttpStatus.NOT_FOUND);
         }
@@ -79,6 +85,24 @@ public class ScuSaveProgramaAnaliticoCmd {
         }
         if (hasText(matName)) {
             programa.setMateriaNombre(matName);
+        }
+        if (hasText(request.getSemestre())) {
+            programa.setSemestre(request.getSemestre().trim());
+        }
+        if (request.getCreditos() != null && request.getCreditos() > 0) {
+            programa.setCreditos(request.getCreditos());
+        }
+        if (request.getHorasTeoricas() != null && request.getHorasTeoricas() > 0) {
+            programa.setHorasTeoricas(request.getHorasTeoricas());
+        }
+        if (request.getHorasPracticas() != null && request.getHorasPracticas() > 0) {
+            programa.setHorasPracticas(request.getHorasPracticas());
+        }
+        if (request.getHorasSemestre() != null && request.getHorasSemestre() > 0) {
+            programa.setHorasSemestre(request.getHorasSemestre());
+        }
+        if (request.getNumeroHojas() != null && request.getNumeroHojas() > 0) {
+            programa.setNumeroHojas(request.getNumeroHojas());
         }
         programa.setCaracterizacion(hasText(request.getCaracterizacion())
                 ? request.getCaracterizacion().trim()

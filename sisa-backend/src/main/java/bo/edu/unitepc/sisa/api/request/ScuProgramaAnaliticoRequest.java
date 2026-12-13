@@ -38,6 +38,7 @@ public class ScuProgramaAnaliticoRequest {
     private Integer horasTeoricas;
     private Integer horasPracticas;
     private Integer horasSemestre;
+    private Integer numeroHojas;
 
     private String caracterizacion;
 

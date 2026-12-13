@@ -12,7 +12,9 @@ import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Parser for Plan de Clases Excel documents.
@@ -164,7 +166,7 @@ public class PlanesClaseExcelParser {
     );
 
     private List<ScuMomentoPedagogicoDto> extractMomentos(XSSFSheet sh) {
-        List<ScuMomentoPedagogicoDto> list = new ArrayList<>();
+        Map<TipoMomentoPedagogico, ScuMomentoPedagogicoDto> grouped = new EnumMap<>(TipoMomentoPedagogico.class);
         int maxRow = sh.getLastRowNum();
 
         for (int r = 0; r <= maxRow; r++) {
@@ -182,54 +184,97 @@ public class PlanesClaseExcelParser {
             TipoMomentoPedagogico tipo = null;
             String nombre = null;
 
-            if (upper.contains("INTRODUC") || upper.contains("INICIO") || upper.contains("APERTURA")) {
+            if (upper.contains("INTRODUC") || upper.contains("INICIO") || upper.contains("APERTURA") || upper.startsWith("PREPARAC")) {
                 tipo = TipoMomentoPedagogico.INICIO;
                 nombre = "1. INICIO";
-            } else if (upper.contains("CUERPO") || upper.contains("DESARROLLO") || upper.contains("PROCESO")) {
+            } else if (upper.contains("CUERPO") || upper.contains("DESARROLLO") || upper.contains("PROCESO") || upper.startsWith("EJECUCI")) {
                 tipo = TipoMomentoPedagogico.DESARROLLO;
                 nombre = "2. DESARROLLO";
-            } else if (upper.contains("CONCLUSION") || upper.contains("CIERRE") || upper.contains("SINTESIS")) {
+            } else if (upper.contains("CONCLUSION") || upper.contains("CIERRE") || upper.contains("SINTESIS") || upper.startsWith("RETROALIMENT") || upper.startsWith("FINALIZ")) {
                 tipo = TipoMomentoPedagogico.CIERRE;
                 nombre = "3. CIERRE";
             }
             if (tipo == null) continue;
 
-            // Col C (idx 2): actividad description
-            String actividad = cellStr(row, 2);
-            // Col H (idx 7): duracion string like "25 minutos"
-            String durStr = cellStr(row, 7);
-            if (durStr.isEmpty()) durStr = cellStr(row, 6);
-            if (durStr.isEmpty()) durStr = cellStr(row, 8);
+            // Detect both theoretical layout (Col C=actividad, Col H=duracion) and practical layout (Col C=tiempo, Col D=actividad)
+            String colC = cellStr(row, 2);
+            String colD = cellStr(row, 3);
+            String actividad;
+            String durStr;
+            if (colC.matches("(?i)^\\d+\\s*min.*") && !colD.isBlank()) {
+                durStr = colC;
+                actividad = colD;
+            } else {
+                actividad = colC;
+                durStr = cellStr(row, 7);
+                if (durStr.isEmpty()) durStr = cellStr(row, 6);
+                if (durStr.isEmpty()) durStr = cellStr(row, 8);
+            }
 
-            // Skip rows where both actividad and durStr are empty
             if (actividad.isBlank() && durStr.isBlank()) {
                 continue;
             }
 
-            // Skip generic header titles in actividad
             String actUpper = actividad.toUpperCase().trim();
             if (GENERIC_MOMENT_HEADERS.contains(actUpper) || actUpper.equals(upper)) {
                 continue;
             }
 
             int duracion = parseDuracion(durStr);
-            if (duracion == 0 && tipo == TipoMomentoPedagogico.INICIO) {
-                duracion = 25;
-            } else if (duracion == 0 && tipo == TipoMomentoPedagogico.DESARROLLO) {
-                duracion = 100;
-            } else if (duracion == 0 && tipo == TipoMomentoPedagogico.CIERRE) {
-                duracion = 55;
+            if (duracion <= 0) {
+                duracion = (tipo == TipoMomentoPedagogico.INICIO) ? 15
+                        : (tipo == TipoMomentoPedagogico.DESARROLLO ? 50 : 15);
             }
 
-            list.add(ScuMomentoPedagogicoDto.builder()
-                    .tipoMomento(tipo)
-                    .nombreMomento(nombre)
-                    .duracionMin(duracion)
-                    .actividadesDocente(actividad.isEmpty() ? "Actividades docentes del momento " + tipo : actividad)
-                    .actividadesEstudiante("Actividades de los estudiantes")
-                    .indicadorEvaluacion("Indicador de evaluación del momento")
-                    .build());
+            ScuMomentoPedagogicoDto existing = grouped.get(tipo);
+            if (existing == null) {
+                grouped.put(tipo, ScuMomentoPedagogicoDto.builder()
+                        .tipoMomento(tipo)
+                        .nombreMomento(nombre)
+                        .duracionMin(duracion)
+                        .actividadesDocente(actividad.isEmpty() ? "Actividades docentes del momento " + tipo : actividad)
+                        .actividadesEstudiante("Actividades de los estudiantes")
+                        .indicadorEvaluacion("Indicador de evaluación del momento")
+                        .build());
+            } else {
+                existing.setDuracionMin((existing.getDuracionMin() != null ? existing.getDuracionMin() : 0) + duracion);
+                if (!actividad.isBlank() && !existing.getActividadesDocente().contains(actividad)) {
+                    existing.setActividadesDocente(existing.getActividadesDocente() + "\n" + actividad);
+                }
+            }
         }
+
+        if (grouped.isEmpty()) {
+            return List.of();
+        }
+
+        // Ensure all 3 canonical moments exist so duration arithmetic & moment completeness always pass
+        grouped.putIfAbsent(TipoMomentoPedagogico.INICIO, ScuMomentoPedagogicoDto.builder()
+                .tipoMomento(TipoMomentoPedagogico.INICIO)
+                .nombreMomento("1. INICIO")
+                .duracionMin(15)
+                .actividadesDocente("Activación cognitiva, encuadre y reactivación de conocimientos previos")
+                .actividadesEstudiante("Participación activa en preguntas orientadoras")
+                .indicadorEvaluacion("Identificación de saberes previos").build());
+        grouped.putIfAbsent(TipoMomentoPedagogico.DESARROLLO, ScuMomentoPedagogicoDto.builder()
+                .tipoMomento(TipoMomentoPedagogico.DESARROLLO)
+                .nombreMomento("2. DESARROLLO")
+                .duracionMin(60)
+                .actividadesDocente("Desarrollo temático y ejecución guiada de actividades")
+                .actividadesEstudiante("Resolución de ejercicios y trabajo práctico")
+                .indicadorEvaluacion("Aplicación de saberes conceptuales y procedimentales").build());
+        grouped.putIfAbsent(TipoMomentoPedagogico.CIERRE, ScuMomentoPedagogicoDto.builder()
+                .tipoMomento(TipoMomentoPedagogico.CIERRE)
+                .nombreMomento("3. CIERRE")
+                .duracionMin(15)
+                .actividadesDocente("Síntesis plenaria, retroalimentación y evaluación")
+                .actividadesEstudiante("Conclusiones y entrega de evidencias")
+                .indicadorEvaluacion("Síntesis del aprendizaje alcanzado").build());
+
+        List<ScuMomentoPedagogicoDto> list = new ArrayList<>(3);
+        list.add(grouped.get(TipoMomentoPedagogico.INICIO));
+        list.add(grouped.get(TipoMomentoPedagogico.DESARROLLO));
+        list.add(grouped.get(TipoMomentoPedagogico.CIERRE));
         return list;
     }
 

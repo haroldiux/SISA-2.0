@@ -6,6 +6,10 @@ import bo.edu.unitepc.sisa.api.request.ScuPacRequest;
 import bo.edu.unitepc.sisa.api.request.ScuPlanClaseRequest;
 import bo.edu.unitepc.sisa.api.request.ScuProgramaAnaliticoRequest;
 import bo.edu.unitepc.sisa.builder.ResourceBuilder;
+import bo.edu.unitepc.sisa.domain.model.Pac;
+import bo.edu.unitepc.sisa.domain.model.SesionMatriz7;
+import bo.edu.unitepc.sisa.domain.repository.PacRepository;
+import bo.edu.unitepc.sisa.domain.repository.SesionMatriz7Repository;
 import bo.edu.unitepc.sisa.exception.ScuException;
 import bo.edu.unitepc.sisa.infrastructure.office.PacExcelParser;
 import bo.edu.unitepc.sisa.infrastructure.office.PlanesClaseExcelParser;
@@ -18,6 +22,7 @@ import bo.edu.unitepc.sisa.service.command.ScuSaveProgramaAnaliticoCmd;
 import bo.edu.unitepc.sisa.service.linter.CurricularLinterService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -51,6 +56,8 @@ public class CurricularIngestaController {
     private final ScuSaveProgramaAnaliticoCmd saveProgramaCmd;
     private final ScuSavePacCmd savePacCmd;
     private final ScuSavePlanClaseCmd savePlanClaseCmd;
+    private final PacRepository pacRepository;
+    private final SesionMatriz7Repository sesionMatriz7Repository;
 
     public CurricularIngestaController(
             CurricularLinterService linterService,
@@ -62,6 +69,23 @@ public class CurricularIngestaController {
             ScuSaveProgramaAnaliticoCmd saveProgramaCmd,
             ScuSavePacCmd savePacCmd,
             ScuSavePlanClaseCmd savePlanClaseCmd) {
+        this(linterService, docxParser, pdfParser, pacExcelParser, pacPracticoParser,
+                planesClaseParser, saveProgramaCmd, savePacCmd, savePlanClaseCmd, null, null);
+    }
+
+    @Autowired
+    public CurricularIngestaController(
+            CurricularLinterService linterService,
+            ProgramaAnaliticoDocxParser docxParser,
+            ProgramaAnaliticoPdfParser pdfParser,
+            PacExcelParser pacExcelParser,
+            PacPracticoParser pacPracticoParser,
+            PlanesClaseExcelParser planesClaseParser,
+            ScuSaveProgramaAnaliticoCmd saveProgramaCmd,
+            ScuSavePacCmd savePacCmd,
+            ScuSavePlanClaseCmd savePlanClaseCmd,
+            PacRepository pacRepository,
+            SesionMatriz7Repository sesionMatriz7Repository) {
         this.linterService = linterService;
         this.docxParser = docxParser;
         this.pdfParser = pdfParser;
@@ -71,6 +95,8 @@ public class CurricularIngestaController {
         this.saveProgramaCmd = saveProgramaCmd;
         this.savePacCmd = savePacCmd;
         this.savePlanClaseCmd = savePlanClaseCmd;
+        this.pacRepository = pacRepository;
+        this.sesionMatriz7Repository = sesionMatriz7Repository;
     }
 
     /**
@@ -137,7 +163,7 @@ public class CurricularIngestaController {
             @RequestParam(value = "materiaEsperada", required = false) String materiaEsperada,
             @RequestParam(value = "sesionesRequeridas", required = false) Integer sesionesRequeridas) {
 
-        if (asignacionId == null) {
+        if (asignacionId == null && (codigoEsperado == null || codigoEsperado.isBlank())) {
             asignacionId = 1L;
         }
 
@@ -208,19 +234,44 @@ public class CurricularIngestaController {
                 this.savePacCmd.execute(parsedPac);
                 log.info("PAC Practico persistido oficialmente para asignacionId {} (codigo={})", asignacionId, parsedPac.getCodigoAsignatura());
             } else if ("PLAN_TEORICO".equalsIgnoreCase(tipoDoc) || "PLAN_PRACTICO".equalsIgnoreCase(tipoDoc) || "PLAN_TEORICO_PRACTICO".equalsIgnoreCase(tipoDoc) || "PLAN_CLASE".equalsIgnoreCase(tipoDoc) || "PLANES".equalsIgnoreCase(tipoDoc)) {
-                try {
-                    List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), asignacionId);
-                    for (ScuPlanClaseRequest plan : planes) {
-                        try {
-                            this.savePlanClaseCmd.execute(plan);
-                        } catch (Exception ex) {
-                            log.debug("Persistencia de hoja de plan: {}", ex.getMessage());
-                        }
+                String normFname = filename != null
+                        ? java.text.Normalizer.normalize(filename, java.text.Normalizer.Form.NFD)
+                            .replaceAll("\\p{M}+", "").toUpperCase()
+                        : "";
+                boolean isPractico = "PLAN_PRACTICO".equalsIgnoreCase(tipoDoc)
+                        || (normFname.contains("PRACTIC") && !"PLAN_TEORICO".equalsIgnoreCase(tipoDoc));
+                String planType = isPractico ? "PRACTICO" : "TEORICO";
+                List<SesionMatriz7> targetSesiones = List.of();
+                if (this.pacRepository != null && this.sesionMatriz7Repository != null && codigoEsperado != null && !codigoEsperado.isBlank()) {
+                    String cleanCode = codigoEsperado.trim();
+                    Pac targetPac = this.pacRepository
+                            .findFirstByMateriaCodigoIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(cleanCode, planType)
+                            .or(() -> this.pacRepository.findByMateriaCodigoIgnoreCaseOrderByActualizadoEnDesc(cleanCode).stream().findFirst())
+                            .orElse(null);
+                    if (targetPac != null) {
+                        targetSesiones = this.sesionMatriz7Repository.findByPacIdOrderByNroSesionAsc(targetPac.getId());
                     }
-                    log.info("{} planes de clase procesados para asignacionId {}", planes.size(), asignacionId);
-                } catch (Exception ex) {
-                    log.warn("Aviso al persistir planes de clase: {}", ex.getMessage());
                 }
+                List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), asignacionId);
+                int persistedCount = 0;
+                for (int i = 0; i < planes.size(); i++) {
+                    ScuPlanClaseRequest plan = planes.get(i);
+                    plan.setTemplateType(planType);
+                    if (i < targetSesiones.size()) {
+                        plan.setSesionId(targetSesiones.get(i).getId());
+                    }
+                    try {
+                        this.savePlanClaseCmd.execute(plan);
+                        persistedCount++;
+                    } catch (Exception ex) {
+                        log.warn("Error al persistir hoja '{}' de plan de clase ({}): {}", plan.getNombreHoja(), planType, ex.getMessage());
+                    }
+                }
+                if (report.getResumenContenido() != null) {
+                    report.getResumenContenido().put("planesPersistidos", persistedCount);
+                }
+                log.info("{}/{} planes de clase ({}) persistidos para codigo={} asignacionId={}",
+                        persistedCount, planes.size(), planType, codigoEsperado, asignacionId);
             }
 
             return ResponseEntity.ok(

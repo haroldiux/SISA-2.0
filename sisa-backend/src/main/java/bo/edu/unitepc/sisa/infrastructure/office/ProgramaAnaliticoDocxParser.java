@@ -34,6 +34,8 @@ public class ProgramaAnaliticoDocxParser {
             java.util.regex.Pattern.compile("^TEMA\\s+(?:N[º°.]?\\s*)?(\\d+)[.:\\s-]+(.*)$", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern BULLET_TEMA_PATTERN =
             java.util.regex.Pattern.compile("^(?:[\\.\\u2022\\-]\\s+|[•\\-]\\s*)(.+)$");
+    private static final java.util.regex.Pattern MERGED_TITLE_BODY_PATTERN =
+            java.util.regex.Pattern.compile("^([A-ZÁÉÍÓÚÑÜ0-9 ,.:;/()\\-]{6,}?[A-ZÁÉÍÓÚÑÜ]{3,})([A-ZÁÉÍÓÚÑÜ][a-záéíóúñü]{2,}.*)$");
 
     public ScuProgramaAnaliticoRequest parseDocx(InputStream docxStream, Long asignacionId) throws Exception {
         try (XWPFDocument doc = new XWPFDocument(docxStream)) {
@@ -55,6 +57,7 @@ public class ProgramaAnaliticoDocxParser {
                     req.setHorasTeoricas(parseInt(get(cells, 4)));
                     req.setHorasPracticas(parseInt(get(cells, 5)));
                     req.setHorasSemestre(parseInt(get(cells, 6)));
+                    req.setNumeroHojas(parseInt(get(cells, 7)));
                 }
             }
 
@@ -139,6 +142,7 @@ public class ProgramaAnaliticoDocxParser {
                     num = parseRomanOrArabic(unitPrefix, list.size() + 1);
                     titulo = sepIdx != -1 ? text.substring(sepIdx + (text.charAt(sepIdx) == ':' ? 1 : 2)).trim() : text;
                 }
+                titulo = titulo.replaceFirst("(?i)^UNIDAD\\s+(?:DE\\s+APRENDIZAJE\\s+)?[IVXLCDM\\dL]+\\s*[.:\\-]+\\s*", "").trim();
 
                 currentUnit = ScuUnidadAprendizajeDto.builder()
                         .numeroUnidad(num)
@@ -167,6 +171,15 @@ public class ProgramaAnaliticoDocxParser {
                     String temaPrefix = sepIdx != -1 ? text.substring(0, sepIdx) : text;
                     numTema = parseNumSafe(temaPrefix, currentUnit.getTemas().size() + 1);
                     tituloTema = sepIdx != -1 ? text.substring(sepIdx + 1).trim() : text;
+                }
+
+                java.util.regex.Matcher mergedMatcher = MERGED_TITLE_BODY_PATTERN.matcher(tituloTema);
+                if (mergedMatcher.matches()) {
+                    tituloTema = mergedMatcher.group(1).trim();
+                    String trailingContent = mergedMatcher.group(2).trim();
+                    if (!trailingContent.isEmpty()) {
+                        currentPuntos.add(trailingContent);
+                    }
                 }
 
                 currentTema = ScuTemaAnaliticoDto.builder()

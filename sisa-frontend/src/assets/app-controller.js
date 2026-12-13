@@ -6530,15 +6530,18 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
     if (data.programaAnalitico && Array.isArray(data.programaAnalitico.unidades) && data.programaAnalitico.unidades.length > 0) {
       if ((!activeAnaliticoUnidades || activeAnaliticoUnidades.length === 0) && isEmptyJsonList(existingProgRaw, ['unidades', 'unidadesTematicas'])) {
         const pa = data.programaAnalitico;
+        const paSem = pa.semestre ? (String(pa.semestre).match(/[º°]/) ? String(pa.semestre) : (String(pa.semestre) + 'º')) : '';
         const hydratedProg = {
-          asignacionId: pa.asignacionId || meta.asignacionId || 1,
-          codigo: meta.codigo || pa.codigoAsignatura || codigo,
-          nombre: meta.nombre || pa.nombreAsignatura || nombre,
+          asignacionId: pa.asignacionId || meta.asignacionId || null,
+          codigo: pa.codigoAsignatura || meta.codigo || codigo,
+          nombre: pa.nombreAsignatura || meta.nombre || nombre,
           carrera: meta.carrera || '',
-          semestre: meta.semestre || (pa.semestre ? pa.semestre + 'º' : ''),
-          creditos: meta.creditos || '',
-          horasTeoricas: meta.horasTeoricas || '',
-          horasPracticas: meta.horasPracticas || '',
+          semestre: paSem || meta.semestre || '',
+          creditos: pa.creditos || meta.creditos || '',
+          horasTeoricas: pa.horasTeoricas || meta.horasTeoricas || '',
+          horasPracticas: pa.horasPracticas || meta.horasPracticas || '',
+          horasSemestre: pa.horasSemestre || '',
+          numeroHojas: pa.numeroHojas || '',
           caracterizacion: pa.caracterizacion || '',
           macroCompetencia: pa.macroCompetencia || '',
           sistemaEvaluacion: pa.sistemaEvaluacion || '',
@@ -6546,6 +6549,14 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
           bibliografia: Array.isArray(pa.bibliografia) ? pa.bibliografia : []
         };
         localStorage.setItem('sisa_saved_programa_analitico_' + mKey, JSON.stringify(hydratedProg));
+        if (document.getElementById('analitico-codigo-input') && hydratedProg.codigo) document.getElementById('analitico-codigo-input').value = hydratedProg.codigo;
+        if (document.getElementById('analitico-asig-input') && hydratedProg.nombre) document.getElementById('analitico-asig-input').value = hydratedProg.nombre;
+        if (document.getElementById('analitico-semestre-input') && hydratedProg.semestre) document.getElementById('analitico-semestre-input').value = hydratedProg.semestre;
+        if (document.getElementById('analitico-creditos-input') && hydratedProg.creditos) document.getElementById('analitico-creditos-input').value = hydratedProg.creditos;
+        if (document.getElementById('analitico-ht-input') && hydratedProg.horasTeoricas) document.getElementById('analitico-ht-input').value = hydratedProg.horasTeoricas + ' Horas';
+        if (document.getElementById('analitico-hp-input') && hydratedProg.horasPracticas) document.getElementById('analitico-hp-input').value = hydratedProg.horasPracticas + ' Horas';
+        if (document.getElementById('analitico-hs-input') && hydratedProg.horasSemestre) document.getElementById('analitico-hs-input').value = hydratedProg.horasSemestre + ' Horas';
+        if (document.getElementById('analitico-hojas-input') && hydratedProg.numeroHojas) document.getElementById('analitico-hojas-input').value = hydratedProg.numeroHojas;
         if (document.getElementById('programa-caracterizacion')) document.getElementById('programa-caracterizacion').value = hydratedProg.caracterizacion;
         if (document.getElementById('programa-macrocompetencia')) document.getElementById('programa-macrocompetencia').value = hydratedProg.macroCompetencia;
         if (document.getElementById('programa-sistema-evaluacion')) document.getElementById('programa-sistema-evaluacion').value = hydratedProg.sistemaEvaluacion;
@@ -12229,7 +12240,9 @@ document.addEventListener('change', (e) => {
       const teacher = (c.teachers && c.teachers[0]) ? c.teachers[0] : { name: 'Por Designar', ci: '' };
       const isAssigned = teacher.name && teacher.name !== 'Por Designar';
       const safeCourseName = (c.courseName || c.name || c.code || '').replace(/'/g, "\\'");
-      const asigId = c.asignacionId || c.id || 1;
+      const asigId = (typeof c.asignacionId === 'number' && c.asignacionId > 0)
+        ? c.asignacionId
+        : ((typeof c.id === 'number' && c.id > 0) ? c.id : null);
 
       // Modality & Didactic Nature according to UNITEPC Document Matrix
       const reqs = c.docReqs || {
@@ -12481,7 +12494,7 @@ document.addEventListener('change', (e) => {
     window.__ACTIVE_LINTER_UPLOAD__ = {
       file: file,
       tipoDoc: tipoDoc,
-      asignacionId: asignacionId || 1,
+      asignacionId: (typeof asignacionId === 'number' && asignacionId > 0) ? asignacionId : null,
       courseCode: courseCode,
       courseName: courseName,
       report: null
@@ -12522,8 +12535,17 @@ document.addEventListener('change', (e) => {
     const badgeEl = document.getElementById('linter-modal-doctype-badge');
     const filenameEl = document.getElementById('linter-modal-filename');
 
+    const docTypeLabels = {
+      'PROGRAMA_ANALITICO': '1. Programa Analítico (.docx / .pdf)',
+      'PAC_TEORICO': '2. PAC General / Matriz 7 (.xlsx)',
+      'PAC_PRACTICO': '3. PAC Práctico (.xlsx)',
+      'PLAN_TEORICO': '4. Plan de Clase Teórico (.xlsx)',
+      'PLAN_PRACTICO': '4. Plan de Clase Práctico (.xlsx)',
+      'PLAN_TEORICO_PRACTICO': '4. Plan de Clase Teórico-Práctico (.xlsx)',
+      'PLAN_CLASE': '4. Planes de Clase (.xlsx)'
+    };
     if (titleEl) titleEl.textContent = `${courseCode} • ${courseName}`;
-    if (badgeEl) badgeEl.textContent = (tipoDoc === 'PROGRAMA_ANALITICO') ? '1. Programa Analítico (.docx / .pdf)' : '2/3. PAC & Matriz 7 (.xlsx)';
+    if (badgeEl) badgeEl.textContent = docTypeLabels[tipoDoc] || 'Documento Curricular (.xlsx)';
     if (filenameEl) filenameEl.textContent = `${file.name} • ${(file.size / 1024).toFixed(1)} KB`;
 
     // Status Banner & Diagnostics
@@ -12675,6 +12697,44 @@ document.addEventListener('change', (e) => {
             ` : ''}
           </div>
         `;
+      } else if (tipoDoc === 'PAC_PRACTICO') {
+        const rc = report.resumenContenido || {};
+        previewEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="font-bold text-xs uppercase text-slate-500 tracking-wider">Resumen de Extracción del PAC Práctico:</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="text-lg font-black text-emerald-600">${report.totalSemanas ?? rc.totalSemanas ?? 0}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Semanas Prácticas</div>
+              </div>
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="text-lg font-black text-teal-600">${rc.totalGuiasPracticas ?? report.totalSesiones ?? 0}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Guías / Sesiones Prácticas</div>
+              </div>
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="text-lg font-black text-[#4f39f6]">${rc.totalSaberesCompletos ?? 0}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Prácticas con Saberes</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (tipoDoc === 'PLAN_TEORICO' || tipoDoc === 'PLAN_PRACTICO' || tipoDoc === 'PLAN_TEORICO_PRACTICO' || tipoDoc === 'PLAN_CLASE' || tipoDoc === 'PLANES') {
+        const rc = report.resumenContenido || {};
+        previewEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="font-bold text-xs uppercase text-slate-500 tracking-wider">Resumen de Extracción de Planes de Clase:</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center">
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="text-lg font-black text-purple-600">${rc.totalPlanesUnidad ?? report.totalSesiones ?? 0}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Hojas de Plan / Guías</div>
+              </div>
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div class="text-lg font-black text-indigo-600">${rc.totalMomentosDidacticos ?? 0}</div>
+                <div class="text-[10px] font-extrabold uppercase text-slate-400">Momentos Didácticos Extraídos</div>
+              </div>
+            </div>
+          </div>
+        `;
       } else {
         previewEl.innerHTML = `
           <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -12731,7 +12791,9 @@ document.addEventListener('change', (e) => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('tipoDoc', tipoDoc);
-    formData.append('asignacionId', String(asignacionId || 1));
+    if (typeof asignacionId === 'number' && asignacionId > 0) {
+      formData.append('asignacionId', String(asignacionId));
+    }
     if (courseCode) formData.append('codigoEsperado', courseCode);
     if (courseName) formData.append('materiaEsperada', courseName);
 
@@ -12885,21 +12947,31 @@ document.addEventListener('change', (e) => {
       return;
     }
 
-    const asigId = matchedCourse.asignacionId || matchedCourse.id || 1;
+    const asigId = (typeof matchedCourse.asignacionId === 'number' && matchedCourse.asignacionId > 0)
+      ? matchedCourse.asignacionId
+      : ((typeof matchedCourse.id === 'number' && matchedCourse.id > 0) ? matchedCourse.id : null);
     const safeName = matchedCourse.courseName || matchedCourse.name || matchedCourse.code;
 
-    // 3. Classify all files in the batch
+    // 3. Classify all files in the batch (accent-safe, PLAN checked before PRACTIC)
     const queue = [];
     for (const f of fileList) {
-      const fnUpper = f.name.toUpperCase();
+      const fnNorm = (f.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
       let tipo = null;
-      if (fnUpper.endsWith('.DOCX') || fnUpper.endsWith('.DOC') || fnUpper.endsWith('.PDF')) {
+      if (fnNorm.endsWith('.DOCX') || fnNorm.endsWith('.DOC') || fnNorm.endsWith('.PDF')) {
         tipo = 'PROGRAMA_ANALITICO';
-      } else if (fnUpper.endsWith('.XLSX') || fnUpper.endsWith('.XLS')) {
-        if (fnUpper.includes('PRACTIC') || fnUpper.includes('TALLER')) {
+      } else if (fnNorm.endsWith('.XLSX') || fnNorm.endsWith('.XLS')) {
+        if (fnNorm.includes('PLAN')) {
+          if (fnNorm.includes('TEORIC') && fnNorm.includes('PRACTIC')) {
+            tipo = 'PLAN_TEORICO_PRACTICO';
+          } else if (fnNorm.includes('PRACTIC')) {
+            tipo = 'PLAN_PRACTICO';
+          } else if (fnNorm.includes('TEORIC')) {
+            tipo = 'PLAN_TEORICO';
+          } else {
+            tipo = 'PLAN_CLASE';
+          }
+        } else if (fnNorm.includes('PRACTIC') || fnNorm.includes('TALLER')) {
           tipo = 'PAC_PRACTICO';
-        } else if (fnUpper.includes('PLAN')) {
-          tipo = 'PLAN_CLASE';
         } else {
           tipo = 'PAC_TEORICO';
         }
@@ -12916,29 +12988,17 @@ document.addEventListener('change', (e) => {
       return;
     }
 
-    // Prioritize Programa Analítico and PAC Teórico (core audit documents)
-    const progAnaliticoItem = queue.find(q => q.tipoDoc === 'PROGRAMA_ANALITICO');
-    const pacTeoricoItem = queue.find(q => q.tipoDoc === 'PAC_TEORICO');
+    // Order batch: PROGRAMA_ANALITICO -> PAC_TEORICO -> PAC_PRACTICO -> PLAN_*
+    const orderRank = (t) => (t === 'PROGRAMA_ANALITICO' ? 1 : (t === 'PAC_TEORICO' ? 2 : (t === 'PAC_PRACTICO' ? 3 : 4)));
+    queue.sort((a, b) => orderRank(a.tipoDoc) - orderRank(b.tipoDoc));
 
-    window.__PENDING_BATCH_QUEUE__ = queue.filter(q => q !== progAnaliticoItem && q !== pacTeoricoItem);
+    const firstItem = queue.shift();
+    window.__PENDING_BATCH_QUEUE__ = queue;
 
-    if (progAnaliticoItem) {
-      if (pacTeoricoItem) {
-        window.__PENDING_BATCH_QUEUE__.unshift(pacTeoricoItem);
-      }
-      if (typeof window.showToast === 'function') {
-        window.showToast(`🎯 Materia identificada: ${matchedCourse.code} - ${safeName}. Auditando Programa Analítico...`);
-      }
-      window.auditAndUploadCurricularFile(progAnaliticoItem.file, progAnaliticoItem.tipoDoc, asigId, matchedCourse.code, safeName);
-    } else if (pacTeoricoItem) {
-      if (typeof window.showToast === 'function') {
-        window.showToast(`🎯 Materia identificada: ${matchedCourse.code} - ${safeName}. Auditando PAC General / Matriz 7...`);
-      }
-      window.auditAndUploadCurricularFile(pacTeoricoItem.file, pacTeoricoItem.tipoDoc, asigId, matchedCourse.code, safeName);
-    } else {
-      const nextItem = queue[0];
-      window.auditAndUploadCurricularFile(nextItem.file, nextItem.tipoDoc, asigId, matchedCourse.code, safeName);
+    if (typeof window.showToast === 'function') {
+      window.showToast(`🎯 Materia identificada: ${matchedCourse.code} - ${safeName}. Auditando ${firstItem.file.name}...`);
     }
+    window.auditAndUploadCurricularFile(firstItem.file, firstItem.tipoDoc, asigId, matchedCourse.code, safeName);
   };
 
   window.switchModalReviewTab = function(tabName) {
