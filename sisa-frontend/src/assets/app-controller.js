@@ -1911,11 +1911,11 @@
 
     window.switchActiveCronogramaType = function(type) {
       if (type === window.activeCronogramaType) return;
-      window.activeCronogramaType = type;
-      window.activePacType = type;
       if (typeof window.syncCurrentPacDomToState === 'function') {
         window.syncCurrentPacDomToState();
       }
+      window.activeCronogramaType = type;
+      window.activePacType = type;
       if (typeof window.loadActivePacStateToDom === 'function') {
         window.loadActivePacStateToDom(type);
       }
@@ -2163,13 +2163,6 @@
             procTag.innerHTML = '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700">Requerido / Central</span>';
           }
           if (procBadge) procBadge.classList.add('hidden');
-
-          if (typeof window.renderDesarrolloPasos === 'function') {
-            window.renderDesarrolloPasos(activePlanSheetIndex || 0);
-          }
-          if (typeof window.updateDesarrolloTimeSum === 'function') {
-            window.updateDesarrolloTimeSum();
-          }
         }
 
         // Update button texts and headers in Tab 4
@@ -4932,7 +4925,7 @@
       let objSesion = p.objetivoSesion || '';
       let logrosEsperados = p.logrosEsperados || '';
 
-      if (liveMatriz7 && liveMatriz7.length > 0) {
+      if (liveMatriz7 && liveMatriz7.length > 0 && !p.id && !isPractical) {
         const s = liveMatriz7[sheetIndex % liveMatriz7.length];
         if (s) {
           if (!topicName || topicName === 'Práctica de formación profesional') {
@@ -6628,12 +6621,18 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
       localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(pracObj));
     }
 
-    // 4. Planes de Clase Teóricos y Prácticos
+    // 4. Planes de Clase Teóricos y Prácticos (limpiar borradores locales obsoletos al hidratar desde backend)
     if (Array.isArray(data.planesTeoricos) && data.planesTeoricos.length > 0) {
       localStorage.setItem('sisa_saved_planes_teorico_' + mKey, JSON.stringify(data.planesTeoricos));
+      Object.keys(localStorage).forEach(lsKey => {
+        if (lsKey.startsWith('sisa_plan_teorico_' + mKey + '_')) localStorage.removeItem(lsKey);
+      });
     }
     if (Array.isArray(data.planesPracticos) && data.planesPracticos.length > 0) {
       localStorage.setItem('sisa_saved_planes_prac_' + mKey, JSON.stringify(data.planesPracticos));
+      Object.keys(localStorage).forEach(lsKey => {
+        if (lsKey.startsWith('sisa_plan_practico_' + mKey + '_')) localStorage.removeItem(lsKey);
+      });
     }
 
     if (typeof window.loadActivePacStateToDom === 'function') {
