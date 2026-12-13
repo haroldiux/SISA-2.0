@@ -215,7 +215,7 @@ public class ScuAuditoriaLiveService {
                 row.put("materiaNombre", safeStr(g.courseName()));
                 row.put("syllabusCourseId", g.syllabusCourseId());
                 row.put("teacherCi", safeStr(g.teacherCi()));
-                row.put("teacherName", safeStr(g.teacherName()));
+                row.put("teacherName", sanitizeTeacherName(g.teacherName()));
                 row.put("campus", slotCampus);
                 row.put("classroom", hasText(slot.classroom()) ? slot.classroom().trim() : safeStr(g.classroom()));
                 row.put("day", slot.day());
@@ -672,12 +672,40 @@ public class ScuAuditoriaLiveService {
         if (this.seaGrupoRepository == null) {
             return Collections.emptyList();
         }
+        Map<String, SeaMateria> matById = new HashMap<>();
+        if (this.seaMateriaRepository != null) {
+            for (SeaMateria m : this.seaMateriaRepository.findAll()) {
+                if (hasText(m.getId())) {
+                    matById.put(m.getId().trim(), m);
+                }
+            }
+        }
+        Map<String, SeaCarrera> carById = new HashMap<>();
+        if (this.seaCarreraRepository != null) {
+            for (SeaCarrera c : this.seaCarreraRepository.findAll()) {
+                if (hasText(c.getId())) {
+                    carById.put(c.getId().trim(), c);
+                }
+            }
+        }
         return this.seaGrupoRepository.findAll().stream()
-                .map(g -> new GroupItemDto(
-                        g.getId(), g.getCodigoGrupo(), g.getTipoClase(),
-                        g.getDocenteNombre(), g.getDocenteCi(), g.getAula(),
-                        g.getHorario(), g.getCampus(), null
-                ))
+                .map(g -> {
+                    SeaMateria m = hasText(g.getMateriaId()) ? matById.get(g.getMateriaId().trim()) : null;
+                    SeaCarrera sc = (m != null && hasText(m.getCarreraId())) ? carById.get(m.getCarreraId().trim()) : null;
+                    String courseName = m != null ? m.getNombre() : null;
+                    String careerCode = (sc != null && hasText(sc.getCodigo())) ? sc.getCodigo().trim().toUpperCase() : null;
+                    String syllabusId = (m != null && hasText(m.getSyllabusCourseId()))
+                            ? m.getSyllabusCourseId().trim()
+                            : (m != null && hasText(m.getId()) ? m.getId().trim() : g.getMateriaId());
+                    String careerId = m != null ? m.getCarreraId() : null;
+                    return new GroupItemDto(
+                            g.getId(), g.getCodigoGrupo(), g.getTipoClase(),
+                            sanitizeTeacherName(g.getDocenteNombre()), g.getDocenteCi(), g.getAula(),
+                            g.getHorario(), g.getCampus(), courseName, careerCode, syllabusId,
+                            null, Collections.emptyList(), g.getGroupLinkId(), g.getIsLead(),
+                            careerId, branchUuid
+                    );
+                })
                 .toList();
     }
 
@@ -797,6 +825,9 @@ public class ScuAuditoriaLiveService {
                 }
                 if (hasText(m.getSyllabusCourseId())) {
                     bySyllabus.putIfAbsent(m.getSyllabusCourseId().trim(), cod);
+                }
+                if (hasText(m.getId())) {
+                    bySyllabus.putIfAbsent(m.getId().trim(), cod);
                 }
                 if (hasText(m.getNombre())) {
                     String norm = normalizeText(m.getNombre());
@@ -1032,6 +1063,11 @@ public class ScuAuditoriaLiveService {
 
     private static String normalizeText(String raw) {
         return raw == null ? "" : raw.trim().toUpperCase().replaceAll("\\s+", " ");
+    }
+
+    private static String sanitizeTeacherName(String raw) {
+        if (raw == null) return "";
+        return raw.replaceAll("(?i)\\s*\\[object\\s+object\\]", "").trim();
     }
 
     private static String safeStr(String s) {
