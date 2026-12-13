@@ -1487,7 +1487,14 @@
         window.activePacPracData = targetObj;
         localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(targetObj));
       } else {
-        targetObj.elementosCompetencia = window.activePacElementosCompetencia || [];
+        const liveElems = Array.from(document.querySelectorAll('#pac-elementos-competencia-container textarea'))
+          .map(ta => ta.value);
+        targetObj.elementosCompetencia = liveElems.length > 0
+          ? liveElems
+          : ((typeof activePacElementosCompetencia !== 'undefined' && Array.isArray(activePacElementosCompetencia))
+              ? [...activePacElementosCompetencia]
+              : (window.activePacElementosCompetencia || []));
+        window.activePacElementosCompetencia = targetObj.elementosCompetencia;
         targetObj.metodologiaAula = getVal('pac-metodologia-aula');
         targetObj.metodologiaLab = getVal('pac-metodologia-lab');
         targetObj.metodologiaSalud = getVal('pac-metodologia-salud');
@@ -6942,6 +6949,7 @@ window.renderPacElementosCompetencia = function() {
   }
 
   container.innerHTML = '';
+  window.activePacElementosCompetencia = activePacElementosCompetencia;
   activePacElementosCompetencia.forEach((elemText, idx) => {
     const num = idx + 1;
     const unitTitle = (activeAnaliticoUnidades && activeAnaliticoUnidades[idx]) ? ': ' + activeAnaliticoUnidades[idx].titulo : '';
