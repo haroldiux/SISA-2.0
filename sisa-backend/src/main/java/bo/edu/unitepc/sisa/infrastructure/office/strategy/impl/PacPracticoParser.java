@@ -371,9 +371,9 @@ public class PacPracticoParser implements PacParserStrategy {
         if (justBuilder.length() > 0) req.setJustificacion(justBuilder.toString());
         if (propBuilder.length() > 0) req.setPropositoGeneral(propBuilder.toString());
 
-        Map<String, Object> sec = req.getSeccionesIdentificacion();
-        if (sec == null) {
-            sec = new LinkedHashMap<>();
+        Map<String, Object> rawSec = req.getSeccionesIdentificacion();
+        final Map<String, Object> sec = (rawSec != null) ? rawSec : new LinkedHashMap<>();
+        if (rawSec == null) {
             req.setSeccionesIdentificacion(sec);
         }
         putIfText(sec, "carrera", req.getCarrera());
