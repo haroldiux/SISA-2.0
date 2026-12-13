@@ -1773,13 +1773,13 @@
     window.renderCronogramaPracticoTable = function(sessions) {
       const tbody = document.getElementById('cronograma-practico-table-body');
       if (!tbody) return;
-      let list = sessions || (window.activePacPracData && (window.activePacPracData.matriz7 && window.activePacPracData.matriz7.length > 0 ? window.activePacPracData.matriz7 : window.activePacPracData.pacPracticas)) || window.pacPracticasList;
+      let list = sessions || (window.activePacPracData && ((window.activePacPracData.pacPracticas && window.activePacPracData.pacPracticas.length > 0) ? window.activePacPracData.pacPracticas : window.activePacPracData.matriz7)) || window.pacPracticasList;
       if (!list || list.length === 0) {
         const savedPrac = localStorage.getItem('sisa_saved_pac_prac_' + (activeMateriaKey || 'SIS-113'));
         if (savedPrac) {
           try {
             const p = JSON.parse(savedPrac);
-            list = (p.matriz7 && p.matriz7.length > 0) ? p.matriz7 : p.pacPracticas;
+            list = (p.pacPracticas && p.pacPracticas.length > 0) ? p.pacPracticas : p.matriz7;
           } catch(e) {}
         }
       }
@@ -1802,14 +1802,21 @@
       list.forEach((s, idx) => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
+        const semVal = s.semana || s.numero || (idx + 1);
+        const nroVal = s.nroSesion || s.numero || (idx + 1);
+        const titVal = s.unidadTematica || s.titulo || '';
+        const actVal = s.contenidoEspecifico || s.actividad || '';
+        const desVal = (s.desempeno !== undefined && s.desempeno !== null) ? s.desempeno : (s.saberProcedimental || s.criterioDesempeno || '');
+        const instVal = (s.instrumento !== undefined && s.instrumento !== null) ? s.instrumento : (s.instrumentoEvaluacion || '');
+        const evidVal = (s.evidencia !== undefined && s.evidencia !== null) ? s.evidencia : (s.evidenciaAprendizaje || s.evidencias || '');
         tr.innerHTML = `
-          <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.semana || (idx + 1)))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-slate-800 font-bold text-teal-800 dark:text-teal-300 text-xs"></td>
-          <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.nroSesion || s.numero || (idx + 1)))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-slate-800 font-bold text-teal-600 dark:text-teal-400 text-xs"></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Título de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.unidadTematica || s.titulo || '')}</textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Actividad de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.contenidoEspecifico || s.actividad || '')}</textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Desempeño procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberProcedimental || s.criterioDesempeno || '')}</textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.instrumentoEvaluacion || s.instrumento || 'Rúbrica de Práctica')}</textarea></td>
-          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Evidencias..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.evidenciaAprendizaje || s.evidencias || 'Guía o reporte evaluado')}</textarea></td>
+          <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(semVal))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-slate-800 font-bold text-teal-800 dark:text-teal-300 text-xs"></td>
+          <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(nroVal))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-slate-800 font-bold text-teal-600 dark:text-teal-400 text-xs"></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Título de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(titVal)}</textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Actividad de la práctica..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(actVal)}</textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Desempeño procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(desVal)}</textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(instVal)}</textarea></td>
+          <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Evidencias..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(evidVal)}</textarea></td>
           <td class="py-2 px-1 text-center align-top no-print">
             <button type="button" onclick="this.closest('tr').remove(); window.scheduleAutoSave();" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg transition-colors cursor-pointer" title="Eliminar fila">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -1894,6 +1901,9 @@
         if (btnVaciar) btnVaciar.innerText = 'Vaciar Cronograma Teórico';
         if (btnImport) btnImport.innerText = 'Cargar desde PAC General (.xlsx)';
         if (btnExport) btnExport.innerText = 'Exportar PAC + Cronograma (.xlsx)';
+        if (typeof window.renderCronogramaTeoricoTable === 'function') {
+          window.renderCronogramaTeoricoTable();
+        }
       }
 
       if (window.lucide) window.lucide.createIcons();
@@ -4856,7 +4866,12 @@
 
     function setVal(id, val) {
       const el = document.getElementById(id);
-      if (el) el.value = (val !== null && val !== undefined) ? val : '';
+      if (!el) return;
+      let normalized = (val !== null && val !== undefined) ? val : '';
+      if (el.tagName === 'INPUT' && typeof normalized === 'string' && normalized.includes('\n')) {
+        normalized = normalized.split(/\r?\n+/).map(s => s.trim()).filter(Boolean).join(' | ');
+      }
+      el.value = normalized;
     }
 
     // ── AUTOMATED CASCADING DATA INHERITANCE ENGINE (GentleAI SDD change 13) ────
@@ -5257,7 +5272,7 @@
       // Parámetros de Práctica y 4 Fases Metodológicas (Tasks 5.3 & 5.4)
       setVal('plan-grupo-input', p.comision || p.grupo || '');
       setVal('plan-prac-ambiente', p.ambiente || p.escenario || '');
-      setVal('plan-prac-estudiantes', p.numEstudiantes || p.cantEstudiantes || '');
+      setVal('plan-prac-estudiantes', p.nroEstudiantes || p.numEstudiantes || p.cantEstudiantes || '');
       setVal('plan-prac-bloom', p.nivelBloom || '');
       setVal('plan-prac-equipos', p.equipamiento || '');
 
@@ -5277,7 +5292,7 @@
       setVal('plan-prac-duracion', p.duracionPractica || (p.duracionTotalMin ? p.duracionTotalMin + ' min' : '180 min (3.0 hrs)'));
       setVal('plan-prac-semestre', p.semestre || '');
       setVal('plan-prac-ambiente', p.ambiente || 'Laboratorio');
-      setVal('plan-prac-estudiantes', p.numEstudiantes || p.nroEstudiantes || '25');
+      setVal('plan-prac-estudiantes', p.nroEstudiantes || p.numEstudiantes || p.cantEstudiantes || '');
       setVal('plan-prac-docente-resp', p.docenteResponsable || p.nombreDocente || curPlanDoc.nombre || '');
 
       // 3. Alineación y Recursos
@@ -6590,6 +6605,7 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
         creditos: meta.creditos || '',
         horasTeoricasPracticas: (meta.horasTeoricas ? meta.horasTeoricas + 'T / ' : '') + (meta.horasPracticas ? meta.horasPracticas + 'P' : '')
       }, data.pacTeorico);
+      window.activePacGralData = pacObj;
       localStorage.setItem('sisa_saved_pac_gral_' + mKey, JSON.stringify(pacObj));
     }
 
@@ -6607,6 +6623,8 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
         semestre: meta.semestre || data.pacPractico.semestre || '',
         creditos: meta.creditos || ''
       }, data.pacPractico);
+      window.activePacPracData = pracObj;
+      window.pacPracticasList = Array.isArray(pracObj.pacPracticas) ? [...pracObj.pacPracticas] : [];
       localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(pracObj));
     }
 
@@ -7191,7 +7209,8 @@ window.populatePacDom = function(data) {
   setVal('pac-semestre-input', data.semestre || '');
   setVal('pac-prerequisito', data.preRequisito || '');
   setVal('pac-creditos', data.creditos || '');
-  setVal('pac-sesiones-sem', data.sesionesSemanales ? `${data.sesionesSemanales} Sesiones` : '');
+  const rawSes = data.sesionesSemanales ? String(data.sesionesSemanales).trim() : '';
+  setVal('pac-sesiones-sem', rawSes ? (/semana|sesi/i.test(rawSes) ? rawSes : `${rawSes} Sesiones`) : '');
   setVal('pac-horas-tp', data.horasTeoricasPracticas || '');
 
   // 2.- Docente Responsable
@@ -7278,38 +7297,10 @@ window.populatePacDom = function(data) {
   }
 
 
-  // Matriz 7 (Cronograma de 20 Semanas)
-  const tbody = document.getElementById('cronograma-table-body');
-  if (tbody && data.matriz7 && Array.isArray(data.matriz7) && data.matriz7.length > 0) {
-    tbody.innerHTML = '';
-    data.matriz7.forEach(s => {
-      const tr = document.createElement('tr');
-      tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
-      if (s.resultadoAprendizaje) {
-        tr.dataset.resultadoAprendizaje = s.resultadoAprendizaje;
-      }
-      const displayInstrumento = (s.evidenciaAprendizaje !== undefined && s.evidenciaAprendizaje !== null)
-        ? s.evidenciaAprendizaje
-        : (s.resultadoAprendizaje || s.instrumentoEvaluacion || '');
-      tr.innerHTML = `
-        <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.semana || ''))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white text-xs"></td>
-        <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.nroSesion || ''))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-brand-600 dark:text-brand-400 text-xs"></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Unidad Temática..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.unidadTematica || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Tema específico..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.contenidoEspecifico || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Conceptual..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberConceptual || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberProcedimental || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Actitudinal..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberActitudinal || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Criterio de Desempeño..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.criterioDesempeno || '')}</textarea></td>
-        <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(displayInstrumento)}</textarea></td>
-      `;
-      tbody.appendChild(tr);
-    });
-
-    setTimeout(() => {
-      if (typeof window.autoResizeAllTextareas === 'function') {
-        window.autoResizeAllTextareas();
-      }
-    }, 20);
+  // Matriz 7 (Cronograma de 20 Semanas) — solo actualizar #cronograma-table-body cuando sea PAC General (Teórico)
+  const isPracticoPac = (window.activePacType === 'PRACTICO') || (String(data.pacType || '').toUpperCase() === 'PRACTICO');
+  if (!isPracticoPac) {
+    window.renderCronogramaTeoricoTable(data.matriz7);
   }
 
   // PAC Práctico (Task 5.2 & Official Blank Template Sections)
@@ -7362,6 +7353,90 @@ window.populatePacDom = function(data) {
   if (typeof window.renderPacPracticasTable === 'function') {
     window.renderPacPracticasTable();
   }
+
+  // PAC Opción 2: Sección 5 (Matriz de Alineación 5 columnas) y Sección 6 (Contenidos de la Práctica)
+  const matrizCompBody = document.getElementById('pac-prac-matriz-comp-body');
+  if (matrizCompBody) {
+    const rows5 = (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.matrizCompetencias))
+      ? data.seccionesIdentificacion.matrizCompetencias : [];
+    if (rows5.length === 0) {
+      matrizCompBody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-xs text-slate-400">Sin filas registradas en la matriz de competencias.</td></tr>';
+    } else {
+      matrizCompBody.innerHTML = rows5.map(r => `
+        <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
+          <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(r.elemento || '')}</td>
+          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.criterio || '')}</td>
+          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.saberProcedimental || '')}</td>
+          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.saberActitudinal || '')}</td>
+          <td class="p-2.5 text-xs font-medium text-teal-700 dark:text-teal-300 align-top">${escapeHtml(r.evidencias || '')}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  const contenidosBody = document.getElementById('pac-prac-contenidos-body');
+  if (contenidosBody) {
+    const rows6 = Array.isArray(data.contenidosPractica)
+      ? data.contenidosPractica
+      : ((data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.contenidosPractica)) ? data.seccionesIdentificacion.contenidosPractica : []);
+    if (rows6.length === 0) {
+      contenidosBody.innerHTML = '<tr><td colspan="3" class="p-3 text-center text-xs text-slate-400">Sin contenidos de práctica registrados.</td></tr>';
+    } else {
+      contenidosBody.innerHTML = rows6.map(c => `
+        <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
+          <td class="p-2.5 text-center font-mono font-bold text-teal-700 dark:text-teal-300 align-top">${escapeHtml(String(c.numero || ''))}</td>
+          <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(c.titulo || '')}</td>
+          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(c.resultadoAprendizaje || '')}</td>
+        </tr>
+      `).join('');
+    }
+  }
+};
+
+window.renderCronogramaTeoricoTable = function(sessions) {
+  const tbody = document.getElementById('cronograma-table-body');
+  if (!tbody) return;
+  let list = sessions || (window.activePacGralData && window.activePacGralData.matriz7);
+  if ((!list || list.length === 0) && typeof activeMateriaKey !== 'undefined' && activeMateriaKey) {
+    const saved = localStorage.getItem('sisa_saved_pac_gral_' + activeMateriaKey) || localStorage.getItem('sisa_saved_pac_' + activeMateriaKey);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.matriz7)) list = parsed.matriz7;
+      } catch (e) {}
+    }
+  }
+  if (!Array.isArray(list) || list.length === 0) return;
+
+  tbody.innerHTML = '';
+  list.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
+    if (s.resultadoAprendizaje) {
+      tr.dataset.resultadoAprendizaje = s.resultadoAprendizaje;
+    }
+    const displayInstrumento = (s.evidenciaAprendizaje !== undefined && s.evidenciaAprendizaje !== null)
+      ? s.evidenciaAprendizaje
+      : (s.resultadoAprendizaje || s.instrumentoEvaluacion || '');
+    tr.innerHTML = `
+      <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.semana || ''))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white text-xs"></td>
+      <td class="py-2 px-1 text-center align-top"><input type="text" value="${escapeHtml(String(s.nroSesion || ''))}" oninput="window.scheduleAutoSave()" class="w-10 text-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-brand-600 dark:text-brand-400 text-xs"></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Unidad Temática..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.unidadTematica || '')}</textarea></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Tema específico..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.contenidoEspecifico || '')}</textarea></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Conceptual..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberConceptual || '')}</textarea></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Procedimental..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberProcedimental || '')}</textarea></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Saber Actitudinal..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.saberActitudinal || '')}</textarea></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Criterio de Desempeño..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(s.criterioDesempeno || '')}</textarea></td>
+      <td class="py-2 px-2 align-top"><textarea rows="1" oninput="window.autoResizeTextarea(this); window.scheduleAutoSave();" placeholder="Instrumento de evaluación..." class="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-white text-xs leading-relaxed overflow-hidden resize-none">${escapeHtml(displayInstrumento)}</textarea></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  setTimeout(() => {
+    if (typeof window.autoResizeAllTextareas === 'function') {
+      window.autoResizeAllTextareas();
+    }
+  }, 20);
 };
 
 window.classifyInstrumentoEnum = function(text) {

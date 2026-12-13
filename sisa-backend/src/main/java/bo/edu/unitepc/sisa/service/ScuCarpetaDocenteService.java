@@ -506,6 +506,12 @@ public class ScuCarpetaDocenteService {
                 pm.put("equipamiento", firstNonBlank(strOrNull(meta.get("equipamiento")),
                         pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : ""));
                 pm.put("equipo", strOrNull(meta.get("equipo")));
+                if (meta.get("fasesMetodologicas") instanceof List<?> fases) {
+                    pm.put("fasesMetodologicas", fases);
+                }
+                if (meta.get("pasosDesarrollo") instanceof List<?> pasos) {
+                    pm.put("pasosDesarrollo", pasos);
+                }
             }
 
             List<Map<String, Object>> momentos = new ArrayList<>();

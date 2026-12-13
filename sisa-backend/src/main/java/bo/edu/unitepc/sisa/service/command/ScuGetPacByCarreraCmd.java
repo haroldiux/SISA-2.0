@@ -102,6 +102,45 @@ public class ScuGetPacByCarreraCmd {
                     if (p.getId() != null) uniquePacs.putIfAbsent(p.getId(), p);
                 }
             }
+
+            Set<String> normCodes = new HashSet<>();
+            Set<String> normCareerNames = new HashSet<>();
+            Set<String> subjectPrefixes = new HashSet<>();
+            for (String code : codes) {
+                String nk = normKey(code);
+                if (!nk.isEmpty()) normCodes.add(nk);
+                String up = code.trim().toUpperCase();
+                if (up.startsWith("CAR") && up.length() > 3) {
+                    subjectPrefixes.add(up.substring(3));
+                }
+            }
+            if (carreraId != null) {
+                this.carreraRepository.findById(carreraId).ifPresent(car -> {
+                    String cn = normKey(car.getNombre());
+                    if (cn.length() >= 5) normCareerNames.add(cn);
+                });
+            }
+            if (this.seaCarreraRepository != null) {
+                for (String code : codes) {
+                    for (SeaCarrera sc : this.seaCarreraRepository.findByCodigo(code)) {
+                        String scn = normKey(sc.getNombre());
+                        if (scn.length() >= 5) normCareerNames.add(scn);
+                    }
+                }
+            }
+
+            for (Pac p : this.pacRepository.findAll()) {
+                if (p.getId() == null || uniquePacs.containsKey(p.getId())) continue;
+                String pacCarNorm = normKey(p.getCarreraCodigo());
+                boolean matchCareerName = pacCarNorm.length() >= 5 && (normCodes.contains(pacCarNorm)
+                        || normCareerNames.stream().anyMatch(cn -> cn.contains(pacCarNorm) || pacCarNorm.contains(cn)));
+                String rawMatCod = p.getMateriaCodigo() != null ? p.getMateriaCodigo().trim().toUpperCase() : "";
+                boolean matchSubjectPrefix = !rawMatCod.isEmpty()
+                        && subjectPrefixes.stream().anyMatch(pref -> rawMatCod.startsWith(pref + "-"));
+                if (matchCareerName || matchSubjectPrefix) {
+                    uniquePacs.put(p.getId(), p);
+                }
+            }
         }
 
         DocCountsIndex countsIndex = buildDocCountsIndex();

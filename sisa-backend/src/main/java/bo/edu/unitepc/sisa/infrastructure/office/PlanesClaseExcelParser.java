@@ -1,6 +1,7 @@
 package bo.edu.unitepc.sisa.infrastructure.office;
 
 import bo.edu.unitepc.sisa.api.request.ScuMomentoPedagogicoDto;
+import bo.edu.unitepc.sisa.api.request.ScuPlanClaseDto;
 import bo.edu.unitepc.sisa.api.request.ScuPlanClaseRequest;
 import bo.edu.unitepc.sisa.domain.enums.TipoMomentoPedagogico;
 import org.apache.poi.ss.usermodel.Cell;
@@ -49,6 +50,15 @@ public class PlanesClaseExcelParser {
                         .mapToInt(m -> m.getDuracionMin() != null ? m.getDuracionMin() : 0).sum();
                 plan.setDuracionTotalMin(totalMin > 0 ? totalMin : 180);
                 plan.setMomentos(momentos);
+
+                List<ScuPlanClaseDto.FaseMetodologicaDto> fases = extractFasesMetodologicas(sh);
+                if (!fases.isEmpty()) {
+                    plan.setFasesMetodologicas(fases);
+                }
+                List<ScuPlanClaseDto.DesarrolloPasoDto> pasos = extractPasosDesarrollo(sh);
+                if (!pasos.isEmpty()) {
+                    plan.setPasosDesarrollo(pasos);
+                }
 
                 planes.add(plan);
             }
@@ -230,6 +240,82 @@ public class PlanesClaseExcelParser {
                 plan.setRecursosDidacticos(recs);
             }
         }
+    }
+
+    private List<ScuPlanClaseDto.FaseMetodologicaDto> extractFasesMetodologicas(XSSFSheet sh) {
+        List<ScuPlanClaseDto.FaseMetodologicaDto> fases = new ArrayList<>();
+        boolean inModelo = false;
+        int maxRow = sh.getLastRowNum();
+        for (int r = 0; r <= maxRow; r++) {
+            Row row = sh.getRow(r);
+            if (row == null) continue;
+            String colB = cellStr(row, 1);
+            String upperB = colB.toUpperCase();
+            if (upperB.contains("MODELO METODOL")) {
+                inModelo = true;
+                continue;
+            }
+            if (!inModelo) continue;
+            if (upperB.startsWith("5.") || upperB.startsWith("6.")) break;
+
+            String canonicalFase = null;
+            if (upperB.startsWith("PREPARAC")) canonicalFase = "PREPARACION";
+            else if (upperB.contains("EJECUCION GUIADA") || upperB.contains("EJECUCIÓN GUIADA")) canonicalFase = "EJECUCION_GUIADA";
+            else if (upperB.contains("EJECUCION AUTONOMA") || upperB.contains("EJECUCIÓN AUTÓNOMA") || upperB.contains("EJECUCION AUTÓNOMA")) canonicalFase = "EJECUCION_AUTONOMA";
+            else if (upperB.startsWith("CIERRE")) canonicalFase = "CIERRE";
+            if (canonicalFase == null) continue;
+
+            String fin = firstNonEmpty(cellStr(row, 2), cellStr(row, 3));
+            String doc = firstNonEmpty(cellStr(row, 5), cellStr(row, 4));
+            String est = firstNonEmpty(cellStr(row, 7), cellStr(row, 6));
+            if (!fin.isEmpty() || !doc.isEmpty() || !est.isEmpty()) {
+                fases.add(ScuPlanClaseDto.FaseMetodologicaDto.builder()
+                        .fase(canonicalFase)
+                        .finalidad(fin)
+                        .actividadDocente(doc)
+                        .actividadEstudiante(est)
+                        .build());
+            }
+        }
+        return fases;
+    }
+
+    private List<ScuPlanClaseDto.DesarrolloPasoDto> extractPasosDesarrollo(XSSFSheet sh) {
+        List<ScuPlanClaseDto.DesarrolloPasoDto> pasos = new ArrayList<>();
+        boolean inDesarrollo = false;
+        int maxRow = sh.getLastRowNum();
+        for (int r = 0; r <= maxRow; r++) {
+            Row row = sh.getRow(r);
+            if (row == null) continue;
+            String colB = cellStr(row, 1);
+            String upperB = colB.toUpperCase();
+            if (upperB.startsWith("6. DESARROLLO") || upperB.startsWith("6.- DESARROLLO")) {
+                inDesarrollo = true;
+                continue;
+            }
+            if (!inDesarrollo) continue;
+            if (upperB.startsWith("7.") || upperB.startsWith("7.-")) break;
+            if (GENERIC_MOMENT_HEADERS.contains(upperB) || upperB.equals("FASE COMÚN") || upperB.equals("FASE COMUN")) continue;
+
+            String colC = cellStr(row, 2);
+            String colD = cellStr(row, 3);
+            int mins = parseDuracion(colC);
+            if (mins <= 0 || colD.isBlank()) continue;
+
+            String faseLabel = colB.replace(":", "").trim();
+            if (faseLabel.isEmpty()) faseLabel = "Preparación";
+            String recursos = firstNonEmpty(cellStr(row, 5), cellStr(row, 4));
+            String otraInfo = firstNonEmpty(cellStr(row, 7), cellStr(row, 6));
+            pasos.add(ScuPlanClaseDto.DesarrolloPasoDto.builder()
+                    .pasoNro(pasos.size() + 1)
+                    .faseComun(faseLabel)
+                    .tiempoMin(mins)
+                    .actividad(colD)
+                    .recursos(recursos)
+                    .otraInformacion(otraInfo)
+                    .build());
+        }
+        return pasos;
     }
 
     private String appendUnique(String current, String addition, String sep) {

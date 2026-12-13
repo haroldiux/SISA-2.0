@@ -1,6 +1,7 @@
 package bo.edu.unitepc.sisa.service.command;
 
 import bo.edu.unitepc.sisa.api.request.ScuMomentoPedagogicoDto;
+import bo.edu.unitepc.sisa.api.request.ScuPlanClaseDto;
 import bo.edu.unitepc.sisa.api.request.ScuPlanClaseRequest;
 import bo.edu.unitepc.sisa.api.response.ScuPlanClaseResponse;
 import bo.edu.unitepc.sisa.domain.enums.EstadoPlanificacion;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -172,6 +174,34 @@ public class ScuSavePlanClaseCmd {
         putMeta(meta, "preparacionMateriales", req.getPreparacionMateriales());
         putMeta(meta, "equipamiento", req.getEquipamiento());
         putMeta(meta, "equipo", req.getEquipo());
+
+        if (req.getFasesMetodologicas() != null && !req.getFasesMetodologicas().isEmpty()) {
+            List<Map<String, Object>> fasesList = new ArrayList<>();
+            for (ScuPlanClaseDto.FaseMetodologicaDto f : req.getFasesMetodologicas()) {
+                Map<String, Object> fm = new LinkedHashMap<>();
+                fm.put("fase", f.getFase());
+                fm.put("finalidad", f.getFinalidad());
+                fm.put("actividadDocente", f.getActividadDocente());
+                fm.put("actividadEstudiante", f.getActividadEstudiante());
+                fm.put("duracionMin", f.getDuracionMin());
+                fasesList.add(fm);
+            }
+            meta.put("fasesMetodologicas", fasesList);
+        }
+        if (req.getPasosDesarrollo() != null && !req.getPasosDesarrollo().isEmpty()) {
+            List<Map<String, Object>> pasosList = new ArrayList<>();
+            for (ScuPlanClaseDto.DesarrolloPasoDto dp : req.getPasosDesarrollo()) {
+                Map<String, Object> pm = new LinkedHashMap<>();
+                pm.put("pasoNro", dp.getPasoNro());
+                pm.put("faseComun", dp.getFaseComun());
+                pm.put("tiempoMin", dp.getTiempoMin());
+                pm.put("actividad", dp.getActividad());
+                pm.put("recursos", dp.getRecursos());
+                pm.put("otraInformacion", dp.getOtraInformacion());
+                pasosList.add(pm);
+            }
+            meta.put("pasosDesarrollo", pasosList);
+        }
         return meta;
     }
 
