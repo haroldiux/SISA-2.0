@@ -53,6 +53,7 @@ public class PacExcelParser {
     private void parseSheetDynamic(XSSFSheet sh, ScuPacRequest req, List<ScuSesionMatriz7Dto> outSessions) {
         String currentSection = null;
         int currentWeek = 1;
+        LocalDate currentWeekDate = LocalDate.now();
         String currentUnit = "";
 
         StringBuilder justBuilder = new StringBuilder();
@@ -118,17 +119,20 @@ public class PacExcelParser {
             if ("SEC_1".equals(currentSection)) {
                 for (int c = 0; c < row.getLastCellNum(); c++) {
                     String val = cellStr(row, c).toUpperCase();
-                    if (val.contains("ASIGNATURA:") && !val.startsWith("1.")) req.setNombreAsignatura(cellStr(row, c + 1));
-                    else if (val.contains("CÓDIGO:") || val.contains("CODIGO:")) req.setCodigoAsignatura(cellStr(row, c + 1));
-                    else if (val.contains("CARRERA:")) req.setCarrera(cellStr(row, c + 1));
-                    else if (val.contains("TIPO DE CURSO:")) req.setTipoCurso(cellStr(row, c + 1));
-                    else if (val.contains("MODALIDAD:")) req.setModalidad(cellStr(row, c + 1));
-                    else if (val.contains("SEMESTRE:")) req.setSemestre(cellStr(row, c + 1));
-                    else if (val.contains("PRE-REQUISITO:") || val.contains("PRERREQUISITO:")) req.setPreRequisito(cellStr(row, c + 1));
-                    else if (val.contains("CRÉDITOS:") || val.contains("CREDITOS:")) req.setCreditos(cellStr(row, c + 1));
-                    else if (val.contains("CARGA HORARIA")) req.setCargaHorariaTotal(cellStr(row, c + 1));
-                    else if (val.contains("HORAS TEÓRICAS") || val.contains("HORAS TEORICAS") || val.contains("HORAS T/P")) req.setHorasTeoricasPracticas(cellStr(row, c + 1));
-                    else if (val.contains("SESIONES SEMANALES:")) req.setSesionesSemanales(cellStr(row, c + 1));
+                    if (!val.contains(":")) continue;
+                    String nextVal = cellStr(row, c + 1);
+                    if (nextVal.isBlank()) continue;
+                    if (val.contains("ASIGNATURA:") && !val.startsWith("1.")) req.setNombreAsignatura(nextVal);
+                    else if (val.contains("CÓDIGO:") || val.contains("CODIGO:")) req.setCodigoAsignatura(nextVal);
+                    else if (val.contains("CARRERA:")) req.setCarrera(nextVal);
+                    else if (val.contains("TIPO DE CURSO:")) req.setTipoCurso(nextVal);
+                    else if (val.contains("MODALIDAD:")) req.setModalidad(nextVal);
+                    else if (val.contains("SEMESTRE:")) req.setSemestre(nextVal);
+                    else if (val.contains("PRE-REQUISITO:") || val.contains("PRERREQUISITO:")) req.setPreRequisito(nextVal);
+                    else if (val.contains("CRÉDITOS:") || val.contains("CREDITOS:")) req.setCreditos(nextVal);
+                    else if (val.contains("CARGA HORARIA")) req.setCargaHorariaTotal(nextVal);
+                    else if (val.contains("HORAS TEÓRICAS") || val.contains("HORAS TEORICAS") || val.contains("HORAS T/P")) req.setHorasTeoricasPracticas(nextVal);
+                    else if (val.contains("SESIONES SEMANALES:")) req.setSesionesSemanales(nextVal);
                 }
             } else if ("SEC_2".equals(currentSection)) {
                 for (int c = 0; c < row.getLastCellNum(); c++) {
@@ -201,6 +205,8 @@ public class PacExcelParser {
                 Integer parsedWeek = parseNumericWeek(colB);
                 if (parsedWeek != null) {
                     currentWeek = parsedWeek;
+                    LocalDate wd = parseDateFromCells(colB);
+                    if (wd != null) currentWeekDate = wd;
                 }
 
                 // Check if Col C contains a session ordinal (e.g. "1°", "2°", "3°" ...)
@@ -235,11 +241,13 @@ public class PacExcelParser {
                     }
 
                     TipoSesion t = (nroTema + " " + titTema).toUpperCase().contains("PRACT") ? TipoSesion.PRACTICA : TipoSesion.TEORICA;
+                    LocalDate sesDate = parseDateFromCells(colC, colB);
+                    if (sesDate == null) sesDate = currentWeekDate;
 
                     outSessions.add(ScuSesionMatriz7Dto.builder()
                         .semana(currentWeek)
                         .nroSesion(nroSes)
-                        .fechaProgramada(LocalDate.now())
+                        .fechaProgramada(sesDate)
                         .tipoSesion(t)
                         .unidadTematica(ut)
                         .contenidoEspecifico(temaEsp)
@@ -261,11 +269,13 @@ public class PacExcelParser {
                     String proc = cellStr(row, 6); // Col G
                     String inst = cellStr(row, 8); // Col I
                     String evid = cellStr(row, 9); // Col J
+                    LocalDate sesDate = parseDateFromCells(colB, colC);
+                    if (sesDate == null) sesDate = LocalDate.now();
 
                     outSessions.add(ScuSesionMatriz7Dto.builder()
                             .semana(parsedWeek)
                             .nroSesion(outSessions.size() + 1)
-                            .fechaProgramada(LocalDate.now())
+                            .fechaProgramada(sesDate)
                             .tipoSesion(TipoSesion.PRACTICA)
                             .unidadTematica(!tit.isBlank() ? tit : ("Práctica Semana " + parsedWeek))
                             .contenidoEspecifico(!act.isBlank() ? act : tit)
@@ -421,6 +431,24 @@ public class PacExcelParser {
                 int w = Integer.parseInt(m.group(1));
                 return (w >= 1 && w <= 30) ? w : null;
             } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private LocalDate parseDateFromCells(String... texts) {
+        Pattern p = Pattern.compile("(\\d{1,2})/(\\d{1,2})/(\\d{2,4})");
+        for (String t : texts) {
+            if (t == null || t.isBlank()) continue;
+            Matcher m = p.matcher(t);
+            if (m.find()) {
+                try {
+                    int d = Integer.parseInt(m.group(1));
+                    int mo = Integer.parseInt(m.group(2));
+                    int y = Integer.parseInt(m.group(3));
+                    if (y < 100) y += 2000;
+                    return LocalDate.of(y, mo, d);
+                } catch (Exception ignored) {}
+            }
         }
         return null;
     }

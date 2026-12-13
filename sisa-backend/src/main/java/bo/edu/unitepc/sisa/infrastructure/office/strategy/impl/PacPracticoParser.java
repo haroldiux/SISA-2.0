@@ -61,20 +61,18 @@ public class PacPracticoParser implements PacParserStrategy {
         try {
             byte[] bytes = inputStream.readAllBytes();
             try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
-                XSSFSheet sh = null;
-                // 1. Prioritize sheet explicitly marked "Opción 2"
-                for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-                    String name = wb.getSheetName(i).toUpperCase();
-                    if (name.contains("OPCION 2") || name.contains("OPCIÓN 2") || name.contains("OPCION2") || name.contains("OPCIÓN2")) {
-                        sh = wb.getSheetAt(i);
-                        break;
+                XSSFSheet sh = wb.getSheet("PAC");
+                // 1. Prioritize primary sheet "PAC"; fallback to "Opción 2" if "PAC" is absent
+                if (sh == null) {
+                    for (int i = 0; i < wb.getNumberOfSheets(); i++) {
+                        String name = wb.getSheetName(i).toUpperCase();
+                        if (name.contains("OPCION 2") || name.contains("OPCIÓN 2") || name.contains("OPCION2") || name.contains("OPCIÓN2")) {
+                            sh = wb.getSheetAt(i);
+                            break;
+                        }
                     }
                 }
-                // 2. If not found, try "PAC"
-                if (sh == null) {
-                    sh = wb.getSheet("PAC");
-                }
-                // 3. Fallback to first sheet
+                // 2. Fallback to first sheet
                 if (sh == null && wb.getNumberOfSheets() > 0) {
                     sh = wb.getSheetAt(0);
                 }
@@ -128,6 +126,7 @@ public class PacPracticoParser implements PacParserStrategy {
         List<Map<String, String>> contenidosPractica = new ArrayList<>();
         Map<String, Map<String, String>> modeloMetodologico = new LinkedHashMap<>();
         List<Map<String, String>> evaluacionActividades = new ArrayList<>();
+        List<Map<String, String>> cronogramaPractico = new ArrayList<>();
 
         StringBuilder justBuilder = new StringBuilder();
         StringBuilder propBuilder = new StringBuilder();
@@ -253,6 +252,7 @@ public class PacPracticoParser implements PacParserStrategy {
                         pracCritBuilder.append(valCrit.trim());
                     }
                 } else if (!colB.isBlank()
+                        && !isSec5TableHeader(colB)
                         && !colB.toUpperCase().contains("5. ALINEACIÓN") && !colB.toUpperCase().contains("5.- ALINEACIÓN")) {
                     sec5SubBlock = "";
                     // Opción 2 tabular matrix fallback: Col B = Elemento, Col D = Criterio, Col F = Procedimental, Col H = Actitudinal, Col J = Evidencias
@@ -335,11 +335,23 @@ public class PacPracticoParser implements PacParserStrategy {
 
                     String unit = !tit.isBlank() ? tit : ("Práctica Semana " + w);
                     String content = !act.isBlank() ? act : unit;
+                    LocalDate sesDate = parseDateFromCell(colB);
+                    String fechaRange = extractDateRange(colB);
+
+                    Map<String, String> cronoItem = new LinkedHashMap<>();
+                    cronoItem.put("numero", String.valueOf(w));
+                    cronoItem.put("fecha", fechaRange);
+                    cronoItem.put("titulo", unit);
+                    cronoItem.put("actividad", content);
+                    cronoItem.put("desempeno", proc);
+                    cronoItem.put("instrumento", inst);
+                    cronoItem.put("evidencia", evid);
+                    cronogramaPractico.add(cronoItem);
 
                     sessions.add(ScuSesionMatriz7Dto.builder()
                             .semana(w)
                             .nroSesion(sessions.size() + 1)
-                            .fechaProgramada(LocalDate.now())
+                            .fechaProgramada(sesDate != null ? sesDate : LocalDate.now())
                             .tipoSesion(TipoSesion.PRACTICA)
                             .unidadTematica(unit)
                             .contenidoEspecifico(content)
@@ -403,6 +415,9 @@ public class PacPracticoParser implements PacParserStrategy {
         sec.put("contenidosPractica", contenidosPractica);
         sec.put("modeloMetodologico", modeloMetodologico);
         sec.put("evaluacionActividades", evaluacionActividades);
+        if (!cronogramaPractico.isEmpty()) {
+            sec.put("cronogramaPractico", cronogramaPractico);
+        }
 
         if (!modeloMetodologico.isEmpty()) {
             StringBuilder mb = new StringBuilder();
@@ -651,6 +666,40 @@ public class PacPracticoParser implements PacParserStrategy {
             if (t.contains(a)) return true;
         }
         return false;
+    }
+
+    private boolean isSec5TableHeader(String raw) {
+        String n = normalizeHeader(raw);
+        return n.contains("CRITERIOS DE DESEMPENO") || n.contains("ELEMENTOS DE COMPETENCIA")
+                || n.contains("SABER PROCEDIMENTAL") || n.contains("SABER ACTITUDINAL")
+                || n.equals("ELEMENTO") || n.equals("EVIDENCIAS");
+    }
+
+    private LocalDate parseDateFromCell(String text) {
+        if (text == null || text.isBlank()) return null;
+        Matcher m = Pattern.compile("(\\d{1,2})/(\\d{1,2})/(\\d{2,4})").matcher(text);
+        if (m.find()) {
+            try {
+                int d = Integer.parseInt(m.group(1));
+                int mo = Integer.parseInt(m.group(2));
+                int y = Integer.parseInt(m.group(3));
+                if (y < 100) y += 2000;
+                return LocalDate.of(y, mo, d);
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private String extractDateRange(String text) {
+        if (text == null || text.isBlank()) return "";
+        Matcher m = Pattern.compile("(\\d{1,2}/\\d{1,2}/\\d{2,4})").matcher(text);
+        List<String> dates = new ArrayList<>();
+        while (m.find()) {
+            dates.add(m.group(1));
+        }
+        if (dates.isEmpty()) return "";
+        if (dates.size() == 1) return dates.get(0);
+        return dates.get(0) + " - " + dates.get(dates.size() - 1);
     }
 
     private Integer parseNumericWeek(String text) {

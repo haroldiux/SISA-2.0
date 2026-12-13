@@ -1379,22 +1379,25 @@
 
       tbody.innerHTML = window.pacPracticasList.map((item, idx) => `
         <tr class="hover:bg-teal-50/40 dark:hover:bg-teal-950/20 transition-colors">
-          <td class="py-2.5 px-3 text-center font-bold text-teal-800 dark:text-teal-300 font-mono">#${item.numero || (idx + 1)}</td>
-          <td class="py-2.5 px-3">
-            <input type="text" value="${item.titulo || ''}" onchange="window.updatePacPracticaField(${idx}, 'titulo', this.value)" placeholder="Título de la práctica..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs font-semibold text-slate-900 dark:text-white">
+          <td class="py-2.5 px-3 text-center font-bold text-teal-800 dark:text-teal-300 font-mono">
+            <div>Sem ${escapeHtml(String(item.numero || (idx + 1)))}</div>
+            ${item.fecha ? `<div class="text-[10px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(item.fecha)}</div>` : ''}
           </td>
           <td class="py-2.5 px-3">
-            <input type="text" value="${item.escenario || ''}" onchange="window.updatePacPracticaField(${idx}, 'escenario', this.value)" placeholder="Escenario..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
-          </td>
-          <td class="py-2.5 px-3 text-center">
-            <input type="number" min="1" max="10" value="${item.duracion || 2}" onchange="window.updatePacPracticaField(${idx}, 'duracion', this.value)" class="w-14 text-center p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs font-bold text-teal-700 dark:text-teal-300">
+            <input type="text" value="${escapeHtml(item.titulo || '')}" onchange="window.updatePacPracticaField(${idx}, 'titulo', this.value)" placeholder="Título de la práctica..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs font-semibold text-slate-900 dark:text-white">
           </td>
           <td class="py-2.5 px-3">
-            <input type="text" value="${item.desempeno || ''}" onchange="window.updatePacPracticaField(${idx}, 'desempeno', this.value)" placeholder="Desempeño / fases..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
+            <input type="text" value="${escapeHtml(item.actividad || item.escenario || '')}" onchange="window.updatePacPracticaField(${idx}, 'actividad', this.value)" placeholder="Actividad de la práctica..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
+          </td>
+          <td class="py-2.5 px-3">
+            <input type="text" value="${escapeHtml(item.desempeno || '')}" onchange="window.updatePacPracticaField(${idx}, 'desempeno', this.value)" placeholder="Desempeño procedimental..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
+          </td>
+          <td class="py-2.5 px-3">
+            <input type="text" value="${escapeHtml(item.instrumento || '')}" onchange="window.updatePacPracticaField(${idx}, 'instrumento', this.value)" placeholder="Instrumento de evaluación..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
           </td>
           <td class="py-2.5 px-3">
             <div class="flex items-center gap-1.5">
-              <input type="text" value="${escapeHtml(item.resultadoAprendizaje || item.resultadosAprendizaje || item.instrumento || '')}" onchange="window.updatePacPracticaField(${idx}, 'resultadoAprendizaje', this.value)" placeholder="Resultados de aprendizaje..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
+              <input type="text" value="${escapeHtml(item.evidencia || item.resultadoAprendizaje || item.resultadosAprendizaje || '')}" onchange="window.updatePacPracticaField(${idx}, 'evidencia', this.value)" placeholder="Evidencias..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs text-slate-800 dark:text-slate-200">
               <button type="button" onclick="window.deletePacPracticaRow(${idx})" class="p-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer" title="Eliminar práctica">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
@@ -1417,11 +1420,12 @@
       const nextNum = window.pacPracticasList.length + 1;
       window.pacPracticasList.push(data || {
         numero: nextNum,
+        fecha: '',
         titulo: `Práctica ${nextNum}: Desarrollo Experimental y Guía Técnica`,
-        escenario: 'Laboratorio Asignado',
-        duracion: '2',
-        desempeno: 'Fases 2 y 3: Ejecución de procedimientos y registro de evidencias',
-        resultadoAprendizaje: 'Aplica protocolos y procedimientos técnicos según criterios de desempeño'
+        actividad: 'Preparación, ejecución guiada, ejecución autónoma y cierre con registro de resultados.',
+        desempeno: 'Ejecución de procedimientos y registro de evidencias según guía práctica',
+        instrumento: 'Lista de cotejo',
+        evidencia: 'Informe de práctica'
       });
       window.renderPacPracticasTable();
       window.showToast('✅ Práctica #' + nextNum + ' agregada al cronograma PAC');

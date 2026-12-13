@@ -175,21 +175,19 @@ public class PlanesClaseExcelParser {
                 if (!ind.isEmpty()) plan.setIndicadoresLogro(appendUnique(plan.getIndicadoresLogro(), ind, "\n"));
             }
 
-            // 4. Los 3 Saberes
-            String labelSaberes = (colB + " " + colC).toLowerCase();
-            String valSaberes = !colD.isEmpty() ? colD : (!colC.isEmpty() && !colC.toLowerCase().contains("saber") ? colC : colE);
-
-            if (labelSaberes.contains("conceptual")) {
-                if (!valSaberes.isEmpty()) plan.setSaberConceptual(appendUnique(plan.getSaberConceptual(), valSaberes, "\n"));
-            } else if (labelSaberes.contains("procedim")) {
-                if (!valSaberes.isEmpty()) plan.setSaberProcedimental(appendUnique(plan.getSaberProcedimental(), valSaberes, "\n"));
-            } else if (labelSaberes.contains("actitudinal")) {
-                if (!valSaberes.isEmpty()) plan.setSaberActitudinal(appendUnique(plan.getSaberActitudinal(), valSaberes, "\n"));
-            } else if (r >= 16 && r <= 20 && plan.getSaberConceptual() != null && plan.getSaberProcedimental() == null && !valSaberes.isEmpty() && valSaberes.startsWith("-")) {
-                plan.setSaberProcedimental(valSaberes);
+            // 4. Los 3 Saberes (strict prefix match to avoid cross-matching Practical rows)
+            if (lowerB.startsWith("saber conceptual")) {
+                String valSab = firstNonEmpty(colC, colD, extractAfterColon(colB));
+                if (!valSab.isEmpty()) plan.setSaberConceptual(appendUnique(plan.getSaberConceptual(), valSab, "\n"));
+            } else if (lowerB.startsWith("saber procedim")) {
+                String valSab = firstNonEmpty(colC, colD, extractAfterColon(colB));
+                if (!valSab.isEmpty()) plan.setSaberProcedimental(appendUnique(plan.getSaberProcedimental(), valSab, "\n"));
+            } else if (lowerB.startsWith("saber actitudinal")) {
+                String valSab = firstNonEmpty(colC, colD, extractAfterColon(colB));
+                if (!valSab.isEmpty()) plan.setSaberActitudinal(appendUnique(plan.getSaberActitudinal(), valSab, "\n"));
             }
 
-            // 5. Estrategias Didácticas (Header row "De enseñanza..." followed by values row)
+            // 5. Estrategias Didácticas (strictly header row "De enseñanza..." followed by values row)
             if (nextRowIsEstrategias) {
                 nextRowIsEstrategias = false;
                 if (!colB.isEmpty()) plan.setEstrategiaEnsenanza(appendUnique(plan.getEstrategiaEnsenanza(), colB, "\n"));
@@ -197,12 +195,6 @@ public class PlanesClaseExcelParser {
                 if (!colG.isEmpty()) plan.setRecursosEnsenanza(appendUnique(plan.getRecursosEnsenanza(), colG, "\n"));
             } else if (upperB.contains("DE ENSEÑANZA") || upperB.contains("DE ENSENANZA")) {
                 nextRowIsEstrategias = true;
-            } else if (colB.startsWith("- ") || colD.startsWith("- ") || colD.startsWith("Práctica") || colD.startsWith("Laboratorio") || colD.startsWith("Observación")) {
-                if (r >= 20 && r <= 35) {
-                    if (!colB.isEmpty()) plan.setEstrategiaEnsenanza(appendUnique(plan.getEstrategiaEnsenanza(), colB, "\n"));
-                    if (!colD.isEmpty()) plan.setEstrategiaAprendizaje(appendUnique(plan.getEstrategiaAprendizaje(), colD, "\n"));
-                    if (!colG.isEmpty()) plan.setRecursosEnsenanza(appendUnique(plan.getRecursosEnsenanza(), colG, "\n"));
-                }
             }
 
             // 6. Evaluación de los Aprendizajes (Formativa & Sumativa: Col E for Teórico, Col F for Práctico)
@@ -273,7 +265,20 @@ public class PlanesClaseExcelParser {
         Map<TipoMomentoPedagogico, ScuMomentoPedagogicoDto> grouped = new EnumMap<>(TipoMomentoPedagogico.class);
         int maxRow = sh.getLastRowNum();
 
+        // Detect Practical Section 6 ("6. DESARROLLO") so Section 4 ("4. MODELO METODOLÓGICO") is never summed into durations
+        int desarrolloSectionStart = -1;
         for (int r = 0; r <= maxRow; r++) {
+            String lbl = cellStr(sh, r, 1).toUpperCase();
+            if (lbl.startsWith("6. DESARROLLO") || lbl.startsWith("6.- DESARROLLO")) {
+                desarrolloSectionStart = r;
+                break;
+            }
+        }
+
+        int startRow = (desarrolloSectionStart >= 0) ? (desarrolloSectionStart + 1) : 0;
+        boolean inSecuenciaDidactica = (desarrolloSectionStart >= 0);
+
+        for (int r = startRow; r <= maxRow; r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
 
@@ -281,24 +286,16 @@ public class PlanesClaseExcelParser {
             if (label.isEmpty()) label = cellStr(row, 0);
 
             String upper = label.toUpperCase().trim();
+            if (desarrolloSectionStart >= 0 && (upper.startsWith("7.") || upper.startsWith("7.-"))) {
+                break;
+            }
+            if (upper.equals("SECUENCIA DIDACTICA") || upper.equals("SECUENCIA DIDÁCTICA")) {
+                inSecuenciaDidactica = true;
+                continue;
+            }
             if (GENERIC_MOMENT_HEADERS.contains(upper)) {
                 continue;
             }
-
-            TipoMomentoPedagogico tipo = null;
-            String nombre = null;
-
-            if (upper.contains("INTRODUC") || upper.contains("INICIO") || upper.contains("APERTURA") || upper.startsWith("PREPARAC")) {
-                tipo = TipoMomentoPedagogico.INICIO;
-                nombre = "1. INICIO";
-            } else if (upper.contains("CUERPO") || upper.contains("DESARROLLO") || upper.contains("PROCESO") || upper.startsWith("EJECUCI")) {
-                tipo = TipoMomentoPedagogico.DESARROLLO;
-                nombre = "2. DESARROLLO";
-            } else if (upper.contains("CONCLUSION") || upper.contains("CIERRE") || upper.contains("SINTESIS") || upper.startsWith("RETROALIMENT") || upper.startsWith("FINALIZ")) {
-                tipo = TipoMomentoPedagogico.CIERRE;
-                nombre = "3. CIERRE";
-            }
-            if (tipo == null) continue;
 
             // Detect both theoretical layout (Col C=actividad, Col H=duracion) and practical layout (Col C=tiempo, Col D=actividad)
             String colC = cellStr(row, 2);
@@ -314,6 +311,23 @@ public class PlanesClaseExcelParser {
                 if (durStr.isEmpty()) durStr = cellStr(row, 6);
                 if (durStr.isEmpty()) durStr = cellStr(row, 8);
             }
+            int parsedMin = parseDuracion(durStr);
+
+            TipoMomentoPedagogico tipo = null;
+            String nombre = null;
+
+            if (upper.contains("INTRODUC") || upper.contains("INICIO") || upper.contains("APERTURA") || upper.startsWith("PREPARAC")
+                    || (inSecuenciaDidactica && parsedMin > 0 && (upper.contains("RESULTADOS DE APRENDIZAJE") || upper.contains("CONTENIDOS DE LA CLASE")))) {
+                tipo = TipoMomentoPedagogico.INICIO;
+                nombre = "1. INICIO";
+            } else if (upper.contains("CUERPO") || upper.contains("DESARROLLO") || upper.contains("PROCESO") || upper.startsWith("EJECUCI")) {
+                tipo = TipoMomentoPedagogico.DESARROLLO;
+                nombre = "2. DESARROLLO";
+            } else if (upper.contains("CONCLUSION") || upper.contains("CONCLUSIÓN") || upper.contains("CIERRE") || upper.contains("SINTESIS") || upper.startsWith("RETROALIMENT") || upper.startsWith("FINALIZ")) {
+                tipo = TipoMomentoPedagogico.CIERRE;
+                nombre = "3. CIERRE";
+            }
+            if (tipo == null) continue;
 
             if (actividad.isBlank() && durStr.isBlank()) {
                 continue;
@@ -324,7 +338,7 @@ public class PlanesClaseExcelParser {
                 continue;
             }
 
-            int duracion = parseDuracion(durStr);
+            int duracion = parsedMin;
             if (duracion <= 0) {
                 duracion = (tipo == TipoMomentoPedagogico.INICIO) ? 15
                         : (tipo == TipoMomentoPedagogico.DESARROLLO ? 50 : 15);

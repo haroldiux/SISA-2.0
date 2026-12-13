@@ -365,6 +365,25 @@ public class ScuCarpetaDocenteService {
             if (sec.get("contenidosPractica") instanceof List<?>) {
                 m.put("contenidosPractica", sec.get("contenidosPractica"));
             }
+            if (sec.get("cronogramaPractico") instanceof List<?> rawCrono && !rawCrono.isEmpty()) {
+                List<Map<String, Object>> exactPracticas = new ArrayList<>();
+                for (Object item : rawCrono) {
+                    if (item instanceof Map<?, ?> cm) {
+                        Map<String, Object> pm = new LinkedHashMap<>();
+                        pm.put("numero", cm.get("numero"));
+                        pm.put("fecha", strOrNull(cm.get("fecha")));
+                        pm.put("titulo", strOrNull(cm.get("titulo")));
+                        pm.put("actividad", strOrNull(cm.get("actividad")));
+                        pm.put("desempeno", strOrNull(cm.get("desempeno")));
+                        pm.put("instrumento", strOrNull(cm.get("instrumento")));
+                        pm.put("evidencia", strOrNull(cm.get("evidencia")));
+                        exactPracticas.add(pm);
+                    }
+                }
+                if (!exactPracticas.isEmpty()) {
+                    practicas = exactPracticas;
+                }
+            }
             m.put("pracEscenario", firstNonBlank(strOrNull(sec.get("pracEscenario")), "Laboratorio / Taller de " + safe(nombreAsig)));
             m.put("pracBioseguridad", firstNonBlank(strOrNull(sec.get("pracBioseguridad")), "Cumplimiento de normas de seguridad e higiene institucional."));
             m.put("pracEquipamiento", firstNonBlank(strOrNull(sec.get("pracEquipamiento")),
@@ -442,15 +461,20 @@ public class ScuCarpetaDocenteService {
             pm.put("elementoCompetencia", firstNonBlank(strOrNull(meta.get("elementoCompetencia")),
                     "Aplica conocimientos de " + unidadTitulo));
             pm.put("objetivoSesion", safe(pc.getObjetivoSesion()));
-            pm.put("logrosEsperados", firstNonBlank(strOrNull(meta.get("logrosEsperados")), safe(s.getCriterioDesempeno())));
-            pm.put("indicadoresLogro", firstNonBlank(strOrNull(meta.get("indicadoresLogro")), safe(s.getEvidenciaAprendizaje())));
-            pm.put("saberConceptual", firstNonBlank(strOrNull(meta.get("saberConceptual")), safe(s.getSaberConceptual())));
-            pm.put("saberProcedimental", firstNonBlank(strOrNull(meta.get("saberProcedimental")), safe(s.getSaberProcedimental())));
-            pm.put("saberActitudinal", firstNonBlank(strOrNull(meta.get("saberActitudinal")), safe(s.getSaberActitudinal())));
+            pm.put("logrosEsperados", firstNonBlank(strOrNull(meta.get("logrosEsperados")),
+                    !isPractico && meta.isEmpty() ? safe(s.getCriterioDesempeno()) : ""));
+            pm.put("indicadoresLogro", firstNonBlank(strOrNull(meta.get("indicadoresLogro")),
+                    !isPractico && meta.isEmpty() ? safe(s.getEvidenciaAprendizaje()) : ""));
+            pm.put("saberConceptual", firstNonBlank(strOrNull(meta.get("saberConceptual")),
+                    !isPractico && meta.isEmpty() ? safe(s.getSaberConceptual()) : ""));
+            pm.put("saberProcedimental", firstNonBlank(strOrNull(meta.get("saberProcedimental")),
+                    !isPractico && meta.isEmpty() ? safe(s.getSaberProcedimental()) : ""));
+            pm.put("saberActitudinal", firstNonBlank(strOrNull(meta.get("saberActitudinal")),
+                    !isPractico && meta.isEmpty() ? safe(s.getSaberActitudinal()) : ""));
             pm.put("estrategiaEnsenanza", firstNonBlank(strOrNull(meta.get("estrategiaEnsenanza")),
-                    "Exposición dialogada y análisis de casos"));
+                    meta.isEmpty() ? "Exposición dialogada y análisis de casos" : ""));
             pm.put("estrategiaAprendizaje", firstNonBlank(strOrNull(meta.get("estrategiaAprendizaje")),
-                    "Resolución colaborativa y producción de evidencia"));
+                    meta.isEmpty() ? "Resolución colaborativa y producción de evidencia" : ""));
             pm.put("recursosEnsenanza", firstNonBlank(strOrNull(meta.get("recursosEnsenanza")),
                     pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : ""));
             pm.put("evaluacionFormativaActividad", firstNonBlank(strOrNull(meta.get("evaluacionFormativaActividad")),
