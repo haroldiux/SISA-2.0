@@ -6386,6 +6386,16 @@ window.saveCurrentDocenteData = async function(silent = false) {
 window.loadSavedDocenteData = function(materiaKey) {
   const mKey = materiaKey || localStorage.getItem('sisa_active_materia_key') || activeMateriaKey;
   if (!mKey) return;
+  try {
+    if (!localStorage.getItem('sisa_purged_stale_analitico_v298')) {
+      Object.keys(localStorage).forEach(k => {
+        if (k && k.startsWith('sisa_saved_programa_analitico_')) {
+          localStorage.removeItem(k);
+        }
+      });
+      localStorage.setItem('sisa_purged_stale_analitico_v298', '1');
+    }
+  } catch (e) {}
   activeMateriaKey = mKey;
   const defData = (materiasData && materiasData[mKey]) ? materiasData[mKey] : {};
   activeAsignacionId = defData.asignacionId || 1;
@@ -6525,64 +6535,58 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
       }
     };
 
-    // 1. Programa Analítico
-    const existingProgRaw = localStorage.getItem('sisa_saved_programa_analitico_' + mKey);
+    // 1. Programa Analítico (backend SSOT siempre actualiza caché local si tiene unidades)
     if (data.programaAnalitico && Array.isArray(data.programaAnalitico.unidades) && data.programaAnalitico.unidades.length > 0) {
-      if ((!activeAnaliticoUnidades || activeAnaliticoUnidades.length === 0) && isEmptyJsonList(existingProgRaw, ['unidades', 'unidadesTematicas'])) {
-        const pa = data.programaAnalitico;
-        const paSem = pa.semestre ? (String(pa.semestre).match(/[º°]/) ? String(pa.semestre) : (String(pa.semestre) + 'º')) : '';
-        const hydratedProg = {
-          asignacionId: pa.asignacionId || meta.asignacionId || null,
-          codigo: pa.codigoAsignatura || meta.codigo || codigo,
-          nombre: pa.nombreAsignatura || meta.nombre || nombre,
-          carrera: meta.carrera || '',
-          semestre: paSem || meta.semestre || '',
-          creditos: pa.creditos || meta.creditos || '',
-          horasTeoricas: pa.horasTeoricas || meta.horasTeoricas || '',
-          horasPracticas: pa.horasPracticas || meta.horasPracticas || '',
-          horasSemestre: pa.horasSemestre || '',
-          numeroHojas: pa.numeroHojas || '',
-          caracterizacion: pa.caracterizacion || '',
-          macroCompetencia: pa.macroCompetencia || '',
-          sistemaEvaluacion: pa.sistemaEvaluacion || '',
-          unidades: pa.unidades,
-          bibliografia: Array.isArray(pa.bibliografia) ? pa.bibliografia : []
-        };
-        localStorage.setItem('sisa_saved_programa_analitico_' + mKey, JSON.stringify(hydratedProg));
-        if (document.getElementById('analitico-codigo-input') && hydratedProg.codigo) document.getElementById('analitico-codigo-input').value = hydratedProg.codigo;
-        if (document.getElementById('analitico-asig-input') && hydratedProg.nombre) document.getElementById('analitico-asig-input').value = hydratedProg.nombre;
-        if (document.getElementById('analitico-semestre-input') && hydratedProg.semestre) document.getElementById('analitico-semestre-input').value = hydratedProg.semestre;
-        if (document.getElementById('analitico-creditos-input') && hydratedProg.creditos) document.getElementById('analitico-creditos-input').value = hydratedProg.creditos;
-        if (document.getElementById('analitico-ht-input') && hydratedProg.horasTeoricas) document.getElementById('analitico-ht-input').value = hydratedProg.horasTeoricas + ' Horas';
-        if (document.getElementById('analitico-hp-input') && hydratedProg.horasPracticas) document.getElementById('analitico-hp-input').value = hydratedProg.horasPracticas + ' Horas';
-        if (document.getElementById('analitico-hs-input') && hydratedProg.horasSemestre) document.getElementById('analitico-hs-input').value = hydratedProg.horasSemestre + ' Horas';
-        if (document.getElementById('analitico-hojas-input') && hydratedProg.numeroHojas) document.getElementById('analitico-hojas-input').value = hydratedProg.numeroHojas;
-        if (document.getElementById('programa-caracterizacion')) document.getElementById('programa-caracterizacion').value = hydratedProg.caracterizacion;
-        if (document.getElementById('programa-macrocompetencia')) document.getElementById('programa-macrocompetencia').value = hydratedProg.macroCompetencia;
-        if (document.getElementById('programa-sistema-evaluacion')) document.getElementById('programa-sistema-evaluacion').value = hydratedProg.sistemaEvaluacion;
-        activeAnaliticoUnidades = JSON.parse(JSON.stringify(hydratedProg.unidades));
-        if (typeof window.renumberAllTemasCorrelative === 'function') window.renumberAllTemasCorrelative();
-        if (typeof window.renderAnaliticoUnidades === 'function') window.renderAnaliticoUnidades();
-        if (typeof window.renderAnaliticoBibliografia === 'function') window.renderAnaliticoBibliografia(hydratedProg.bibliografia);
-      }
+      const pa = data.programaAnalitico;
+      const paSem = pa.semestre ? (String(pa.semestre).match(/[º°]/) ? String(pa.semestre) : (String(pa.semestre) + 'º')) : '';
+      const hydratedProg = {
+        asignacionId: pa.asignacionId || meta.asignacionId || null,
+        codigo: pa.codigoAsignatura || meta.codigo || codigo,
+        nombre: pa.nombreAsignatura || meta.nombre || nombre,
+        carrera: meta.carrera || '',
+        semestre: paSem || meta.semestre || '',
+        creditos: pa.creditos || meta.creditos || '',
+        horasTeoricas: pa.horasTeoricas || meta.horasTeoricas || '',
+        horasPracticas: pa.horasPracticas || meta.horasPracticas || '',
+        horasSemestre: pa.horasSemestre || '',
+        numeroHojas: pa.numeroHojas || '',
+        caracterizacion: pa.caracterizacion || '',
+        macroCompetencia: pa.macroCompetencia || '',
+        sistemaEvaluacion: pa.sistemaEvaluacion || '',
+        unidades: pa.unidades,
+        bibliografia: Array.isArray(pa.bibliografia) ? pa.bibliografia : []
+      };
+      localStorage.setItem('sisa_saved_programa_analitico_' + mKey, JSON.stringify(hydratedProg));
+      if (document.getElementById('analitico-codigo-input') && hydratedProg.codigo) document.getElementById('analitico-codigo-input').value = hydratedProg.codigo;
+      if (document.getElementById('analitico-asig-input') && hydratedProg.nombre) document.getElementById('analitico-asig-input').value = hydratedProg.nombre;
+      if (document.getElementById('analitico-semestre-input') && hydratedProg.semestre) document.getElementById('analitico-semestre-input').value = hydratedProg.semestre;
+      if (document.getElementById('analitico-creditos-input') && hydratedProg.creditos) document.getElementById('analitico-creditos-input').value = hydratedProg.creditos;
+      if (document.getElementById('analitico-ht-input') && hydratedProg.horasTeoricas) document.getElementById('analitico-ht-input').value = hydratedProg.horasTeoricas + ' Horas';
+      if (document.getElementById('analitico-hp-input') && hydratedProg.horasPracticas) document.getElementById('analitico-hp-input').value = hydratedProg.horasPracticas + ' Horas';
+      if (document.getElementById('analitico-hs-input') && hydratedProg.horasSemestre) document.getElementById('analitico-hs-input').value = hydratedProg.horasSemestre + ' Horas';
+      if (document.getElementById('analitico-hojas-input') && hydratedProg.numeroHojas) document.getElementById('analitico-hojas-input').value = hydratedProg.numeroHojas;
+      if (document.getElementById('programa-caracterizacion')) document.getElementById('programa-caracterizacion').value = hydratedProg.caracterizacion;
+      if (document.getElementById('programa-macrocompetencia')) document.getElementById('programa-macrocompetencia').value = hydratedProg.macroCompetencia;
+      if (document.getElementById('programa-sistema-evaluacion')) document.getElementById('programa-sistema-evaluacion').value = hydratedProg.sistemaEvaluacion;
+      activeAnaliticoUnidades = JSON.parse(JSON.stringify(hydratedProg.unidades));
+      if (typeof window.renumberAllTemasCorrelative === 'function') window.renumberAllTemasCorrelative();
+      if (typeof window.renderAnaliticoUnidades === 'function') window.renderAnaliticoUnidades();
+      if (typeof window.renderAnaliticoBibliografia === 'function') window.renderAnaliticoBibliografia(hydratedProg.bibliografia);
     }
 
     // 2. PAC Teórico / General
     if (data.pacTeorico && Array.isArray(data.pacTeorico.matriz7) && data.pacTeorico.matriz7.length > 0) {
       window.__PAC_CACHE__ = window.__PAC_CACHE__ || {};
       window.__PAC_CACHE__[meta.codigo || mKey] = data.pacTeorico;
-      const existingPacGral = localStorage.getItem('sisa_saved_pac_gral_' + mKey) || localStorage.getItem('sisa_saved_pac_' + mKey);
-      if (isEmptyJsonList(existingPacGral, ['matriz7', 'sesiones'])) {
-        const pacObj = Object.assign({
-          carrera: meta.carrera || data.pacTeorico.carrera || '',
-          nombreAsignatura: meta.nombre || data.pacTeorico.nombreAsignatura || '',
-          codigoAsignatura: meta.codigo || data.pacTeorico.codigoAsignatura || '',
-          semestre: meta.semestre || data.pacTeorico.semestre || '',
-          creditos: meta.creditos || '',
-          horasTeoricasPracticas: (meta.horasTeoricas ? meta.horasTeoricas + 'T / ' : '') + (meta.horasPracticas ? meta.horasPracticas + 'P' : '')
-        }, data.pacTeorico);
-        localStorage.setItem('sisa_saved_pac_gral_' + mKey, JSON.stringify(pacObj));
-      }
+      const pacObj = Object.assign({
+        carrera: meta.carrera || data.pacTeorico.carrera || '',
+        nombreAsignatura: meta.nombre || data.pacTeorico.nombreAsignatura || '',
+        codigoAsignatura: meta.codigo || data.pacTeorico.codigoAsignatura || '',
+        semestre: meta.semestre || data.pacTeorico.semestre || '',
+        creditos: meta.creditos || '',
+        horasTeoricasPracticas: (meta.horasTeoricas ? meta.horasTeoricas + 'T / ' : '') + (meta.horasPracticas ? meta.horasPracticas + 'P' : '')
+      }, data.pacTeorico);
+      localStorage.setItem('sisa_saved_pac_gral_' + mKey, JSON.stringify(pacObj));
     }
 
     // 3. PAC Práctico
@@ -6592,31 +6596,22 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
         if (!Array.isArray(meta.components.requiredPac)) meta.components.requiredPac = ['GRAL'];
         if (!meta.components.requiredPac.includes('PRACTICO')) meta.components.requiredPac.push('PRACTICO');
       }
-      const existingPacPrac = localStorage.getItem('sisa_saved_pac_prac_' + mKey);
-      if (isEmptyJsonList(existingPacPrac, ['pacPracticas', 'matriz7'])) {
-        const pracObj = Object.assign({
-          carrera: meta.carrera || data.pacPractico.carrera || '',
-          nombreAsignatura: meta.nombre || data.pacPractico.nombreAsignatura || '',
-          codigoAsignatura: meta.codigo || data.pacPractico.codigoAsignatura || '',
-          semestre: meta.semestre || data.pacPractico.semestre || '',
-          creditos: meta.creditos || ''
-        }, data.pacPractico);
-        localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(pracObj));
-      }
+      const pracObj = Object.assign({
+        carrera: meta.carrera || data.pacPractico.carrera || '',
+        nombreAsignatura: meta.nombre || data.pacPractico.nombreAsignatura || '',
+        codigoAsignatura: meta.codigo || data.pacPractico.codigoAsignatura || '',
+        semestre: meta.semestre || data.pacPractico.semestre || '',
+        creditos: meta.creditos || ''
+      }, data.pacPractico);
+      localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(pracObj));
     }
 
     // 4. Planes de Clase Teóricos y Prácticos
     if (Array.isArray(data.planesTeoricos) && data.planesTeoricos.length > 0) {
-      const existingPlTeo = localStorage.getItem('sisa_saved_planes_teorico_' + mKey);
-      if (isEmptyJsonList(existingPlTeo, ['planes', 'sesiones'])) {
-        localStorage.setItem('sisa_saved_planes_teorico_' + mKey, JSON.stringify(data.planesTeoricos));
-      }
+      localStorage.setItem('sisa_saved_planes_teorico_' + mKey, JSON.stringify(data.planesTeoricos));
     }
     if (Array.isArray(data.planesPracticos) && data.planesPracticos.length > 0) {
-      const existingPlPra = localStorage.getItem('sisa_saved_planes_prac_' + mKey);
-      if (isEmptyJsonList(existingPlPra, ['planes', 'sesiones'])) {
-        localStorage.setItem('sisa_saved_planes_prac_' + mKey, JSON.stringify(data.planesPracticos));
-      }
+      localStorage.setItem('sisa_saved_planes_prac_' + mKey, JSON.stringify(data.planesPracticos));
     }
 
     if (typeof window.loadActivePacStateToDom === 'function') {
