@@ -1,6 +1,7 @@
 package bo.edu.unitepc.sisa.domain.model;
 
 import bo.edu.unitepc.sisa.domain.enums.EstadoPlanificacion;
+import bo.edu.unitepc.sisa.infrastructure.persistence.converter.JsonbMapConverter;
 import bo.edu.unitepc.sisa.infrastructure.persistence.converter.JsonbStringListConverter;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -9,7 +10,9 @@ import lombok.Setter;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Micro-curricular single class didactic plan entity.
@@ -47,6 +50,10 @@ public class PlanDeClase {
     @Convert(converter = JsonbStringListConverter.class)
     @Column(name = "recursos_didacticos", nullable = false, columnDefinition = "JSONB")
     private List<String> recursosDidacticos = new ArrayList<>();
+
+    @Convert(converter = JsonbMapConverter.class)
+    @Column(name = "metadata", nullable = false, columnDefinition = "JSONB")
+    private Map<String, Object> metadata = new HashMap<>();
 
     @OneToMany(mappedBy = "planClase", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MomentoPedagogico> momentos = new ArrayList<>();

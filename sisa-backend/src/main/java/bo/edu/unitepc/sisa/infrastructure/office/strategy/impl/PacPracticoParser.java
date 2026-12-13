@@ -131,6 +131,8 @@ public class PacPracticoParser implements PacParserStrategy {
 
         StringBuilder justBuilder = new StringBuilder();
         StringBuilder propBuilder = new StringBuilder();
+        StringBuilder pracCritBuilder = new StringBuilder();
+        String sec5SubBlock = "";
 
         int pracNumCol = 1;
         int pracTitCol = 2;
@@ -209,15 +211,51 @@ public class PacPracticoParser implements PacParserStrategy {
                     propBuilder.append(colB);
                 }
             } else if ("SEC_5".equals(currentSection)) {
-                if (colB.toLowerCase().contains("competencia global")) {
+                String lowerB5 = colB.toLowerCase();
+                if (lowerB5.contains("competencia global")) {
+                    sec5SubBlock = "";
                     String cg = !colD.isEmpty() ? colD : colC;
                     if (!cg.isEmpty()) req.setCompetenciaGlobal(cg);
-                } else if (colB.toLowerCase().contains("unidad de competencia")) {
+                } else if (lowerB5.contains("unidad de competencia")) {
+                    sec5SubBlock = "";
                     String uc = !colD.isEmpty() ? colD : colC;
                     if (!uc.isEmpty()) req.setUnidadCompetencia(uc);
-                } else if (!colB.isBlank() && !colB.toUpperCase().contains("ELEMENTOS DE COMPETENCIA")
+                } else if (lowerB5.contains("elementos de competencia")) {
+                    sec5SubBlock = "ELEM";
+                    String valElem = !colD.isEmpty() ? colD : colC;
+                    if (!valElem.isBlank()) {
+                        req.getElementosCompetencia().add(valElem.trim());
+                        if (req.getElementoCompetencia1() == null) req.setElementoCompetencia1(valElem.trim());
+                        else if (req.getElementoCompetencia2() == null) req.setElementoCompetencia2(valElem.trim());
+                    }
+                } else if (lowerB5.contains("criterios de desempeño") || lowerB5.contains("criterios de desempeno")) {
+                    sec5SubBlock = "CRIT";
+                    String valCrit = !colD.isEmpty() ? colD : colC;
+                    if (!valCrit.isBlank()) {
+                        if (pracCritBuilder.length() > 0) pracCritBuilder.append("\n");
+                        pracCritBuilder.append(valCrit.trim());
+                    }
+                } else if (lowerB5.contains("saber procedimental")) {
+                    sec5SubBlock = "PROC";
+                } else if (lowerB5.contains("saber actitudinal")) {
+                    sec5SubBlock = "ACT";
+                } else if ("ELEM".equals(sec5SubBlock) && colB.isBlank()) {
+                    String valElem = !colD.isEmpty() ? colD : colC;
+                    if (!valElem.isBlank()) {
+                        req.getElementosCompetencia().add(valElem.trim());
+                        if (req.getElementoCompetencia1() == null) req.setElementoCompetencia1(valElem.trim());
+                        else if (req.getElementoCompetencia2() == null) req.setElementoCompetencia2(valElem.trim());
+                    }
+                } else if ("CRIT".equals(sec5SubBlock) && colB.isBlank()) {
+                    String valCrit = !colD.isEmpty() ? colD : colC;
+                    if (!valCrit.isBlank()) {
+                        if (pracCritBuilder.length() > 0) pracCritBuilder.append("\n");
+                        pracCritBuilder.append(valCrit.trim());
+                    }
+                } else if (!colB.isBlank()
                         && !colB.toUpperCase().contains("5. ALINEACIÓN") && !colB.toUpperCase().contains("5.- ALINEACIÓN")) {
-                    // Opción 2 tabular matrix: Col B = Elemento, Col D = Criterio, Col F = Procedimental, Col H = Actitudinal, Col J = Evidencias
+                    sec5SubBlock = "";
+                    // Opción 2 tabular matrix fallback: Col B = Elemento, Col D = Criterio, Col F = Procedimental, Col H = Actitudinal, Col J = Evidencias
                     String elem = colB.trim();
                     String crit = colD.trim();
                     String proc = cellStr(row, 5).trim(); // Col F (idx 5)
@@ -333,19 +371,89 @@ public class PacPracticoParser implements PacParserStrategy {
         if (justBuilder.length() > 0) req.setJustificacion(justBuilder.toString());
         if (propBuilder.length() > 0) req.setPropositoGeneral(propBuilder.toString());
 
-        req.getSeccionesIdentificacion().put("contenidosPractica", contenidosPractica);
-        req.getSeccionesIdentificacion().put("modeloMetodologico", modeloMetodologico);
-        req.getSeccionesIdentificacion().put("evaluacionActividades", evaluacionActividades);
+        Map<String, Object> sec = req.getSeccionesIdentificacion();
+        if (sec == null) {
+            sec = new LinkedHashMap<>();
+            req.setSeccionesIdentificacion(sec);
+        }
+        putIfText(sec, "carrera", req.getCarrera());
+        putIfText(sec, "asignatura", req.getNombreAsignatura());
+        putIfText(sec, "codigo", req.getCodigoAsignatura());
+        putIfText(sec, "semestre", req.getSemestre());
+        putIfText(sec, "preRequisito", req.getPreRequisito());
+        putIfText(sec, "creditos", req.getCreditos());
+        putIfText(sec, "cargaHorariaTotal", req.getCargaHorariaTotal());
+        putIfText(sec, "horasTeoricasPracticas", req.getHorasTeoricasPracticas());
+        putIfText(sec, "sesionesSemanales", req.getSesionesSemanales());
+        putIfText(sec, "docente", req.getNombreDocente());
+        putIfText(sec, "emailDocente", req.getEmailDocente());
+        putIfText(sec, "formacionDocente", req.getFormacionDocente());
+        putIfText(sec, "telefonoDocente", req.getTelefonoDocente());
+        putIfText(sec, "justificacion", req.getJustificacion());
+        putIfText(sec, "propositoGeneral", req.getPropositoGeneral());
+        putIfText(sec, "competenciaGlobal", req.getCompetenciaGlobal());
+        putIfText(sec, "unidadCompetencia", req.getUnidadCompetencia());
+        if (req.getElementosCompetencia() != null && !req.getElementosCompetencia().isEmpty()) {
+            sec.put("elementosCompetencia", new ArrayList<>(req.getElementosCompetencia()));
+        }
+        if (pracCritBuilder.length() > 0) {
+            sec.put("pracEvalCriterios", pracCritBuilder.toString());
+        }
+
+        sec.put("contenidosPractica", contenidosPractica);
+        sec.put("modeloMetodologico", modeloMetodologico);
+        sec.put("evaluacionActividades", evaluacionActividades);
 
         if (!modeloMetodologico.isEmpty()) {
             StringBuilder mb = new StringBuilder();
             modeloMetodologico.forEach((fase, data) -> {
-                mb.append(fase).append(": ").append(data.getOrDefault("finalidad", "")).append("\n");
+                String fin = data.getOrDefault("finalidad", "");
+                String doc = data.getOrDefault("actuacionDocente", "");
+                String est = data.getOrDefault("actuacionEstudiante", "");
+                StringBuilder summary = new StringBuilder();
+                if (!fin.isBlank()) summary.append(fin);
+                if (!doc.isBlank()) summary.append(summary.length() > 0 ? " | Docente: " : "Docente: ").append(doc);
+                if (!est.isBlank()) summary.append(summary.length() > 0 ? " | Estudiante: " : "Estudiante: ").append(est);
+                String lf = fase.toLowerCase();
+                if (lf.contains("preparac")) sec.put("pracFase1Prep", summary.toString());
+                else if (lf.contains("guiad")) sec.put("pracFase2Guiada", summary.toString());
+                else if (lf.contains("aut")) sec.put("pracFase3Autonoma", summary.toString());
+                else if (lf.contains("cierre")) sec.put("pracFase4Cierre", summary.toString());
+
+                mb.append(fase).append(": ").append(fin).append("\n");
             });
             req.setMetodologiaLaboratorio(mb.toString().trim());
         }
 
+        if (!evaluacionActividades.isEmpty()) {
+            StringBuilder actCrit = new StringBuilder();
+            Set<String> insts = new LinkedHashSet<>();
+            for (Map<String, String> item : evaluacionActividades) {
+                String a = item.getOrDefault("actividad", "").trim();
+                String pond = item.getOrDefault("ponderacion", "").trim();
+                String inst = item.getOrDefault("instrumento", "").trim();
+                if (!a.isEmpty()) {
+                    if (actCrit.length() > 0) actCrit.append("\n");
+                    actCrit.append(a);
+                    if (!pond.isEmpty()) actCrit.append(" (").append(pond).append(")");
+                }
+                if (!inst.isEmpty()) insts.add(inst);
+            }
+            if (actCrit.length() > 0 && !sec.containsKey("pracEvalCriterios")) {
+                sec.put("pracEvalCriterios", actCrit.toString());
+            }
+            if (!insts.isEmpty()) {
+                sec.put("pracEvalInstrumentos", String.join(", ", insts));
+            }
+        }
+
         req.setMatriz7(sessions);
+    }
+
+    private void putIfText(Map<String, Object> target, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            target.put(key, value.trim());
+        }
     }
 
     private void populatePracticoSheet(XSSFSheet sheet, ScuPacDto dto) {

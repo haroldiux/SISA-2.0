@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -100,6 +101,7 @@ public class ScuSavePlanClaseCmd {
         plan.setObjetivoSesion(request.getObjetivoSesion() != null ? request.getObjetivoSesion() : "Sesión pedagógica");
         plan.setRecursosDidacticos(request.getRecursosDidacticos() != null ? request.getRecursosDidacticos() : new java.util.ArrayList<>());
         plan.setPlanType(request.getTemplateType() != null ? request.getTemplateType() : "TEORICO");
+        plan.setMetadata(buildMetadata(request));
         plan.setActualizadoEn(OffsetDateTime.now());
 
         // Update momentos in place to preserve IDs and prevent uq_plan_momento unique constraint violations
@@ -133,6 +135,50 @@ public class ScuSavePlanClaseCmd {
 
         PlanDeClase saved = this.planRepository.save(plan);
         return this._mapToResponse(saved);
+    }
+
+    private Map<String, Object> buildMetadata(ScuPlanClaseRequest req) {
+        Map<String, Object> meta = new LinkedHashMap<>();
+        putMeta(meta, "nombreHoja", req.getNombreHoja());
+        putMeta(meta, "unidadTitulo", req.getUnidadTitulo());
+        putMeta(meta, "contenidoTema", req.getContenidoTema());
+        putMeta(meta, "nombreAsignatura", req.getNombreAsignatura());
+        putMeta(meta, "carrera", req.getCarrera());
+        putMeta(meta, "nombreDocente", req.getNombreDocente());
+        putMeta(meta, "fecha", req.getFecha());
+        putMeta(meta, "semestre", req.getSemestre());
+        putMeta(meta, "elementoCompetencia", req.getElementoCompetencia());
+        putMeta(meta, "logrosEsperados", req.getLogrosEsperados());
+        putMeta(meta, "indicadoresLogro", req.getIndicadoresLogro());
+        putMeta(meta, "saberConceptual", req.getSaberConceptual());
+        putMeta(meta, "saberProcedimental", req.getSaberProcedimental());
+        putMeta(meta, "saberActitudinal", req.getSaberActitudinal());
+        putMeta(meta, "estrategiaEnsenanza", req.getEstrategiaEnsenanza());
+        putMeta(meta, "estrategiaAprendizaje", req.getEstrategiaAprendizaje());
+        putMeta(meta, "recursosEnsenanza", req.getRecursosEnsenanza());
+        putMeta(meta, "evaluacionFormativaActividad", req.getEvaluacionFormativaActividad());
+        putMeta(meta, "evaluacionFormativaInstrumento", req.getEvaluacionFormativaInstrumento());
+        putMeta(meta, "evaluacionFormativaEvidencia", req.getEvaluacionFormativaEvidencia());
+        putMeta(meta, "evaluacionSumativaActividad", req.getEvaluacionSumativaActividad());
+        putMeta(meta, "evaluacionSumativaInstrumento", req.getEvaluacionSumativaInstrumento());
+        putMeta(meta, "evaluacionSumativaEvidencia", req.getEvaluacionSumativaEvidencia());
+        putMeta(meta, "tituloPractica", req.getTituloPractica());
+        putMeta(meta, "fechaPractica", req.getFecha());
+        putMeta(meta, "duracionPractica", req.getDuracionPractica());
+        putMeta(meta, "ambiente", req.getAmbiente());
+        putMeta(meta, "nroEstudiantes", req.getNroEstudiantes());
+        putMeta(meta, "objetivoAprendizaje", req.getObjetivoAprendizaje());
+        putMeta(meta, "resultadosBloom", req.getResultadosBloom());
+        putMeta(meta, "preparacionMateriales", req.getPreparacionMateriales());
+        putMeta(meta, "equipamiento", req.getEquipamiento());
+        putMeta(meta, "equipo", req.getEquipo());
+        return meta;
+    }
+
+    private void putMeta(Map<String, Object> target, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            target.put(key, value.trim());
+        }
     }
 
     private ScuPlanClaseResponse _mapToResponse(PlanDeClase p) {

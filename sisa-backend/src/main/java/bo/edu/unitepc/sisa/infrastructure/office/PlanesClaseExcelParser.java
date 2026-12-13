@@ -58,6 +58,8 @@ public class PlanesClaseExcelParser {
 
     private void parseSheetContent(XSSFSheet sh, ScuPlanClaseRequest plan) {
         int maxRow = sh.getLastRowNum();
+        boolean nextRowIsEstrategias = false;
+
         for (int r = 0; r <= maxRow; r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
@@ -68,41 +70,109 @@ public class PlanesClaseExcelParser {
             String colE = cellStr(row, 4);
             String colF = cellStr(row, 5);
             String colG = cellStr(row, 6);
+            String colH = cellStr(row, 7);
+            String upperB = colB.toUpperCase();
+            String lowerB = colB.toLowerCase();
 
             // 1. Header (Docente, Fecha, Asignatura, Carrera)
-            if (colB.contains("Nombre del docente:")) {
+            if (lowerB.contains("nombre del docente:")) {
                 if (!colC.isEmpty()) plan.setNombreDocente(colC);
             }
-            if (colF.contains("Asignatura:") && !colG.isEmpty()) {
+            if (colF.toLowerCase().contains("asignatura:") && !colG.isEmpty()) {
                 plan.setNombreAsignatura(colG);
             }
-            if (colB.contains("Fecha:") && !colC.isEmpty()) {
+            if (lowerB.startsWith("fecha:") && !colC.isEmpty()) {
                 plan.setFecha(colC);
             }
-            if (colF.contains("Carrera:") && !colG.isEmpty()) {
+            if (colF.toLowerCase().contains("carrera:") && !colG.isEmpty()) {
                 plan.setCarrera(colG);
             }
 
             // 2. Unidad, Elemento de Competencia, Tema
-            if (colB.toUpperCase().startsWith("UNIDAD") && colB.contains(":")) {
+            if (upperB.startsWith("UNIDAD") && (colB.contains(":") || !colC.isEmpty())) {
                 plan.setUnidadTitulo(!colC.isEmpty() ? colC : extractAfterColon(colB));
             }
-            if (colB.toUpperCase().contains("ELEMENTO DE COMPETENCIA")) {
+            if (upperB.contains("ELEMENTO DE COMPETENCIA")) {
                 plan.setElementoCompetencia(!colC.isEmpty() ? colC : extractAfterColon(colB));
             }
-            if (colB.toUpperCase().startsWith("TEMA") && (colB.contains(":") || colB.contains(" "))) {
-                plan.setContenidoTema(!colC.isEmpty() ? colC : extractAfterColon(colB));
+            if (upperB.startsWith("TEMA") && (colB.contains(":") || colB.contains(" "))) {
+                String temaVal = !colC.isEmpty() ? colC : extractAfterColon(colB);
+                if (!temaVal.isBlank() && !temaVal.matches("(?i)^TEMA\\s*\\d*\\s*:?\\s*$")) {
+                    plan.setContenidoTema(appendUnique(plan.getContenidoTema(), temaVal, " | "));
+                }
             }
 
-            // 3. Resultados, Logros, Indicadores
-            if (colB.contains("Resultados de Aprendizaje:")) {
-                plan.setObjetivoSesion(!colC.isEmpty() ? colC : extractAfterColon(colB));
+            // 2b. Practical Header (2. DATOS DE LA PRÁCTICA) & Section 3 (Alineación y Recursos)
+            if (lowerB.startsWith("título:") || lowerB.startsWith("titulo:")) {
+                if (!colC.isEmpty()) {
+                    plan.setTituloPractica(colC);
+                    if (plan.getContenidoTema() == null || plan.getContenidoTema().isBlank()) {
+                        plan.setContenidoTema(colC);
+                    }
+                }
+                if (!colE.isEmpty() && (plan.getFecha() == null || plan.getFecha().isBlank())) {
+                    plan.setFecha(colE);
+                }
+                if (!colG.isEmpty()) {
+                    plan.setDuracionPractica(colG);
+                }
+                String colI = cellStr(row, 8);
+                if (!colI.isEmpty()) {
+                    plan.setSemestre(colI);
+                }
             }
-            if (colB.contains("Logros Esperados:")) {
-                plan.setLogrosEsperados(!colC.isEmpty() ? colC : extractAfterColon(colB));
+            if (lowerB.startsWith("ambiente:")) {
+                if (!colC.isEmpty()) plan.setAmbiente(colC);
+                if (!colE.isEmpty()) plan.setNroEstudiantes(colE);
             }
-            if (colB.contains("Indicadores de Logro:")) {
-                plan.setIndicadoresLogro(!colC.isEmpty() ? colC : extractAfterColon(colB));
+            if (lowerB.contains("objetivo de aprendizaje")) {
+                String objPrac = firstNonEmpty(colD, colC, extractAfterColon(colB));
+                if (!objPrac.isEmpty()) {
+                    plan.setObjetivoAprendizaje(objPrac);
+                    plan.setObjetivoSesion(appendUnique(plan.getObjetivoSesion(), objPrac, "\n"));
+                }
+            }
+            if (lowerB.contains("taxonomía de bloom") || lowerB.contains("taxonomia de bloom")) {
+                String bloom = firstNonEmpty(colD, colC, extractAfterColon(colB));
+                if (!bloom.isEmpty()) {
+                    plan.setResultadosBloom(bloom);
+                    plan.setLogrosEsperados(appendUnique(plan.getLogrosEsperados(), bloom, "\n"));
+                    if (plan.getObjetivoSesion() == null || plan.getObjetivoSesion().isBlank()) {
+                        plan.setObjetivoSesion(bloom);
+                    }
+                }
+            }
+            if (lowerB.contains("preparación de materiales") || lowerB.contains("preparacion de materiales")) {
+                String prep = firstNonEmpty(colD, colC, extractAfterColon(colB));
+                if (!prep.isEmpty()) plan.setPreparacionMateriales(prep);
+            }
+            if (lowerB.startsWith("equipamiento")) {
+                String eqEnv = firstNonEmpty(colD, colC, extractAfterColon(colB));
+                if (!eqEnv.isEmpty()) {
+                    plan.setEquipamiento(appendUnique(plan.getEquipamiento(), eqEnv, "\n"));
+                }
+            }
+            if (lowerB.startsWith("equipo (")) {
+                String eq = firstNonEmpty(colD, colC, extractAfterColon(colB));
+                if (!eq.isEmpty()) {
+                    plan.setEquipo(eq);
+                    plan.setEquipamiento(appendUnique(plan.getEquipamiento(), eq, "\n"));
+                    plan.setRecursosEnsenanza(appendUnique(plan.getRecursosEnsenanza(), eq, "\n"));
+                }
+            }
+
+            // 3. Resultados, Logros, Indicadores (case-insensitive, append multi-topic sheets)
+            if (lowerB.contains("resultados de aprendizaje:") && !lowerB.contains("bloom")) {
+                String res = firstNonEmpty(colC, colD, extractAfterColon(colB));
+                if (!res.isEmpty()) plan.setObjetivoSesion(appendUnique(plan.getObjetivoSesion(), res, "\n"));
+            }
+            if (lowerB.contains("logros esperados:")) {
+                String log = firstNonEmpty(colC, colD, extractAfterColon(colB));
+                if (!log.isEmpty()) plan.setLogrosEsperados(appendUnique(plan.getLogrosEsperados(), log, "\n"));
+            }
+            if (lowerB.contains("indicadores de logro:")) {
+                String ind = firstNonEmpty(colC, colD, extractAfterColon(colB));
+                if (!ind.isEmpty()) plan.setIndicadoresLogro(appendUnique(plan.getIndicadoresLogro(), ind, "\n"));
             }
 
             // 4. Los 3 Saberes
@@ -110,34 +180,43 @@ public class PlanesClaseExcelParser {
             String valSaberes = !colD.isEmpty() ? colD : (!colC.isEmpty() && !colC.toLowerCase().contains("saber") ? colC : colE);
 
             if (labelSaberes.contains("conceptual")) {
-                if (!valSaberes.isEmpty()) plan.setSaberConceptual(valSaberes);
+                if (!valSaberes.isEmpty()) plan.setSaberConceptual(appendUnique(plan.getSaberConceptual(), valSaberes, "\n"));
             } else if (labelSaberes.contains("procedim")) {
-                if (!valSaberes.isEmpty()) plan.setSaberProcedimental(valSaberes);
+                if (!valSaberes.isEmpty()) plan.setSaberProcedimental(appendUnique(plan.getSaberProcedimental(), valSaberes, "\n"));
             } else if (labelSaberes.contains("actitudinal")) {
-                if (!valSaberes.isEmpty()) plan.setSaberActitudinal(valSaberes);
+                if (!valSaberes.isEmpty()) plan.setSaberActitudinal(appendUnique(plan.getSaberActitudinal(), valSaberes, "\n"));
             } else if (r >= 16 && r <= 20 && plan.getSaberConceptual() != null && plan.getSaberProcedimental() == null && !valSaberes.isEmpty() && valSaberes.startsWith("-")) {
                 plan.setSaberProcedimental(valSaberes);
             }
 
-            // 5. Estrategias Didácticas (Row 22: Col B=Docente, Col D=Estudiante, Col G=Recursos)
-            if (colB.startsWith("- ") || colD.startsWith("- ") || colD.startsWith("Práctica") || colD.startsWith("Laboratorio") || colD.startsWith("Observación")) {
-                if (r >= 20 && r <= 24) {
-                    if (!colB.isEmpty() && plan.getEstrategiaEnsenanza() == null) plan.setEstrategiaEnsenanza(colB);
-                    if (!colD.isEmpty() && plan.getEstrategiaAprendizaje() == null) plan.setEstrategiaAprendizaje(colD);
-                    if (!colG.isEmpty() && plan.getRecursosEnsenanza() == null) plan.setRecursosEnsenanza(colG);
+            // 5. Estrategias Didácticas (Header row "De enseñanza..." followed by values row)
+            if (nextRowIsEstrategias) {
+                nextRowIsEstrategias = false;
+                if (!colB.isEmpty()) plan.setEstrategiaEnsenanza(appendUnique(plan.getEstrategiaEnsenanza(), colB, "\n"));
+                if (!colD.isEmpty()) plan.setEstrategiaAprendizaje(appendUnique(plan.getEstrategiaAprendizaje(), colD, "\n"));
+                if (!colG.isEmpty()) plan.setRecursosEnsenanza(appendUnique(plan.getRecursosEnsenanza(), colG, "\n"));
+            } else if (upperB.contains("DE ENSEÑANZA") || upperB.contains("DE ENSENANZA")) {
+                nextRowIsEstrategias = true;
+            } else if (colB.startsWith("- ") || colD.startsWith("- ") || colD.startsWith("Práctica") || colD.startsWith("Laboratorio") || colD.startsWith("Observación")) {
+                if (r >= 20 && r <= 35) {
+                    if (!colB.isEmpty()) plan.setEstrategiaEnsenanza(appendUnique(plan.getEstrategiaEnsenanza(), colB, "\n"));
+                    if (!colD.isEmpty()) plan.setEstrategiaAprendizaje(appendUnique(plan.getEstrategiaAprendizaje(), colD, "\n"));
+                    if (!colG.isEmpty()) plan.setRecursosEnsenanza(appendUnique(plan.getRecursosEnsenanza(), colG, "\n"));
                 }
             }
 
-            // 6. Evaluación de los Aprendizajes (Formativa & Sumativa)
-            if (colB.equalsIgnoreCase("FORMATIVA")) {
-                plan.setEvaluacionFormativaActividad(colC);
-                plan.setEvaluacionFormativaInstrumento(cellStr(row, 4)); // Col E
-                plan.setEvaluacionFormativaEvidencia(cellStr(row, 7)); // Col H
+            // 6. Evaluación de los Aprendizajes (Formativa & Sumativa: Col E for Teórico, Col F for Práctico)
+            if (lowerB.equals("formativa") || lowerB.equals("formativa:")) {
+                String inst = firstNonEmpty(colE, colF);
+                plan.setEvaluacionFormativaActividad(appendUnique(plan.getEvaluacionFormativaActividad(), colC, "\n"));
+                plan.setEvaluacionFormativaInstrumento(appendUnique(plan.getEvaluacionFormativaInstrumento(), inst, "\n"));
+                plan.setEvaluacionFormativaEvidencia(appendUnique(plan.getEvaluacionFormativaEvidencia(), colH, "\n"));
             }
-            if (colB.equalsIgnoreCase("SUMATIVA")) {
-                plan.setEvaluacionSumativaActividad(colC);
-                plan.setEvaluacionSumativaInstrumento(cellStr(row, 4)); // Col E
-                plan.setEvaluacionSumativaEvidencia(cellStr(row, 7)); // Col H
+            if (lowerB.equals("sumativa") || lowerB.equals("sumativa:")) {
+                String inst = firstNonEmpty(colE, colF);
+                plan.setEvaluacionSumativaActividad(appendUnique(plan.getEvaluacionSumativaActividad(), colC, "\n"));
+                plan.setEvaluacionSumativaInstrumento(appendUnique(plan.getEvaluacionSumativaInstrumento(), inst, "\n"));
+                plan.setEvaluacionSumativaEvidencia(appendUnique(plan.getEvaluacionSumativaEvidencia(), colH, "\n"));
             }
         }
 
@@ -148,7 +227,32 @@ public class PlanesClaseExcelParser {
         if (plan.getContenidoTema() != null && plan.getContenidoTema().matches("(?i)^TEMA\\s*\\d*\\s*:?\\s*$")) {
             plan.setContenidoTema("");
         }
+        if ((plan.getRecursosDidacticos() == null || plan.getRecursosDidacticos().isEmpty())) {
+            String rawRec = firstNonEmpty(plan.getRecursosEnsenanza(), plan.getEquipamiento());
+            if (!rawRec.isEmpty()) {
+                List<String> recs = new ArrayList<>();
+                for (String line : rawRec.split("[\\r\\n|]+")) {
+                    String t = line.trim();
+                    if (!t.isEmpty() && !recs.contains(t)) recs.add(t);
+                }
+                plan.setRecursosDidacticos(recs);
+            }
+        }
+    }
 
+    private String appendUnique(String current, String addition, String sep) {
+        if (addition == null || addition.isBlank()) return current;
+        String add = addition.trim();
+        if (current == null || current.isBlank()) return add;
+        if (current.contains(add)) return current;
+        return current + sep + add;
+    }
+
+    private String firstNonEmpty(String... vals) {
+        for (String v : vals) {
+            if (v != null && !v.isBlank()) return v.trim();
+        }
+        return "";
     }
 
     private String extractAfterColon(String s) {

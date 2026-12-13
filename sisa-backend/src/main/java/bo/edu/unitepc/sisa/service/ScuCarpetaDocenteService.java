@@ -279,10 +279,24 @@ public class ScuCarpetaDocenteService {
                 ? strOrNull(sec.get("carrera"))
                 : (asig != null && asig.getCarrera() != null ? asig.getCarrera().getNombre() : "Ingeniería de Sistemas"));
         m.put("carreraCodigo", p.getCarreraCodigo());
-        m.put("semestre", mat != null && mat.getSemestre() != null ? mat.getSemestre() + "º" : strOrNull(sec.get("semestre")));
+        m.put("semestre", firstNonBlank(strOrNull(sec.get("semestre")),
+                mat != null && mat.getSemestre() != null ? mat.getSemestre() + "º" : null));
+        m.put("tipoCurso", strOrNull(sec.get("tipoCurso")));
+        m.put("modalidad", strOrNull(sec.get("modalidad")));
+        m.put("preRequisito", strOrNull(sec.get("preRequisito")));
+        m.put("creditos", strOrNull(sec.get("creditos")));
+        m.put("cargaHorariaTotal", strOrNull(sec.get("cargaHorariaTotal")));
+        m.put("horasTeoricasPracticas", strOrNull(sec.get("horasTeoricasPracticas")));
+        m.put("sesionesSemanales", strOrNull(sec.get("sesionesSemanales")));
         m.put("pacType", p.getPacType());
         m.put("docenteCi", docCi);
         m.put("nombreDocente", docNombre);
+        m.put("emailDocente", strOrNull(sec.get("emailDocente")));
+        m.put("formacionDocente", strOrNull(sec.get("formacionDocente")));
+        m.put("telefonoDocente", strOrNull(sec.get("telefonoDocente")));
+        m.put("bibliografiaOficial", strOrNull(sec.get("bibliografiaOficial")));
+        m.put("elementosCompetencia", sec.get("elementosCompetencia") instanceof List<?>
+                ? sec.get("elementosCompetencia") : Collections.emptyList());
         m.put("estado", p.getEstado() != null ? p.getEstado().name() : "APROBADO");
         m.put("observacionesRevision", p.getObservacionesRevision());
         m.put("seccionesIdentificacion", sec);
@@ -335,7 +349,8 @@ public class ScuCarpetaDocenteService {
             if (isPractico) {
                 Map<String, Object> pm = new LinkedHashMap<>();
                 pm.put("numero", s.getSemana());
-                pm.put("titulo", s.getContenidoEspecifico());
+                pm.put("titulo", firstNonBlank(s.getUnidadTematica(), s.getContenidoEspecifico()));
+                pm.put("actividad", s.getContenidoEspecifico());
                 pm.put("escenario", firstNonBlank(strOrNull(sec.get("pracEscenario")), "Laboratorio / Taller Académico"));
                 pm.put("duracion", "2");
                 pm.put("desempeno", s.getCriterioDesempeno());
@@ -347,6 +362,9 @@ public class ScuCarpetaDocenteService {
         m.put("matriz7Count", matriz.size());
 
         if (isPractico) {
+            if (sec.get("contenidosPractica") instanceof List<?>) {
+                m.put("contenidosPractica", sec.get("contenidosPractica"));
+            }
             m.put("pracEscenario", firstNonBlank(strOrNull(sec.get("pracEscenario")), "Laboratorio / Taller de " + safe(nombreAsig)));
             m.put("pracBioseguridad", firstNonBlank(strOrNull(sec.get("pracBioseguridad")), "Cumplimiento de normas de seguridad e higiene institucional."));
             m.put("pracEquipamiento", firstNonBlank(strOrNull(sec.get("pracEquipamiento")),
@@ -391,12 +409,17 @@ public class ScuCarpetaDocenteService {
         for (PlanDeClase pc : matched) {
             SesionMatriz7 s = pc.getSesion();
             Pac parentPac = s.getPac();
+            Map<String, Object> meta = pc.getMetadata() != null ? pc.getMetadata() : Collections.emptyMap();
             String docCi = resolveDocenteCi(parentPac);
-            String docNom = resolveDocenteNombre(parentPac, docCi);
-            String nombreAsig = resolveNombre(parentPac);
-            String carreraNom = parentPac.getSeccionesIdentificacion() != null
-                    ? firstNonBlank(strOrNull(parentPac.getSeccionesIdentificacion().get("carrera")), "Ingeniería de Sistemas")
-                    : "Ingeniería de Sistemas";
+            String docNom = firstNonBlank(strOrNull(meta.get("nombreDocente")), resolveDocenteNombre(parentPac, docCi));
+            String nombreAsig = firstNonBlank(strOrNull(meta.get("nombreAsignatura")), resolveNombre(parentPac));
+            String carreraNom = firstNonBlank(
+                    strOrNull(meta.get("carrera")),
+                    parentPac.getSeccionesIdentificacion() != null
+                            ? strOrNull(parentPac.getSeccionesIdentificacion().get("carrera")) : null,
+                    "Ingeniería de Sistemas");
+            String unidadTitulo = firstNonBlank(strOrNull(meta.get("unidadTitulo")), safe(s.getUnidadTematica()));
+            String contenidoTema = firstNonBlank(strOrNull(meta.get("contenidoTema")), safe(s.getContenidoEspecifico()));
 
             Map<String, Object> pm = new LinkedHashMap<>();
             pm.put("id", pc.getId());
@@ -406,39 +429,59 @@ public class ScuCarpetaDocenteService {
             pm.put("planType", isPractico ? "PRACTICO" : "TEORICO");
             pm.put("estado", pc.getEstado() != null ? pc.getEstado().name() : "APROBADO");
             pm.put("duracionTotalMin", pc.getDuracionTotalMin());
-            pm.put("fecha", s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : "");
+            pm.put("fecha", firstNonBlank(strOrNull(meta.get("fecha")),
+                    s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : ""));
+            pm.put("semestre", strOrNull(meta.get("semestre")));
             pm.put("nombreAsignatura", nombreAsig);
             pm.put("carrera", carreraNom);
             pm.put("nombreDocente", docNom);
-            pm.put("unidadTitulo", safe(s.getUnidadTematica()));
-            pm.put("contenidoTema", safe(s.getContenidoEspecifico()));
-            pm.put("nombreHoja", "Sem " + s.getSemana() + ": " + truncate(safe(s.getContenidoEspecifico()), 26));
-            pm.put("elementoCompetencia", "Aplica conocimientos de " + safe(s.getUnidadTematica()));
+            pm.put("unidadTitulo", unidadTitulo);
+            pm.put("contenidoTema", contenidoTema);
+            pm.put("nombreHoja", firstNonBlank(strOrNull(meta.get("nombreHoja")),
+                    "Sem " + s.getSemana() + ": " + truncate(contenidoTema, 26)));
+            pm.put("elementoCompetencia", firstNonBlank(strOrNull(meta.get("elementoCompetencia")),
+                    "Aplica conocimientos de " + unidadTitulo));
             pm.put("objetivoSesion", safe(pc.getObjetivoSesion()));
-            pm.put("logrosEsperados", safe(s.getCriterioDesempeno()));
-            pm.put("indicadoresLogro", safe(s.getEvidenciaAprendizaje()));
-            pm.put("saberConceptual", safe(s.getSaberConceptual()));
-            pm.put("saberProcedimental", safe(s.getSaberProcedimental()));
-            pm.put("saberActitudinal", safe(s.getSaberActitudinal()));
-            pm.put("estrategiaEnsenanza", "Exposición dialogada y análisis de casos");
-            pm.put("estrategiaAprendizaje", "Resolución colaborativa y producción de evidencia");
-            pm.put("recursosEnsenanza", pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : "");
-            pm.put("evaluacionFormativaActividad", "Seguimiento en aula / taller");
-            pm.put("evaluacionFormativaInstrumento", s.getInstrumentoEvaluacion() != null ? s.getInstrumentoEvaluacion().name() : "RUBRICA");
-            pm.put("evaluacionFormativaEvidencia", safe(s.getEvidenciaAprendizaje()));
-            pm.put("evaluacionSumativaActividad", "Valoración de producto de sesión");
-            pm.put("evaluacionSumativaInstrumento", "Rúbrica analítica");
-            pm.put("evaluacionSumativaEvidencia", safe(s.getEvidenciaAprendizaje()));
+            pm.put("logrosEsperados", firstNonBlank(strOrNull(meta.get("logrosEsperados")), safe(s.getCriterioDesempeno())));
+            pm.put("indicadoresLogro", firstNonBlank(strOrNull(meta.get("indicadoresLogro")), safe(s.getEvidenciaAprendizaje())));
+            pm.put("saberConceptual", firstNonBlank(strOrNull(meta.get("saberConceptual")), safe(s.getSaberConceptual())));
+            pm.put("saberProcedimental", firstNonBlank(strOrNull(meta.get("saberProcedimental")), safe(s.getSaberProcedimental())));
+            pm.put("saberActitudinal", firstNonBlank(strOrNull(meta.get("saberActitudinal")), safe(s.getSaberActitudinal())));
+            pm.put("estrategiaEnsenanza", firstNonBlank(strOrNull(meta.get("estrategiaEnsenanza")),
+                    "Exposición dialogada y análisis de casos"));
+            pm.put("estrategiaAprendizaje", firstNonBlank(strOrNull(meta.get("estrategiaAprendizaje")),
+                    "Resolución colaborativa y producción de evidencia"));
+            pm.put("recursosEnsenanza", firstNonBlank(strOrNull(meta.get("recursosEnsenanza")),
+                    pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : ""));
+            pm.put("evaluacionFormativaActividad", firstNonBlank(strOrNull(meta.get("evaluacionFormativaActividad")),
+                    "Seguimiento en aula / taller"));
+            pm.put("evaluacionFormativaInstrumento", firstNonBlank(strOrNull(meta.get("evaluacionFormativaInstrumento")),
+                    s.getInstrumentoEvaluacion() != null ? s.getInstrumentoEvaluacion().name() : "RUBRICA"));
+            pm.put("evaluacionFormativaEvidencia", firstNonBlank(strOrNull(meta.get("evaluacionFormativaEvidencia")),
+                    safe(s.getEvidenciaAprendizaje())));
+            pm.put("evaluacionSumativaActividad", firstNonBlank(strOrNull(meta.get("evaluacionSumativaActividad")),
+                    "Valoración de producto de sesión"));
+            pm.put("evaluacionSumativaInstrumento", firstNonBlank(strOrNull(meta.get("evaluacionSumativaInstrumento")),
+                    "Rúbrica analítica"));
+            pm.put("evaluacionSumativaEvidencia", firstNonBlank(strOrNull(meta.get("evaluacionSumativaEvidencia")),
+                    safe(s.getEvidenciaAprendizaje())));
 
             if (isPractico) {
-                pm.put("tituloPractica", safe(s.getContenidoEspecifico()));
-                pm.put("fechaPractica", s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : "");
-                pm.put("duracionPractica", (pc.getDuracionTotalMin() != null ? pc.getDuracionTotalMin() : 90) + " min");
-                pm.put("ambiente", "Laboratorio / Taller Académico");
+                pm.put("tituloPractica", firstNonBlank(strOrNull(meta.get("tituloPractica")), contenidoTema));
+                pm.put("fechaPractica", firstNonBlank(strOrNull(meta.get("fechaPractica")),
+                        strOrNull(meta.get("fecha")),
+                        s.getFechaProgramada() != null ? s.getFechaProgramada().toString() : ""));
+                pm.put("duracionPractica", firstNonBlank(strOrNull(meta.get("duracionPractica")),
+                        (pc.getDuracionTotalMin() != null ? pc.getDuracionTotalMin() : 90) + " min"));
+                pm.put("ambiente", firstNonBlank(strOrNull(meta.get("ambiente")), "Laboratorio / Taller Académico"));
+                pm.put("nroEstudiantes", strOrNull(meta.get("nroEstudiantes")));
                 pm.put("docenteResponsable", docNom);
-                pm.put("objetivoAprendizaje", safe(pc.getObjetivoSesion()));
-                pm.put("resultadosBloom", safe(s.getCriterioDesempeno()));
-                pm.put("equipamiento", pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : "");
+                pm.put("objetivoAprendizaje", firstNonBlank(strOrNull(meta.get("objetivoAprendizaje")), safe(pc.getObjetivoSesion())));
+                pm.put("resultadosBloom", firstNonBlank(strOrNull(meta.get("resultadosBloom")), safe(s.getCriterioDesempeno())));
+                pm.put("preparacionMateriales", strOrNull(meta.get("preparacionMateriales")));
+                pm.put("equipamiento", firstNonBlank(strOrNull(meta.get("equipamiento")),
+                        pc.getRecursosDidacticos() != null ? String.join(", ", pc.getRecursosDidacticos()) : ""));
+                pm.put("equipo", strOrNull(meta.get("equipo")));
             }
 
             List<Map<String, Object>> momentos = new ArrayList<>();

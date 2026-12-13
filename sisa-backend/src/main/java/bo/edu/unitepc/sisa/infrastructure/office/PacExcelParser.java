@@ -14,7 +14,9 @@ import java.io.InputStream;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -55,6 +57,7 @@ public class PacExcelParser {
 
         StringBuilder justBuilder = new StringBuilder();
         StringBuilder propBuilder = new StringBuilder();
+        StringBuilder metBuilder = new StringBuilder();
         StringBuilder evalBuilder = new StringBuilder();
         StringBuilder normBuilder = new StringBuilder();
         StringBuilder bibBuilder = new StringBuilder();
@@ -78,14 +81,14 @@ public class PacExcelParser {
             String colF = cellStr(row, 5); // Column F (idx 5)
 
             // Detect Main Section Boundaries
-            if (matchesAnchor(colB, "1.- Identificación", "1. Identificación", "1. IDENTIFICACIÓN")) {
+            if (matchesAnchor(colB, "1.- Identificación", "1. Identificación", "1. IDENTIFICACIÓN", "1. DATOS GENERALES", "1.- DATOS GENERALES")) {
                 currentSection = "SEC_1";
-            } else if (matchesAnchor(colB, "2.- Docente", "2. Docente", "2. DOCENTE")) {
+            } else if (matchesAnchor(colB, "2.- Docente", "2. Docente", "2. DOCENTE", "2. INFORMACIÓN DOCENTE", "2.- INFORMACIÓN DOCENTE", "2. INFORMACION DOCENTE")) {
                 currentSection = "SEC_2";
-            } else if (matchesAnchor(colB, "3.- Justificación", "3. Justificación", "3. JUSTIFICACIÓN")) {
+            } else if (matchesAnchor(colB, "3.- Justificación", "3. Justificación", "3. JUSTIFICACIÓN", "3. JUSTIFICACION")) {
                 currentSection = "SEC_3";
                 continue;
-            } else if (matchesAnchor(colB, "4.- Propósito", "4. Propósito", "4. PROPÓSITO")) {
+            } else if (matchesAnchor(colB, "4.- Propósito", "4. Propósito", "4. PROPÓSITO", "4. PROPOSITO")) {
                 currentSection = "SEC_4";
                 continue;
             } else if (matchesAnchor(colB, "5.- Competencias", "5. Competencias", "5. COMPETENCIAS")) {
@@ -96,13 +99,16 @@ public class PacExcelParser {
                 currentSection = "SEC_8_PRACTICO";
             } else if (matchesAnchor(colB, "7.- Estructura", "7. Estructura", "7. ESTRUCTURA", "CRONOGRAMA")) {
                 currentSection = "SEC_7";
-            } else if (matchesAnchor(colB, "8. Metodología", "8.- Metodología", "8. METODOLOGÍA")) {
+            } else if (matchesAnchor(colB, "8. Metodología", "8.- Metodología", "8. METODOLOGÍA", "8. METODOLOGIA")) {
                 currentSection = "SEC_8";
+                continue;
             } else if (matchesAnchor(colB, "9. Sistema", "9.- Sistema", "9. SISTEMA")) {
                 currentSection = "SEC_9";
-            } else if (matchesAnchor(colB, "12.- Criterios", "12. Criterios", "12. CRITERIOS", "12.- Normativa")) {
+                continue;
+            } else if (matchesAnchor(colB, "10. REGLAMENTO", "10.- REGLAMENTO", "10. NORMATIVA", "10.- NORMATIVA", "12.- Criterios", "12. Criterios", "12. CRITERIOS", "12.- Normativa")) {
                 currentSection = "SEC_12";
-            } else if (matchesAnchor(colB, "14.- Bibliografía", "14. Bibliografía", "14. BIBLIOGRAFÍA")) {
+                continue;
+            } else if (matchesAnchor(colB, "11. BIBLIOGRAFÍA", "11.- BIBLIOGRAFÍA", "11. BIBLIOGRAFIA", "14.- Bibliografía", "14. Bibliografía", "14. BIBLIOGRAFÍA")) {
                 currentSection = "SEC_14";
                 continue;
             }
@@ -111,26 +117,26 @@ public class PacExcelParser {
             // Extract based on semantic key search inside the row
             if ("SEC_1".equals(currentSection)) {
                 for (int c = 0; c < row.getLastCellNum(); c++) {
-                    String val = cellStr(row, c);
-                    if (val.contains("ASIGNATURA:")) req.setNombreAsignatura(cellStr(row, c + 1));
-                    else if (val.contains("CÓDIGO:")) req.setCodigoAsignatura(cellStr(row, c + 1));
+                    String val = cellStr(row, c).toUpperCase();
+                    if (val.contains("ASIGNATURA:") && !val.startsWith("1.")) req.setNombreAsignatura(cellStr(row, c + 1));
+                    else if (val.contains("CÓDIGO:") || val.contains("CODIGO:")) req.setCodigoAsignatura(cellStr(row, c + 1));
                     else if (val.contains("CARRERA:")) req.setCarrera(cellStr(row, c + 1));
                     else if (val.contains("TIPO DE CURSO:")) req.setTipoCurso(cellStr(row, c + 1));
                     else if (val.contains("MODALIDAD:")) req.setModalidad(cellStr(row, c + 1));
                     else if (val.contains("SEMESTRE:")) req.setSemestre(cellStr(row, c + 1));
-                    else if (val.contains("PRE-REQUISITO:")) req.setPreRequisito(cellStr(row, c + 1));
-                    else if (val.contains("CRÉDITOS:")) req.setCreditos(cellStr(row, c + 1));
+                    else if (val.contains("PRE-REQUISITO:") || val.contains("PRERREQUISITO:")) req.setPreRequisito(cellStr(row, c + 1));
+                    else if (val.contains("CRÉDITOS:") || val.contains("CREDITOS:")) req.setCreditos(cellStr(row, c + 1));
                     else if (val.contains("CARGA HORARIA")) req.setCargaHorariaTotal(cellStr(row, c + 1));
-                    else if (val.contains("HORAS TEÓRICAS") || val.contains("HORAS T/P")) req.setHorasTeoricasPracticas(cellStr(row, c + 1));
+                    else if (val.contains("HORAS TEÓRICAS") || val.contains("HORAS TEORICAS") || val.contains("HORAS T/P")) req.setHorasTeoricasPracticas(cellStr(row, c + 1));
                     else if (val.contains("SESIONES SEMANALES:")) req.setSesionesSemanales(cellStr(row, c + 1));
                 }
             } else if ("SEC_2".equals(currentSection)) {
                 for (int c = 0; c < row.getLastCellNum(); c++) {
-                    String val = cellStr(row, c);
-                    if (val.contains("Nombre del docente:")) req.setNombreDocente(cellStr(row, c + 1));
-                    else if (val.contains("eMail:")) req.setEmailDocente(cellStr(row, c + 1));
-                    else if (val.contains("Formación:")) req.setFormacionDocente(cellStr(row, c + 1));
-                    else if (val.contains("Teléfono:")) req.setTelefonoDocente(cellStr(row, c + 1));
+                    String val = cellStr(row, c).toLowerCase();
+                    if (val.contains("nombre del docente:")) req.setNombreDocente(cellStr(row, c + 1));
+                    else if (val.contains("email") || val.contains("correo")) req.setEmailDocente(cellStr(row, c + 1));
+                    else if (val.contains("formación:") || val.contains("formacion:")) req.setFormacionDocente(cellStr(row, c + 1));
+                    else if (val.contains("teléfono:") || val.contains("telefono:")) req.setTelefonoDocente(cellStr(row, c + 1));
                 }
             } else if ("SEC_3".equals(currentSection)) {
                 if (!colB.isEmpty() && !colB.startsWith("4.-") && !colB.startsWith("4.")) {
@@ -273,9 +279,11 @@ public class PacExcelParser {
                             .build());
                 }
             } else if ("SEC_8".equals(currentSection)) {
-
                 if (colB.contains("En el Aula:")) {
                     req.setMetodologiaAula(colC);
+                } else if (!colB.isEmpty() && !colB.toUpperCase().startsWith("8.") && !colB.toUpperCase().startsWith("9.")) {
+                    if (metBuilder.length() > 0) metBuilder.append("\n");
+                    metBuilder.append(colB);
                 }
             } else if ("SEC_9".equals(currentSection)) {
                 if (!colB.isEmpty() && !colB.startsWith("10.") && !colB.startsWith("11.") && !colB.startsWith("12.")) {
@@ -284,7 +292,7 @@ public class PacExcelParser {
                         parseEvaluationScores(textB, req);
                         textB = cleanEvaluationTable(textB);
                     }
-                    if (!textB.isBlank() && !textB.startsWith("9. Sistema")) {
+                    if (!textB.isBlank() && !textB.toUpperCase().startsWith("9. SISTEMA")) {
                         if (evalBuilder.length() > 0) evalBuilder.append("\n\n");
                         evalBuilder.append(textB);
                     }
@@ -294,9 +302,10 @@ public class PacExcelParser {
                     }
                 }
             } else if ("SEC_12".equals(currentSection)) {
-                if (!colF.isEmpty() && !colF.startsWith("13.") && !colF.startsWith("14.")) {
+                String normLine = !colF.isEmpty() ? colF : colB;
+                if (!normLine.isEmpty() && !normLine.startsWith("10.") && !normLine.startsWith("11.") && !normLine.startsWith("12.") && !normLine.startsWith("13.") && !normLine.startsWith("14.")) {
                     if (normBuilder.length() > 0) normBuilder.append("\n");
-                    normBuilder.append(colF);
+                    normBuilder.append(normLine);
                 }
             } else if ("SEC_14".equals(currentSection)) {
                 if (!colB.isEmpty()) {
@@ -312,6 +321,9 @@ public class PacExcelParser {
         if (propBuilder.length() > 0 && (req.getPropositoGeneral() == null || req.getPropositoGeneral().isEmpty())) {
             req.setPropositoGeneral(propBuilder.toString());
         }
+        if (metBuilder.length() > 0 && (req.getMetodologiaAula() == null || req.getMetodologiaAula().isBlank())) {
+            req.setMetodologiaAula(metBuilder.toString());
+        }
         if (evalBuilder.length() > 0 && (req.getSistemaEvaluacion() == null || req.getSistemaEvaluacion().isEmpty())) {
             req.setSistemaEvaluacion(evalBuilder.toString());
         }
@@ -320,6 +332,54 @@ public class PacExcelParser {
         }
         if (bibBuilder.length() > 0 && (req.getBibliografiaOficial() == null || req.getBibliografiaOficial().isEmpty())) {
             req.setBibliografiaOficial(bibBuilder.toString());
+        }
+
+        // Persist parsed metadata and narrative sections into seccionesIdentificacion JSONB
+        Map<String, Object> sec = req.getSeccionesIdentificacion();
+        if (sec == null) {
+            sec = new LinkedHashMap<>();
+            req.setSeccionesIdentificacion(sec);
+        }
+        putIfText(sec, "carrera", req.getCarrera());
+        putIfText(sec, "asignatura", req.getNombreAsignatura());
+        putIfText(sec, "codigo", req.getCodigoAsignatura());
+        putIfText(sec, "tipoCurso", req.getTipoCurso());
+        putIfText(sec, "modalidad", req.getModalidad());
+        putIfText(sec, "semestre", req.getSemestre());
+        putIfText(sec, "preRequisito", req.getPreRequisito());
+        putIfText(sec, "creditos", req.getCreditos());
+        putIfText(sec, "cargaHorariaTotal", req.getCargaHorariaTotal());
+        putIfText(sec, "horasTeoricasPracticas", req.getHorasTeoricasPracticas());
+        putIfText(sec, "sesionesSemanales", req.getSesionesSemanales());
+        putIfText(sec, "docente", req.getNombreDocente());
+        putIfText(sec, "emailDocente", req.getEmailDocente());
+        putIfText(sec, "formacionDocente", req.getFormacionDocente());
+        putIfText(sec, "telefonoDocente", req.getTelefonoDocente());
+        putIfText(sec, "justificacion", req.getJustificacion());
+        putIfText(sec, "propositoGeneral", req.getPropositoGeneral());
+        putIfText(sec, "competenciaGlobal", req.getCompetenciaGlobal());
+        putIfText(sec, "unidadCompetencia", req.getUnidadCompetencia());
+        if (req.getElementosCompetencia() != null && !req.getElementosCompetencia().isEmpty()) {
+            sec.put("elementosCompetencia", new ArrayList<>(req.getElementosCompetencia()));
+        }
+        putIfText(sec, "metodologiaAula", req.getMetodologiaAula());
+        putIfText(sec, "sistemaEvaluacion", req.getSistemaEvaluacion());
+        putIfText(sec, "normativaCurso", req.getNormativaCurso());
+        putIfText(sec, "bibliografiaOficial", req.getBibliografiaOficial());
+
+        if (req.getMetodologiaAula() != null && !req.getMetodologiaAula().isBlank()
+                && (req.getEstrategiasMetodologicas() == null || req.getEstrategiasMetodologicas().isEmpty())) {
+            req.getEstrategiasMetodologicas().add(req.getMetodologiaAula());
+        }
+        if (req.getNormativaCurso() != null && !req.getNormativaCurso().isBlank()
+                && (req.getNormasCurso() == null || req.getNormasCurso().isEmpty())) {
+            req.getNormasCurso().add(req.getNormativaCurso());
+        }
+    }
+
+    private void putIfText(Map<String, Object> target, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            target.put(key, value.trim());
         }
     }
 
@@ -345,9 +405,9 @@ public class PacExcelParser {
 
     private boolean matchesAnchor(String text, String... anchors) {
         if (text == null || text.isBlank()) return false;
-        String t = text.trim();
+        String t = text.trim().toUpperCase();
         for (String a : anchors) {
-            if (t.contains(a)) return true;
+            if (t.contains(a.toUpperCase())) return true;
         }
         return false;
     }

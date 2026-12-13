@@ -9,6 +9,7 @@ import bo.edu.unitepc.sisa.builder.ResourceBuilder;
 import bo.edu.unitepc.sisa.domain.model.Pac;
 import bo.edu.unitepc.sisa.domain.model.SesionMatriz7;
 import bo.edu.unitepc.sisa.domain.repository.PacRepository;
+import bo.edu.unitepc.sisa.domain.repository.PlanDeClaseRepository;
 import bo.edu.unitepc.sisa.domain.repository.SesionMatriz7Repository;
 import bo.edu.unitepc.sisa.exception.ScuException;
 import bo.edu.unitepc.sisa.infrastructure.office.PacExcelParser;
@@ -58,6 +59,7 @@ public class CurricularIngestaController {
     private final ScuSavePlanClaseCmd savePlanClaseCmd;
     private final PacRepository pacRepository;
     private final SesionMatriz7Repository sesionMatriz7Repository;
+    private final PlanDeClaseRepository planDeClaseRepository;
 
     public CurricularIngestaController(
             CurricularLinterService linterService,
@@ -70,7 +72,7 @@ public class CurricularIngestaController {
             ScuSavePacCmd savePacCmd,
             ScuSavePlanClaseCmd savePlanClaseCmd) {
         this(linterService, docxParser, pdfParser, pacExcelParser, pacPracticoParser,
-                planesClaseParser, saveProgramaCmd, savePacCmd, savePlanClaseCmd, null, null);
+                planesClaseParser, saveProgramaCmd, savePacCmd, savePlanClaseCmd, null, null, null);
     }
 
     @Autowired
@@ -85,7 +87,8 @@ public class CurricularIngestaController {
             ScuSavePacCmd savePacCmd,
             ScuSavePlanClaseCmd savePlanClaseCmd,
             PacRepository pacRepository,
-            SesionMatriz7Repository sesionMatriz7Repository) {
+            SesionMatriz7Repository sesionMatriz7Repository,
+            PlanDeClaseRepository planDeClaseRepository) {
         this.linterService = linterService;
         this.docxParser = docxParser;
         this.pdfParser = pdfParser;
@@ -97,6 +100,7 @@ public class CurricularIngestaController {
         this.savePlanClaseCmd = savePlanClaseCmd;
         this.pacRepository = pacRepository;
         this.sesionMatriz7Repository = sesionMatriz7Repository;
+        this.planDeClaseRepository = planDeClaseRepository;
     }
 
     /**
@@ -265,6 +269,12 @@ public class CurricularIngestaController {
                         persistedCount++;
                     } catch (Exception ex) {
                         log.warn("Error al persistir hoja '{}' de plan de clase ({}): {}", plan.getNombreHoja(), planType, ex.getMessage());
+                    }
+                }
+                if (this.planDeClaseRepository != null && !targetSesiones.isEmpty() && persistedCount > 0) {
+                    for (int j = planes.size(); j < targetSesiones.size(); j++) {
+                        this.planDeClaseRepository.findBySesionId(targetSesiones.get(j).getId())
+                                .ifPresent(this.planDeClaseRepository::delete);
                     }
                 }
                 if (report.getResumenContenido() != null) {

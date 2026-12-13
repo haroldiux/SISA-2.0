@@ -290,14 +290,27 @@ public class ProgramaAnaliticoDocxParser {
     private String section(XWPFDocument doc, String keyword, String def) {
         List<XWPFParagraph> ps = doc.getParagraphs();
         for (int i = 0; i < ps.size(); i++) {
-            String t = ps.get(i).getText();
-            if (t != null && t.toUpperCase().contains(keyword)) {
+            String raw = ps.get(i).getText();
+            if (raw == null) continue;
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty()) continue;
+            String upper = trimmed.toUpperCase();
+            if (UNIT_PATTERN.matcher(trimmed).matches()
+                    || TEMA_PATTERN.matcher(trimmed).matches()
+                    || upper.startsWith("TEMA ")
+                    || upper.startsWith("UNIDAD ")) {
+                continue;
+            }
+            boolean matched = "EVALUACI".equals(keyword)
+                    ? (upper.contains("SISTEMA DE EVALUACI") || upper.startsWith("EVALUACI"))
+                    : upper.contains(keyword);
+            if (matched) {
                 if (i + 1 < ps.size()) {
                     String next = ps.get(i + 1).getText().trim();
                     if (!next.isEmpty() && next.length() > 10) return next;
                 }
-                if (t.contains(":")) {
-                    String after = t.substring(t.indexOf(":") + 1).trim();
+                if (trimmed.contains(":")) {
+                    String after = trimmed.substring(trimmed.indexOf(":") + 1).trim();
                     if (after.length() > 5) return after;
                 }
             }
