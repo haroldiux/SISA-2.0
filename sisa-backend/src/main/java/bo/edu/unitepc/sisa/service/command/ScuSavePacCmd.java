@@ -20,8 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -107,13 +111,32 @@ public class ScuSavePacCmd {
 
         TipoSesion defaultTipoSesion = "PRACTICO".equals(normalizedPacType) ? TipoSesion.PRACTICA : TipoSesion.TEORICA;
 
-        // Update Sesiones Matriz 7
-        pac.getSesiones().clear();
+        // Update Sesiones Matriz 7 in-place by nroSesion to preserve FKs and avoid uq_pac_nro_sesion flush-order violations
+        Map<Integer, SesionMatriz7> existingByNro = new HashMap<>();
+        for (SesionMatriz7 existingSes : pac.getSesiones()) {
+            if (existingSes.getNroSesion() != null) {
+                existingByNro.putIfAbsent(existingSes.getNroSesion(), existingSes);
+            }
+        }
+
+        Set<Integer> incomingNros = new HashSet<>();
+        int fallbackNro = 1;
         if (request.getMatriz7() != null) {
             for (ScuSesionMatriz7Dto sDto : request.getMatriz7()) {
-                SesionMatriz7 s = new SesionMatriz7();
+                int nro = (sDto.getNroSesion() != null && sDto.getNroSesion() > 0) ? sDto.getNroSesion() : fallbackNro;
+                while (incomingNros.contains(nro)) {
+                    nro++;
+                }
+                incomingNros.add(nro);
+                fallbackNro = Math.max(fallbackNro + 1, nro + 1);
+
+                SesionMatriz7 s = existingByNro.get(nro);
+                boolean isNew = (s == null);
+                if (isNew) {
+                    s = new SesionMatriz7();
+                    s.setNroSesion(nro);
+                }
                 s.setSemana(sDto.getSemana() != null ? sDto.getSemana() : 1);
-                s.setNroSesion(sDto.getNroSesion() != null ? sDto.getNroSesion() : 1);
                 s.setFechaProgramada(sDto.getFechaProgramada() != null ? sDto.getFechaProgramada() : LocalDate.now());
                 s.setTipoSesion(sDto.getTipoSesion() != null ? sDto.getTipoSesion() : defaultTipoSesion);
                 s.setUnidadTematica(sDto.getUnidadTematica() != null ? sDto.getUnidadTematica() : "");
@@ -127,9 +150,13 @@ public class ScuSavePacCmd {
                 s.setEvidenciaAprendizaje(resultadoVal);
                 s.setInstrumentoEvaluacion(sDto.getInstrumentoEvaluacion() != null ? sDto.getInstrumentoEvaluacion() : InstrumentoEvaluacion.RUBRICA);
                 s.setHitoEvaluativo(sDto.getHitoEvaluativo() != null ? sDto.getHitoEvaluativo() : HitoEvaluativo.REGULAR);
-                pac.addSesion(s);
+                if (isNew) {
+                    pac.addSesion(s);
+                }
             }
         }
+        pac.getSesiones().removeIf(existingSes ->
+                existingSes.getNroSesion() == null || !incomingNros.contains(existingSes.getNroSesion()));
 
         Pac saved = this.pacRepository.save(pac);
         return this._mapToResponse(saved);
