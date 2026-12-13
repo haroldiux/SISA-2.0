@@ -10,6 +10,13 @@ import bo.edu.unitepc.sisa.domain.enums.RolUsuario;
 import bo.edu.unitepc.sisa.domain.model.*;
 import bo.edu.unitepc.sisa.domain.repository.*;
 import bo.edu.unitepc.sisa.infrastructure.gateway.UnitepcGatewayClient;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.security.access.AccessDeniedException;
@@ -17,9 +24,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
@@ -353,7 +364,7 @@ public class ScuExecutiveDashboardService {
         }
         String branchUuid = ScuGrupoCatalogService.BRANCH_UUID_BY_SEDE_CODE.get(sedeKey);
         for (GroupItemDto gg : safeGatewayGroups(cleanGestion, branchUuid)) {
-            String cCod = hasText(gg.careerCode()) ? gg.careerCode().trim().toUpperCase() : "";
+            String cCod = resolveGatewayCareerCode(gg, snap);
             if (!hasText(cCod)) continue;
             gwGroupsByCarInSede.computeIfAbsent(cCod, k -> new ArrayList<>()).add(gg);
         }
@@ -899,6 +910,132 @@ public class ScuExecutiveDashboardService {
         } catch (Exception ex) {
             throw new IllegalStateException("Error generando reporte Excel ejecutivo: " + ex.getMessage(), ex);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportNationalPdf(Long requestedSedeId, String gestionCodigo) {
+        Map<String, Object> payload = getNationalBoard(requestedSedeId, gestionCodigo);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> ranking = (List<Map<String, Object>>) payload.getOrDefault("rankingSedes", Collections.emptyList());
+
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            PDFont fontBold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            PDFont fontRegular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+
+            float margin = 36f;
+            float pageWidth = page.getMediaBox().getWidth();
+            float y = page.getMediaBox().getHeight() - 44f;
+
+            try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
+                drawPdfText(cs, fontBold, 14f, margin, y, "UNITEPC - INFORME EJECUTIVO MULTISEDE SISA 2.0");
+                y -= 18f;
+                String gestion = String.valueOf(payload.getOrDefault("gestionActiva", "--"));
+                String ts = ZonedDateTime.now(ZoneId.of("America/La_Paz"))
+                        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+                drawPdfText(cs, fontRegular, 9.5f, margin, y,
+                        "Gestion: " + gestion + "  |  Generado: " + ts + " (America/La_Paz)  |  Fuente: PostgreSQL + SEA");
+                y -= 24f;
+
+                // Column layout across A4 portrait (~523pt usable width)
+                float[] colX = {margin, margin + 32f, margin + 178f, margin + 238f, margin + 292f, margin + 344f, margin + 394f, margin + 450f, margin + 492f};
+                String[] headers = {"Pos", "Sede", "Cumpl.", "Doc.", "Carr.", "Grupos", "PACs", "Audit.", "Esc."};
+
+                cs.setLineWidth(0.75f);
+                cs.moveTo(margin, y + 12f);
+                cs.lineTo(pageWidth - margin, y + 12f);
+                cs.stroke();
+
+                for (int i = 0; i < headers.length; i++) {
+                    drawPdfText(cs, fontBold, 8.5f, colX[i], y, headers[i]);
+                }
+                y -= 6f;
+                cs.moveTo(margin, y);
+                cs.lineTo(pageWidth - margin, y);
+                cs.stroke();
+                y -= 14f;
+
+                for (Map<String, Object> item : ranking) {
+                    if (y < 60f) break;
+                    String rank = String.valueOf(item.getOrDefault("rank", "")) + "o";
+                    String sedeLabel = truncateForPdf(
+                            item.getOrDefault("sedeNombre", "") + " (" + item.getOrDefault("sedeCodigo", "") + ")", 28);
+                    String cumpl = String.format(Locale.US, "%.1f%%", ((Number) item.getOrDefault("cumplimientoPct", 0)).doubleValue());
+                    String docs = String.valueOf(((Number) item.getOrDefault("docentesCount", 0)).longValue());
+                    String cars = String.valueOf(((Number) item.getOrDefault("carrerasCount", 0)).longValue());
+                    String grps = String.valueOf(((Number) item.getOrDefault("gruposCount", 0)).longValue());
+                    String pacs = ((Number) item.getOrDefault("pacsAprobados", 0)).longValue() + "/"
+                            + ((Number) item.getOrDefault("pacsTotales", 0)).longValue();
+                    String auds = String.valueOf(((Number) item.getOrDefault("auditoriasCount", 0)).longValue());
+                    String esc = String.valueOf(((Number) item.getOrDefault("reincidenciasEscaladas", 0)).longValue());
+
+                    String[] vals = {rank, sedeLabel, cumpl, docs, cars, grps, pacs, auds, esc};
+                    for (int i = 0; i < vals.length; i++) {
+                        drawPdfText(cs, fontRegular, 8.5f, colX[i], y, vals[i]);
+                    }
+                    y -= 16f;
+                }
+            }
+
+            document.save(baos);
+            return baos.toByteArray();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Error generando informe ejecutivo PDF: " + ex.getMessage(), ex);
+        }
+    }
+
+    private String resolveGatewayCareerCode(GroupItemDto gg, CatalogSnapshot snap) {
+        if (gg == null) return "";
+        if (hasText(gg.careerCode())) {
+            return gg.careerCode().trim().toUpperCase();
+        }
+        if (hasText(gg.syllabusCourseId()) && snap != null) {
+            SeaMateria sm = snap.materiasById.get(gg.syllabusCourseId().trim());
+            if (sm != null && hasText(sm.getCarreraId())) {
+                SeaCarrera sc = snap.carrerasById.get(sm.getCarreraId().trim());
+                if (sc != null && hasText(sc.getCodigo())) {
+                    return sc.getCodigo().trim().toUpperCase();
+                }
+            }
+        }
+        return "";
+    }
+
+    private static void drawPdfText(PDPageContentStream cs, PDFont font, float size, float x, float y, String text) throws IOException {
+        cs.beginText();
+        cs.setFont(font, size);
+        cs.newLineAtOffset(x, y);
+        cs.showText(toWinAnsiSafe(text));
+        cs.endText();
+    }
+
+    private static String truncateForPdf(String text, int maxLen) {
+        String safe = toWinAnsiSafe(text);
+        if (safe.length() <= maxLen) return safe;
+        return safe.substring(0, Math.max(0, maxLen - 3)) + "...";
+    }
+
+    private static String toWinAnsiSafe(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw
+                .replace('\u2022', '-')
+                .replace('\u2013', '-')
+                .replace('\u2014', '-')
+                .replace('\u00B0', 'o')
+                .replace('\n', ' ')
+                .replace('\r', ' ');
+        StringBuilder sb = new StringBuilder(cleaned.length());
+        for (int i = 0; i < cleaned.length(); i++) {
+            char c = cleaned.charAt(i);
+            if ((c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF)) {
+                sb.append(c);
+            } else {
+                sb.append(' ');
+            }
+        }
+        return sb.toString();
     }
 
     private Map<String, Object> buildDocenteSummary(

@@ -157,7 +157,7 @@ public class ScuAuditoriaLiveService {
                 continue;
             }
             String resolvedMateriaCode = resolveMateriaCode(g, courseLookup);
-            String careerCode = hasText(g.careerCode()) ? g.careerCode().trim().toUpperCase() : "GENERAL";
+            String careerCode = resolveCareerCode(g, resolvedMateriaCode, courseLookup);
 
             for (NormalizedSlot slot : slots) {
                 String slotCampus = hasText(slot.campus()) ? slot.campus().trim() : (hasText(g.campus()) ? g.campus().trim() : "Sede Central");
@@ -746,6 +746,9 @@ public class ScuAuditoriaLiveService {
         Map<String, String> bySyllabus = new HashMap<>();
         Map<String, String> byCareerAndName = new HashMap<>();
         Map<String, String> byName = new HashMap<>();
+        Map<String, String> careerBySyllabus = new HashMap<>();
+        Map<String, String> careerByMateriaCode = new HashMap<>();
+        Map<String, String> careerByName = new HashMap<>();
         Map<String, String> careerCodeById = new HashMap<>();
         if (this.seaCarreraRepository != null) {
             for (SeaCarrera c : this.seaCarreraRepository.findAll()) {
@@ -756,24 +759,55 @@ public class ScuAuditoriaLiveService {
         }
         if (this.seaMateriaRepository != null) {
             for (SeaMateria m : this.seaMateriaRepository.findAll()) {
+                String careerCod = hasText(m.getCarreraId()) ? careerCodeById.get(m.getCarreraId().trim()) : null;
+                if (hasText(careerCod)) {
+                    if (hasText(m.getSyllabusCourseId())) {
+                        careerBySyllabus.putIfAbsent(m.getSyllabusCourseId().trim(), careerCod);
+                    }
+                    if (hasText(m.getId())) {
+                        careerBySyllabus.putIfAbsent(m.getId().trim(), careerCod);
+                    }
+                    if (hasText(m.getNombre())) {
+                        careerByName.putIfAbsent(normalizeText(m.getNombre()), careerCod);
+                    }
+                }
                 if (!hasText(m.getCodigo())) continue;
                 String cod = m.getCodigo().trim().toUpperCase();
+                if (hasText(careerCod)) {
+                    careerByMateriaCode.putIfAbsent(cod, careerCod);
+                }
                 if (hasText(m.getSyllabusCourseId())) {
                     bySyllabus.putIfAbsent(m.getSyllabusCourseId().trim(), cod);
                 }
                 if (hasText(m.getNombre())) {
                     String norm = normalizeText(m.getNombre());
                     byName.putIfAbsent(norm, cod);
-                    if (hasText(m.getCarreraId())) {
-                        String careerCod = careerCodeById.get(m.getCarreraId().trim());
-                        if (hasText(careerCod)) {
-                            byCareerAndName.putIfAbsent(careerCod + "::" + norm, cod);
-                        }
+                    if (hasText(careerCod)) {
+                        byCareerAndName.putIfAbsent(careerCod + "::" + norm, cod);
                     }
                 }
             }
         }
-        return new CourseLookup(bySyllabus, byCareerAndName, byName);
+        return new CourseLookup(bySyllabus, byCareerAndName, byName, careerBySyllabus, careerByMateriaCode, careerByName);
+    }
+
+    private String resolveCareerCode(GroupItemDto g, String resolvedMateriaCode, CourseLookup lookup) {
+        if (hasText(g.careerCode())) {
+            String raw = g.careerCode().trim().toUpperCase();
+            if (!"GENERAL".equals(raw)) {
+                return raw;
+            }
+        }
+        if (hasText(g.syllabusCourseId()) && lookup.careerBySyllabus().containsKey(g.syllabusCourseId().trim())) {
+            return lookup.careerBySyllabus().get(g.syllabusCourseId().trim());
+        }
+        if (hasText(resolvedMateriaCode) && lookup.careerByMateriaCode().containsKey(resolvedMateriaCode.trim().toUpperCase())) {
+            return lookup.careerByMateriaCode().get(resolvedMateriaCode.trim().toUpperCase());
+        }
+        if (hasText(g.courseName()) && lookup.careerByName().containsKey(normalizeText(g.courseName()))) {
+            return lookup.careerByName().get(normalizeText(g.courseName()));
+        }
+        return "GENERAL";
     }
 
     private String resolveMateriaCode(GroupItemDto g, CourseLookup lookup) {
@@ -935,5 +969,11 @@ public class ScuAuditoriaLiveService {
     private record SedeScope(Long sedeId, String sedeCodigo, String sedeNombre, String branchUuid, boolean locked) {}
     private record ActorInfo(Long userId, String username, String nombreCompleto) {}
     private record NormalizedSlot(String day, LocalTime startTime, LocalTime endTime, String classroom, String campus) {}
-    private record CourseLookup(Map<String, String> bySyllabus, Map<String, String> byCareerAndName, Map<String, String> byName) {}
+    private record CourseLookup(
+            Map<String, String> bySyllabus,
+            Map<String, String> byCareerAndName,
+            Map<String, String> byName,
+            Map<String, String> careerBySyllabus,
+            Map<String, String> careerByMateriaCode,
+            Map<String, String> careerByName) {}
 }

@@ -671,6 +671,23 @@
         topbarTitleEl.textContent = NAV_VIEW_LABELS[viewId] || 'Sistema Integrado de Seguimiento Académico';
       }
 
+      const VIEW_TO_ROUTE_PATH = {
+        'view-dashboard': '/secure/dashboard',
+        'view1': '/secure/docente-planning',
+        'view2': '/secure/supervision',
+        'view3': '/secure/auditoria',
+        'view4': '/secure/regional',
+        'view5': '/secure/nacional',
+        'view6': '/secure/usuarios',
+        'view7': '/secure/parametros'
+      };
+      try {
+        if (!window._isAuthScreenActive && window.history && typeof window.history.replaceState === 'function') {
+          const targetRoute = VIEW_TO_ROUTE_PATH[viewId] || '/secure/dashboard';
+          window.history.replaceState(null, '', targetRoute);
+        }
+      } catch (e) {}
+
       // 1. Hide all views and reveal target
       document.querySelectorAll('.frame-view').forEach(view => view.classList.add('hidden'));
       const target = document.getElementById(viewId);
@@ -709,6 +726,9 @@
 
       // 4. View-specific lifecycle hooks
       if (viewId !== 'view1') {
+        if (typeof window.cancelAutoSave === 'function') {
+          window.cancelAutoSave();
+        }
         window.__SUPERVISION_AUDIT_COURSE_CODE__ = null;
         window.__SUPERVISION_AUDIT_COURSE_NAME__ = null;
         try {
@@ -728,9 +748,12 @@
           if (returnBar) {
             returnBar.classList.remove('hidden');
             if (returnCourse) {
-              const docName = window.__ACTIVE_DOCENTE__ ? window.__ACTIVE_DOCENTE__.nombreCompleto : '';
+              const docName = (window.__ACTIVE_DOCENTE__ && window.__ACTIVE_DOCENTE__.nombreCompleto)
+                ? String(window.__ACTIVE_DOCENTE__.nombreCompleto).trim()
+                : '';
               const nameSuffix = auditCourseName ? ` (${auditCourseName})` : '';
-              returnCourse.textContent = `• Asignatura: ${auditCourse}${nameSuffix} | Docente: ${docName}`;
+              const docenteSuffix = docName ? ` | Docente: ${docName}` : '';
+              returnCourse.textContent = `• Asignatura: ${auditCourse}${nameSuffix}${docenteSuffix}`;
             }
           }
         }
@@ -4684,7 +4707,8 @@
             const rec = (currentAttendanceSession && currentAttendanceSession.estudiantes && currentAttendanceSession.estudiantes[s.code])
               ? currentAttendanceSession.estudiantes[s.code]
               : { estado: 'PRESENTE', observacion: '' };
-            const cum = cumulativeAttendanceMetrics[s.code];
+            const cumMap = window.cumulativeAttendanceMetrics || {};
+            const cum = cumMap[s.code];
             const pctVal = cum ? `${cum.porcentajeAsistencia}%` : '100%';
             const cumpleVal = (!cum || cum.cumpleNormativa80Pct) ? 'HABILITADO' : 'INHABILITADO';
             const cumpleColor = (!cum || cum.cumpleNormativa80Pct) ? '#047857' : '#b91c1c';
@@ -6286,14 +6310,32 @@ window.updateAutoSaveStatus = function(status) {
 
 window.updateAutoSaveBadge = window.updateAutoSaveStatus;
 
+window.cancelAutoSave = function() {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  if (window._autosaveToastHideTimeout) {
+    clearTimeout(window._autosaveToastHideTimeout);
+    window._autosaveToastHideTimeout = null;
+  }
+  const toast = document.getElementById('autosave-live-toast');
+  if (toast) {
+    toast.style.opacity = '0';
+    toast.style.display = 'none';
+  }
+};
+
 window.scheduleAutoSave = function(delayMs = 1200) {
-  if (!window.getAuthToken() || window._isAuthScreenActive) return;
+  const view1El = document.getElementById('view1');
+  if (!window.getAuthToken() || window._isAuthScreenActive || !view1El || view1El.classList.contains('hidden')) return;
   window.updateAutoSaveStatus('DIRTY');
   if (autoSaveTimer) {
     clearTimeout(autoSaveTimer);
   }
   autoSaveTimer = setTimeout(async () => {
-    if (!window.getAuthToken() || window._isAuthScreenActive) return;
+    const v1 = document.getElementById('view1');
+    if (!window.getAuthToken() || window._isAuthScreenActive || !v1 || v1.classList.contains('hidden')) return;
     window.updateAutoSaveStatus('SAVING');
     try {
       await window.saveCurrentDocenteData(true);
@@ -6307,6 +6349,10 @@ window.scheduleAutoSave = function(delayMs = 1200) {
 
 window.saveCurrentDocenteData = async function(silent = false) {
   if (!window.getAuthToken() || window._isAuthScreenActive) return;
+  if (silent) {
+    const v1 = document.getElementById('view1');
+    if (!v1 || v1.classList.contains('hidden')) return;
+  }
   if (!silent) {
     window.showToast('⏳ Guardando cambios en la base de datos...');
   }
@@ -9959,6 +10005,9 @@ document.addEventListener('change', (e) => {
   };
 
   window.logoutUser = function() {
+    if (typeof window.cancelAutoSave === 'function') {
+      window.cancelAutoSave();
+    }
     window._seaShellBootstrapped = false;
     window._initialAuthChecked = false;
     window.__SUPERVISION_AUDIT_COURSE_CODE__ = null;
@@ -9981,7 +10030,17 @@ document.addEventListener('change', (e) => {
     const dropdown = document.getElementById('user-dropdown-menu');
     if (dropdown) dropdown.classList.add('hidden');
 
+    const toastContainer = document.getElementById('toast-container');
+    if (toastContainer) {
+      toastContainer.innerHTML = '';
+    }
+
     window.showLoginView();
+    try {
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, '', '/auth/login');
+      }
+    } catch (e) {}
     window.showToast('ℹ️ Sesión cerrada correctamente');
   };
 
@@ -11278,6 +11337,9 @@ document.addEventListener('change', (e) => {
     }
 
     window.renderSupervisionAccordions();
+    if (window.__SUPERVISION_DOC_TAB__ === 'HUB_CARGA' && typeof window.renderSupervisionHubCarga === 'function') {
+      window.renderSupervisionHubCarga();
+    }
   };
 
   window.renderDocStateBadge = function(state, detail) {
@@ -12043,18 +12105,27 @@ document.addEventListener('change', (e) => {
     });
     window.updateSupervisionFilterCountBadge();
     window.renderSupervisionAccordions();
+    if (window.__SUPERVISION_DOC_TAB__ === 'HUB_CARGA' && typeof window.renderSupervisionHubCarga === 'function') {
+      window.renderSupervisionHubCarga();
+    }
   };
 
   window.filterSupervisionUnassigned = function(hide) {
     window.__SUPERVISION_HIDE_UNASSIGNED__ = !!hide;
     window.updateSupervisionFilterCountBadge();
     window.renderSupervisionAccordions();
+    if (window.__SUPERVISION_DOC_TAB__ === 'HUB_CARGA' && typeof window.renderSupervisionHubCarga === 'function') {
+      window.renderSupervisionHubCarga();
+    }
   };
 
   window.filterSupervisionByPlan = function(plan) {
     window.__SUPERVISION_PLAN_FILTER__ = (plan || 'todos').trim();
     window.updateSupervisionFilterCountBadge();
     window.renderSupervisionAccordions();
+    if (window.__SUPERVISION_DOC_TAB__ === 'HUB_CARGA' && typeof window.renderSupervisionHubCarga === 'function') {
+      window.renderSupervisionHubCarga();
+    }
   };
 
   window.__SUPERVISION_BLOCK_LAST_TAB__ = {
@@ -13116,6 +13187,9 @@ document.addEventListener('change', (e) => {
     window.__SUPERVISION_EXPANDED_SEMESTERS__[semNum] = !window.__SUPERVISION_EXPANDED_SEMESTERS__[semNum];
     window.__ACTIVE_SEMESTER_NUM__ = semNum;
     window.renderSupervisionAccordions();
+    if (window.__SUPERVISION_DOC_TAB__ === 'HUB_CARGA' && typeof window.renderSupervisionHubCarga === 'function') {
+      window.renderSupervisionHubCarga();
+    }
   };
 
   window.filterSupervisionTable = function(filterType) {
@@ -13164,6 +13238,9 @@ document.addEventListener('change', (e) => {
     }
 
     window.renderSupervisionAccordions();
+    if (window.__SUPERVISION_DOC_TAB__ === 'HUB_CARGA' && typeof window.renderSupervisionHubCarga === 'function') {
+      window.renderSupervisionHubCarga();
+    }
   };
 
   window.openTeacherFolderFromSupervision = async function(courseCode, teacherCi, targetTab, courseName) {
@@ -14391,8 +14468,8 @@ document.addEventListener('change', (e) => {
     return h;
   }
 
-  function _formatSyncDate(iso) {
-    if (!iso) return 'Sin sincronizaciones registradas';
+  function _formatSyncDate(iso, gatewayOnline = false) {
+    if (!iso) return gatewayOnline ? 'Conectado en tiempo real (SEA Gateway)' : 'Sin sincronizaciones registradas';
     try {
       const d = new Date(iso);
       if (isNaN(d.getTime())) return String(iso);
@@ -14402,17 +14479,25 @@ document.addEventListener('change', (e) => {
     }
   }
 
+  let _dashReqSeq = 0;
+
   window.loadInstitutionalDashboard = async function(requestedSedeId) {
     const headers = _dashAuthHeaders();
     if (!headers['Authorization']) return;
+    const sedeEl = document.getElementById('dash-admin-sede-select');
+    const chosenSede = requestedSedeId !== undefined
+      ? requestedSedeId
+      : (sedeEl && sedeEl.value ? sedeEl.value : '');
     let url = '/api/v1/dashboard/resumen';
-    if (requestedSedeId !== undefined && requestedSedeId !== null && String(requestedSedeId).trim() !== '') {
-      url += '?sedeId=' + encodeURIComponent(requestedSedeId);
+    if (chosenSede !== undefined && chosenSede !== null && String(chosenSede).trim() !== '') {
+      url += '?sedeId=' + encodeURIComponent(chosenSede);
     }
+    const reqSeq = ++_dashReqSeq;
     try {
       const res = await fetch(url, { headers });
-      if (!res.ok) return;
+      if (reqSeq !== _dashReqSeq || !res.ok) return;
       const json = await res.json();
+      if (reqSeq !== _dashReqSeq) return;
       const d = (json && json.data) ? json.data : json;
       if (!d) return;
       window.__INSTITUTIONAL_DASHBOARD_DATA__ = d;
@@ -14478,7 +14563,7 @@ document.addEventListener('change', (e) => {
             <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.gatewayOnline ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}">${d.gatewayOnline ? 'SEA ONLINE' : 'MODO LOCAL'}</span>
             <div>
               <div class="font-bold text-[var(--sp-ink)]">${d.gatewayOnline ? 'Gateway SEA UNITEPC conectado' : 'Gateway SEA sin respuesta temporal'}</div>
-              <div class="text-[var(--sp-ink-3)] mt-0.5">Última sincronización exitosa: ${_escDash(_formatSyncDate(d.ultimaSincronizacion))}.</div>
+              <div class="text-[var(--sp-ink-3)] mt-0.5">Última sincronización exitosa: ${_escDash(_formatSyncDate(d.ultimaSincronizacion, Boolean(d.gatewayOnline)))}.</div>
             </div>
           </div>`);
         items.push(`
@@ -14554,7 +14639,7 @@ document.addEventListener('change', (e) => {
       const rows = Array.isArray(d.carreras) ? d.carreras : [];
       if (tbody) {
         if (rows.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No existen carreras registradas para esta sede. Sincroniza el catálogo SEA o ejecuta el Seeder QA.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No existen carreras registradas para esta sede. Sincronice el catálogo SEA desde administración.</td></tr>`;
         } else {
           tbody.innerHTML = rows.map(r => {
             const pacPct = Number(r.porcentajeEntregaPac || 0).toFixed(1);
@@ -14633,7 +14718,7 @@ document.addEventListener('change', (e) => {
 
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       setTxt('nacional-gestion-badge', `Gestión: ${d.gestionActiva || '--'}`);
-      setTxt('nacional-last-sync', _formatSyncDate(d.ultimaSincronizacion));
+      setTxt('nacional-last-sync', _formatSyncDate(d.ultimaSincronizacion, true));
 
       if (sedeEl && Array.isArray(d.sedesDisponibles)) {
         const cur = chosen || '';
@@ -14732,21 +14817,32 @@ document.addEventListener('change', (e) => {
     }
   };
 
-  window.printExecutiveNationalReport = function() {
-    const d = window.__NATIONAL_BOARD_DATA__;
-    if (!d) {
-      if (window.showToast) window.showToast('⚠️ Primero carga el Tablero Nacional para imprimir el informe.');
-      return;
+  window.printExecutiveNationalReport = async function() {
+    const headers = _dashAuthHeaders();
+    if (!headers['Authorization']) return;
+    const sedeEl = document.getElementById('nacional-sede-select');
+    const sedeVal = sedeEl && sedeEl.value ? `?sedeId=${encodeURIComponent(sedeEl.value)}` : '';
+    const url = `/api/v1/dashboard/export/pdf${sedeVal}`;
+    if (window.showToast) window.showToast('📄 Generando Informe Ejecutivo Nacional (.PDF)...');
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        if (window.showToast) window.showToast(`⚠️ No se pudo descargar el PDF (${res.status}).`);
+        return;
+      }
+      const blob = await res.blob();
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = 'SISA_Informe_Ejecutivo_Nacional.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(dlUrl);
+      if (window.showToast) window.showToast('✓ Informe Ejecutivo Nacional (.PDF) descargado');
+    } catch (e) {
+      if (window.showToast) window.showToast('❌ Error de red al descargar Informe Ejecutivo (.PDF).');
     }
-    const rows = (d.rankingSedes || []).map(c =>
-      `<tr><td>${c.rank}°</td><td>${_escDash(c.sedeNombre)} (${_escDash(c.sedeCodigo)})</td><td>${Number(c.cumplimientoPct || 0).toFixed(1)}%</td><td>${c.docentesCount || 0}</td><td>${c.carrerasCount || 0}</td><td>${c.pacsAprobados || 0}/${c.pacsTotales || 0}</td><td>${c.auditoriasCount || 0}</td><td>${c.reincidenciasEscaladas || 0}</td></tr>`
-    ).join('');
-    const w = window.open('', '_blank', 'width=960,height=720');
-    if (!w) return;
-    w.document.write(`<!doctype html><html><head><title>Informe Ejecutivo Nacional SISA</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;font-size:12px;text-align:left}th{background:#f1f5f9}</style></head><body><h2>UNITEPC — Informe Ejecutivo Multisede SISA</h2><p>Gestión: ${_escDash(d.gestionActiva || '--')} • Generado desde datos reales en BD</p><table><thead><tr><th>Rank</th><th>Sede</th><th>Cumplimiento</th><th>Docentes</th><th>Carreras</th><th>PACs Aprobados</th><th>Auditorías</th><th>Escalados</th></tr></thead><tbody>${rows}</tbody></table></body></html>`);
-    w.document.close();
-    w.focus();
-    w.print();
   };
 
   window.selectCareerAndGoSupervision = function(carCode) {
@@ -14764,6 +14860,17 @@ document.addEventListener('change', (e) => {
   };
 
   window.loadSeederStatus = async function() {
+    const seederPanel = document.getElementById('admin-seeder-panel');
+    const isQaHost = (typeof location !== 'undefined') && (
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1' ||
+      location.search.includes('qa=1')
+    );
+    if (!isQaHost) {
+      if (seederPanel) seederPanel.classList.add('hidden');
+      return;
+    }
+    if (seederPanel) seederPanel.classList.remove('hidden');
     const statusEl = document.getElementById('admin-seeder-status-text');
     if (!statusEl) return;
     const headers = _dashAuthHeaders();
@@ -14911,7 +15018,7 @@ document.addEventListener('change', (e) => {
     if (pwdInput) pwdInput.value = '';
 
     if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', '/login');
+      window.history.replaceState(null, '', '/auth/login');
     }
     if (window.lucide) window.lucide.createIcons();
   };
@@ -15137,7 +15244,7 @@ document.addEventListener('change', (e) => {
         window.showChangePasswordView(user, token, false, password);
       } else {
         window.setAuthSession(token, user);
-        window.showPortalShell(user.role === 'ROLE_ADMIN' ? 'view6' : 'view-dashboard');
+        window.showPortalShell('view-dashboard');
         window.showToast('✅ ¡Bienvenido a SISA, ' + (user.nombres || user.nombreCompleto || user.username) + '!');
       }
     } catch (err) {
@@ -15276,7 +15383,7 @@ document.addEventListener('change', (e) => {
       } catch (e) {}
 
       window.setAuthSession(finalToken, updatedUser);
-      window.showPortalShell(updatedUser && updatedUser.role === 'ROLE_ADMIN' ? 'view6' : 'view-dashboard');
+      window.showPortalShell('view-dashboard');
       window.showToast('✅ ¡Contraseña actualizada con éxito! Bienvenido a SISA.');
 
       if (updatedUser && updatedUser.role === 'ROLE_ADMIN' && typeof window.loadAdminUsers === 'function') {
@@ -15381,6 +15488,26 @@ document.addEventListener('change', (e) => {
 
     window.updateAdminKpis(window.adminUsersList);
     window.renderAdminUsersFiltered();
+
+    const tabCountSea = document.getElementById('tab-count-admin-sea');
+    if (tabCountSea && (!tabCountSea.innerText.trim() || tabCountSea.innerText.trim() === '0') && !window._adminSeaCountLoading) {
+      window._adminSeaCountLoading = true;
+      const termInput = document.getElementById('admin-sea-term-input');
+      const term = (termInput && termInput.value.trim()) ? termInput.value.trim() : '2-2026';
+      fetch(`/api/v1/admin/usuarios/sea-analysis?term=${encodeURIComponent(term)}`, {
+        headers: window.getAuthHeaders()
+      })
+        .then(r => (r.ok ? r.json() : null))
+        .then(j => {
+          const data = (j && j.data) ? j.data : j;
+          if (!data) return;
+          const cnt = data.totalSeaDocentes || (Array.isArray(data.docentes) ? data.docentes.length : 0);
+          const badge = document.getElementById('tab-count-admin-sea');
+          if (badge && cnt > 0) badge.innerText = cnt;
+        })
+        .catch(() => {})
+        .finally(() => { window._adminSeaCountLoading = false; });
+    }
   };
 
   window.renderAdminUsersFiltered = function() {
@@ -16828,11 +16955,9 @@ document.addEventListener('change', (e) => {
     // 1. Immediate synchronous UI hydration to prevent any reload login flicker
     try {
       const savedView = localStorage.getItem('sisa_active_view_id');
-      const defaultRoleView = (user && user.role === 'ROLE_ADMIN')
-        ? 'view6'
-        : ((user && user.role === 'ROLE_DIR_CARRERA')
-          ? 'view2'
-          : ((user && user.role === 'ROLE_DIR_ACADEMICA') ? 'view3' : 'view-dashboard'));
+      const defaultRoleView = (user && user.role === 'ROLE_DIR_CARRERA')
+        ? 'view2'
+        : ((user && user.role === 'ROLE_DIR_ACADEMICA') ? 'view3' : 'view-dashboard');
       const targetInitView = savedView || defaultRoleView;
       if (user) {
         window.updateUserProfileUi(user);
@@ -16884,6 +17009,7 @@ document.addEventListener('change', (e) => {
   let activeAttendanceCareerFilter = 'ALL';
   let activeRosterStudents = [];
   let cumulativeAttendanceMetrics = {}; // studentCode -> AsistenciaEstudianteResumenDto
+  window.cumulativeAttendanceMetrics = cumulativeAttendanceMetrics;
   let cumulativeAttendanceSummary = null;
   let activeAttendanceRiskFilter = 'ALL'; // 'ALL' | 'CRITICO' | 'ATENCION'
   let activeAttendanceSearchTerm = '';
@@ -17663,6 +17789,7 @@ document.addEventListener('change', (e) => {
           summary.estudiantesResumen.forEach(er => {
             cumulativeAttendanceMetrics[er.estudianteCodigo] = er;
           });
+          window.cumulativeAttendanceMetrics = cumulativeAttendanceMetrics;
           window.renderAttendanceRoster(activeRosterStudents);
         }
       }
@@ -18515,6 +18642,7 @@ document.addEventListener('change', (e) => {
     const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
 
     cumulativeAttendanceMetrics = {};
+    window.cumulativeAttendanceMetrics = cumulativeAttendanceMetrics;
     cumulativeAttendanceSummary = null;
     activeAttendanceRiskFilter = 'ALL';
     activeAttendanceSearchTerm = '';
@@ -18699,7 +18827,17 @@ document.addEventListener('change', (e) => {
 
       if (matchedRow) {
         unidadOficial = (matchedRow.unidadTematica || '— (Sin unidad)').trim();
-        temaOficial = (matchedRow.contenidoEspecifico || matchedRow.tema || ses.tema || '').trim();
+        let rawTemaOficial = (matchedRow.contenidoEspecifico || matchedRow.tema || ses.tema || '').trim();
+        const feriadoMatch = rawTemaOficial.match(/FERIADO[^(]*\((\d{1,2})\/(\d{1,2})\)/i);
+        if (feriadoMatch && ses && ses.date) {
+          const holidayMonth = parseInt(feriadoMatch[2], 10);
+          const sesParts = String(ses.date).split('-');
+          const sesMonth = sesParts.length >= 2 ? parseInt(sesParts[1], 10) : null;
+          if (sesMonth && holidayMonth && sesMonth !== holidayMonth) {
+            rawTemaOficial += ' [Nota: feriado de gestión planificada]';
+          }
+        }
+        temaOficial = rawTemaOficial;
         saberConceptual = (matchedRow.saberConceptual || matchedRow.saberesConceptual || '— (No planificado)').trim();
         saberProcedimental = (matchedRow.saberProcedimental || matchedRow.saberesProcedimental || '— (No planificado)').trim();
         saberActitudinal = (matchedRow.saberActitudinal || matchedRow.saberesActitudinal || '— (No planificado)').trim();
@@ -21435,7 +21573,7 @@ document.addEventListener('change', (e) => {
 
     const map = {};
     parts.forEach((p) => { map[p.type] = p.value; });
-    const weekdayTokenMap = { Sun: 'LU', Mon: 'LU', Tue: 'MA', Wed: 'MI', Thu: 'JU', Fri: 'VI', Sat: 'SA' };
+    const weekdayTokenMap = { Sun: 'DO', Mon: 'LU', Tue: 'MA', Wed: 'MI', Thu: 'JU', Fri: 'VI', Sat: 'SA' };
     const weekdayLabelMap = { Sun: 'Dom', Mon: 'Lun', Tue: 'Mar', Wed: 'Mié', Thu: 'Jue', Fri: 'Vie', Sat: 'Sáb' };
     const wShort = map.weekday || 'Mon';
     const hh = map.hour === '24' ? '00' : (map.hour || '08');

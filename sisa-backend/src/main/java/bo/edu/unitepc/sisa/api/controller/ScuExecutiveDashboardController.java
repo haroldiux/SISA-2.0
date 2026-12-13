@@ -76,4 +76,16 @@ public class ScuExecutiveDashboardController {
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(bytes);
     }
+
+    @GetMapping("/export/pdf")
+    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_VICERRECTOR_NACIONAL')")
+    public ResponseEntity<byte[]> exportPdf(
+            @RequestParam(required = false) Long sedeId,
+            @RequestParam(required = false) String gestionCodigo) {
+        byte[] bytes = this.dashboardService.exportNationalPdf(sedeId, gestionCodigo);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"SISA_Informe_Ejecutivo_Nacional.pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(bytes);
+    }
 }
