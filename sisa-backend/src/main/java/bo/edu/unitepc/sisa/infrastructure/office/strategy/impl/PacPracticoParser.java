@@ -61,18 +61,20 @@ public class PacPracticoParser implements PacParserStrategy {
         try {
             byte[] bytes = inputStream.readAllBytes();
             try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
-                XSSFSheet sh = wb.getSheet("PAC");
-                // 1. Prioritize primary sheet "PAC"; fallback to "Opción 2" if "PAC" is absent
-                if (sh == null) {
-                    for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-                        String name = wb.getSheetName(i).toUpperCase();
-                        if (name.contains("OPCION 2") || name.contains("OPCIÓN 2") || name.contains("OPCION2") || name.contains("OPCIÓN2")) {
-                            sh = wb.getSheetAt(i);
-                            break;
-                        }
+                XSSFSheet sh = null;
+                // 1. Prioritize official "Opción 2" sheet
+                for (int i = 0; i < wb.getNumberOfSheets(); i++) {
+                    String name = wb.getSheetName(i).toUpperCase();
+                    if (name.contains("OPCION 2") || name.contains("OPCIÓN 2") || name.contains("OPCION2") || name.contains("OPCIÓN2")) {
+                        sh = wb.getSheetAt(i);
+                        break;
                     }
                 }
-                // 2. Fallback to first sheet
+                // 2. Fallback to "PAC"
+                if (sh == null) {
+                    sh = wb.getSheet("PAC");
+                }
+                // 3. Fallback to first sheet
                 if (sh == null && wb.getNumberOfSheets() > 0) {
                     sh = wb.getSheetAt(0);
                 }
@@ -132,6 +134,8 @@ public class PacPracticoParser implements PacParserStrategy {
         StringBuilder propBuilder = new StringBuilder();
         StringBuilder pracCritBuilder = new StringBuilder();
         String sec5SubBlock = "";
+        boolean isTabularSec5 = false;
+        String lastSec5Element = "";
 
         int pracNumCol = 1;
         int pracTitCol = 2;
@@ -211,14 +215,50 @@ public class PacPracticoParser implements PacParserStrategy {
                 }
             } else if ("SEC_5".equals(currentSection)) {
                 String lowerB5 = colB.toLowerCase();
-                if (lowerB5.contains("competencia global")) {
+                if (isSec5TableHeader(colB)) {
+                    isTabularSec5 = true;
                     sec5SubBlock = "";
+                    continue;
+                } else if (lowerB5.contains("competencia global")) {
+                    sec5SubBlock = "";
+                    isTabularSec5 = false;
                     String cg = !colD.isEmpty() ? colD : colC;
                     if (!cg.isEmpty()) req.setCompetenciaGlobal(cg);
                 } else if (lowerB5.contains("unidad de competencia")) {
                     sec5SubBlock = "";
+                    isTabularSec5 = false;
                     String uc = !colD.isEmpty() ? colD : colC;
                     if (!uc.isEmpty()) req.setUnidadCompetencia(uc);
+                } else if (isTabularSec5) {
+                    if (!colB.isBlank() && !colB.toUpperCase().startsWith("5.")) {
+                        lastSec5Element = colB.trim();
+                        if (!req.getElementosCompetencia().contains(lastSec5Element)) {
+                            req.getElementosCompetencia().add(lastSec5Element);
+                            if (req.getElementoCompetencia1() == null) req.setElementoCompetencia1(lastSec5Element);
+                            else if (req.getElementoCompetencia2() == null) req.setElementoCompetencia2(lastSec5Element);
+                        }
+                    }
+                    String crit = colD.trim();
+                    String proc = cellStr(row, 5).trim(); // Col F (idx 5)
+                    String act  = colH.trim();
+                    String evid = colJ.trim();
+
+                    if (!lastSec5Element.isEmpty() && (!crit.isEmpty() || !proc.isEmpty() || !act.isEmpty() || !evid.isEmpty())) {
+                        if (!crit.isEmpty()) {
+                            if (pracCritBuilder.length() > 0) pracCritBuilder.append("\n");
+                            pracCritBuilder.append(crit);
+                        }
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, String>> matrizComp = (List<Map<String, String>>) req.getSeccionesIdentificacion()
+                                .computeIfAbsent("matrizCompetencias", k -> new ArrayList<>());
+                        Map<String, String> rowMap = new LinkedHashMap<>();
+                        rowMap.put("elemento", lastSec5Element);
+                        rowMap.put("criterio", crit);
+                        rowMap.put("saberProcedimental", proc);
+                        rowMap.put("saberActitudinal", act);
+                        rowMap.put("evidencias", evid);
+                        matrizComp.add(rowMap);
+                    }
                 } else if (lowerB5.contains("elementos de competencia")) {
                     sec5SubBlock = "ELEM";
                     String valElem = !colD.isEmpty() ? colD : colC;
@@ -250,36 +290,6 @@ public class PacPracticoParser implements PacParserStrategy {
                     if (!valCrit.isBlank()) {
                         if (pracCritBuilder.length() > 0) pracCritBuilder.append("\n");
                         pracCritBuilder.append(valCrit.trim());
-                    }
-                } else if (!colB.isBlank()
-                        && !isSec5TableHeader(colB)
-                        && !colB.toUpperCase().contains("5. ALINEACIÓN") && !colB.toUpperCase().contains("5.- ALINEACIÓN")) {
-                    sec5SubBlock = "";
-                    // Opción 2 tabular matrix fallback: Col B = Elemento, Col D = Criterio, Col F = Procedimental, Col H = Actitudinal, Col J = Evidencias
-                    String elem = colB.trim();
-                    String crit = colD.trim();
-                    String proc = cellStr(row, 5).trim(); // Col F (idx 5)
-                    String act  = colH.trim();
-                    String evid = colJ.trim();
-
-                    if (!elem.isEmpty()) {
-                        req.getElementosCompetencia().add(elem);
-                        if (elem.startsWith("1.") || req.getElementoCompetencia1() == null) {
-                            req.setElementoCompetencia1(elem);
-                        } else if (elem.startsWith("2.") && req.getElementoCompetencia2() == null) {
-                            req.setElementoCompetencia2(elem);
-                        }
-
-                        @SuppressWarnings("unchecked")
-                        List<Map<String, String>> matrizComp = (List<Map<String, String>>) req.getSeccionesIdentificacion()
-                                .computeIfAbsent("matrizCompetencias", k -> new ArrayList<>());
-                        Map<String, String> rowMap = new LinkedHashMap<>();
-                        rowMap.put("elemento", elem);
-                        rowMap.put("criterio", crit);
-                        rowMap.put("saberProcedimental", proc);
-                        rowMap.put("saberActitudinal", act);
-                        rowMap.put("evidencias", evid);
-                        matrizComp.add(rowMap);
                     }
                 }
             } else if ("SEC_6".equals(currentSection)) {
