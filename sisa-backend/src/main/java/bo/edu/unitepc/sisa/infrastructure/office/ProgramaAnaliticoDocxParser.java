@@ -113,8 +113,11 @@ public class ProgramaAnaliticoDocxParser {
             if (text.isEmpty()) continue;
             String upper = text.toUpperCase();
 
-            // Stop when reaching bibliography section
-            if (upper.contains("BIBLIOGRAF")) {
+            // Stop when reaching evaluation or bibliography section
+            if (upper.contains("BIBLIOGRAF")
+                    || upper.startsWith("SISTEMA DE EVALUACI")
+                    || upper.equals("EVALUACIÓN")
+                    || upper.equals("EVALUACION")) {
                 break;
             }
 

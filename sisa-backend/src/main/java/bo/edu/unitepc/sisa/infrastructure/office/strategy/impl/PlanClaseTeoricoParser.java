@@ -164,14 +164,14 @@ public class PlanClaseTeoricoParser implements PlanClaseParserStrategy {
                 if (plan.getIndicadoresLogro() == null) plan.setIndicadoresLogro(!colC.isEmpty() ? colC : extractAfterColon(colB));
             }
 
-            // Saberes: Conceptual y Actitudinal
-            String labelSaberes = (colB + " " + colC).toLowerCase();
-            String valSaberes = !colD.isEmpty() ? colD : (!colC.isEmpty() && !colC.toLowerCase().contains("saber") ? colC : colE);
-
-            if (labelSaberes.contains("conceptual")) {
-                if (!valSaberes.isEmpty() && plan.getSaberConceptual() == null) plan.setSaberConceptual(valSaberes);
-            } else if (labelSaberes.contains("actitudinal")) {
-                if (!valSaberes.isEmpty() && plan.getSaberActitudinal() == null) plan.setSaberActitudinal(valSaberes);
+            // Saberes: Conceptual y Actitudinal (strict prefix match on label column B)
+            String lowerB = colB.trim().toLowerCase();
+            if (lowerB.startsWith("saber conceptual")) {
+                String valSab = !colC.isEmpty() ? colC : (!colD.isEmpty() ? colD : extractAfterColon(colB));
+                if (!valSab.isEmpty() && plan.getSaberConceptual() == null) plan.setSaberConceptual(valSab);
+            } else if (lowerB.startsWith("saber actitudinal")) {
+                String valSab = !colC.isEmpty() ? colC : (!colD.isEmpty() ? colD : extractAfterColon(colB));
+                if (!valSab.isEmpty() && plan.getSaberActitudinal() == null) plan.setSaberActitudinal(valSab);
             }
 
             // Estrategias Didácticas
@@ -187,15 +187,31 @@ public class PlanClaseTeoricoParser implements PlanClaseParserStrategy {
                 }
             }
 
-            // Evaluación Formativa & Sumativa
-            if (colB.equalsIgnoreCase("FORMATIVA")) {
-                plan.setEvaluacionFormativaActividad(colC);
-                plan.setEvaluacionFormativaInstrumento(cellStr(row, 4));
-                plan.setEvaluacionFormativaEvidencia(cellStr(row, 7));
-            } else if (colB.equalsIgnoreCase("SUMATIVA")) {
-                plan.setEvaluacionSumativaActividad(colC);
-                plan.setEvaluacionSumativaInstrumento(cellStr(row, 4));
-                plan.setEvaluacionSumativaEvidencia(cellStr(row, 7));
+            // Evaluación Formativa & Sumativa (do not overwrite populated Topic 1 cells with blank Topic 2/3 cells)
+            if (lowerB.equals("formativa") || lowerB.equals("formativa:")) {
+                String inst = cellStr(row, 4);
+                String evid = cellStr(row, 7);
+                if (!colC.isEmpty() && (plan.getEvaluacionFormativaActividad() == null || plan.getEvaluacionFormativaActividad().isBlank())) {
+                    plan.setEvaluacionFormativaActividad(colC);
+                }
+                if (!inst.isEmpty() && (plan.getEvaluacionFormativaInstrumento() == null || plan.getEvaluacionFormativaInstrumento().isBlank())) {
+                    plan.setEvaluacionFormativaInstrumento(inst);
+                }
+                if (!evid.isEmpty() && (plan.getEvaluacionFormativaEvidencia() == null || plan.getEvaluacionFormativaEvidencia().isBlank())) {
+                    plan.setEvaluacionFormativaEvidencia(evid);
+                }
+            } else if (lowerB.equals("sumativa") || lowerB.equals("sumativa:")) {
+                String inst = cellStr(row, 4);
+                String evid = cellStr(row, 7);
+                if (!colC.isEmpty() && (plan.getEvaluacionSumativaActividad() == null || plan.getEvaluacionSumativaActividad().isBlank())) {
+                    plan.setEvaluacionSumativaActividad(colC);
+                }
+                if (!inst.isEmpty() && (plan.getEvaluacionSumativaInstrumento() == null || plan.getEvaluacionSumativaInstrumento().isBlank())) {
+                    plan.setEvaluacionSumativaInstrumento(inst);
+                }
+                if (!evid.isEmpty() && (plan.getEvaluacionSumativaEvidencia() == null || plan.getEvaluacionSumativaEvidencia().isBlank())) {
+                    plan.setEvaluacionSumativaEvidencia(evid);
+                }
             }
         }
 

@@ -254,7 +254,7 @@ public class PlanClasePracticoParser implements PlanClaseParserStrategy {
         for (int r = 47; r <= 53; r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
-            String faseComun = cellStr(row, 1);
+            String faseComun = cellStr(row, 1).replace(":", "").trim();
             String tiempoStr = cellStr(row, 2);
             int tiempoMin = parseDuracion(tiempoStr);
             String act = cellStr(row, 3);

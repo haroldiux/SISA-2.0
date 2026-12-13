@@ -5,7 +5,9 @@ import bo.edu.unitepc.sisa.api.request.ScuPacDto;
 import bo.edu.unitepc.sisa.api.request.ScuPacRequest;
 import bo.edu.unitepc.sisa.api.request.ScuPlanClaseRequest;
 import bo.edu.unitepc.sisa.api.request.ScuProgramaAnaliticoRequest;
+import bo.edu.unitepc.sisa.api.request.ScuSesionMatriz7Dto;
 import bo.edu.unitepc.sisa.builder.ResourceBuilder;
+import bo.edu.unitepc.sisa.domain.enums.TipoSesion;
 import bo.edu.unitepc.sisa.domain.model.Pac;
 import bo.edu.unitepc.sisa.domain.model.SesionMatriz7;
 import bo.edu.unitepc.sisa.domain.repository.PacRepository;
@@ -31,6 +33,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -245,18 +249,41 @@ public class CurricularIngestaController {
                 boolean isPractico = "PLAN_PRACTICO".equalsIgnoreCase(tipoDoc)
                         || (normFname.contains("PRACTIC") && !"PLAN_TEORICO".equalsIgnoreCase(tipoDoc));
                 String planType = isPractico ? "PRACTICO" : "TEORICO";
+                List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), asignacionId);
                 List<SesionMatriz7> targetSesiones = List.of();
                 if (this.pacRepository != null && this.sesionMatriz7Repository != null && codigoEsperado != null && !codigoEsperado.isBlank()) {
-                    String cleanCode = codigoEsperado.trim();
+                    String cleanCode = codigoEsperado.trim().toUpperCase();
                     Pac targetPac = this.pacRepository
                             .findFirstByMateriaCodigoIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(cleanCode, planType)
                             .or(() -> this.pacRepository.findByMateriaCodigoIgnoreCaseOrderByActualizadoEnDesc(cleanCode).stream().findFirst())
                             .orElse(null);
+                    if (targetPac == null && !planes.isEmpty()) {
+                        ScuPacRequest bootstrapPac = new ScuPacRequest();
+                        bootstrapPac.setAsignacionId(asignacionId);
+                        bootstrapPac.setCodigoAsignatura(cleanCode);
+                        bootstrapPac.setPacType(planType);
+                        List<ScuSesionMatriz7Dto> bootstrapSesiones = new ArrayList<>();
+                        for (int k = 0; k < planes.size(); k++) {
+                            ScuPlanClaseRequest pr = planes.get(k);
+                            bootstrapSesiones.add(ScuSesionMatriz7Dto.builder()
+                                    .nroSesion(k + 1)
+                                    .semana(k + 1)
+                                    .fechaProgramada(LocalDate.now().plusWeeks(k))
+                                    .tipoSesion(isPractico ? TipoSesion.PRACTICA : TipoSesion.TEORICA)
+                                    .unidadTematica(pr.getUnidadTitulo() != null ? pr.getUnidadTitulo() : "Unidad " + (k + 1))
+                                    .contenidoEspecifico(pr.getContenidoTema() != null ? pr.getContenidoTema() : pr.getNombreHoja())
+                                    .build());
+                        }
+                        bootstrapPac.setMatriz7(bootstrapSesiones);
+                        this.savePacCmd.execute(bootstrapPac);
+                        targetPac = this.pacRepository
+                                .findFirstByMateriaCodigoIgnoreCaseAndPacTypeIgnoreCaseOrderByActualizadoEnDesc(cleanCode, planType)
+                                .orElse(null);
+                    }
                     if (targetPac != null) {
                         targetSesiones = this.sesionMatriz7Repository.findByPacIdOrderByNroSesionAsc(targetPac.getId());
                     }
                 }
-                List<ScuPlanClaseRequest> planes = this.planesClaseParser.parsePlanes(new ByteArrayInputStream(fileBytes), asignacionId);
                 int persistedCount = 0;
                 for (int i = 0; i < planes.size(); i++) {
                     ScuPlanClaseRequest plan = planes.get(i);

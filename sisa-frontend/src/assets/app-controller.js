@@ -2369,12 +2369,21 @@
       };
 
       const fasesOpts = ['Preparación', 'Ejecución guiada', 'Ejecución autónoma', 'Cierre'];
+      const normalizeFaseOption = (raw) => {
+        const clean = String(raw || '').replace(/:/g, '').trim().toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (clean.includes('guiad')) return 'Ejecución guiada';
+        if (clean.includes('autonom')) return 'Ejecución autónoma';
+        if (clean.includes('cierr')) return 'Cierre';
+        if (clean.includes('preparac')) return 'Preparación';
+        return 'Preparación';
+      };
 
       let html = '';
       p.pasosDesarrollo.forEach((step, sIdx) => {
         const stepNum = sIdx + 1;
         step.pasoNro = stepNum;
-        const selectedFase = step.faseComun || 'Preparación';
+        const selectedFase = normalizeFaseOption(step.faseComun);
 
         html += `
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors" data-step-index="${sIdx}">
@@ -5267,15 +5276,19 @@
         const mDes = p.momentos.find(m => m.tipoMomento === 'DESARROLLO' || m.tipoMomento === 'CUERPO');
         const mCie = p.momentos.find(m => m.tipoMomento === 'CIERRE' || m.tipoMomento === 'CONCLUSION');
 
+        const introBaseDur = (mIntro && mIntro.duracionMin !== undefined) ? (parseInt(mIntro.duracionMin, 10) || 0) : 25;
+        const resExtraDur = (mRes && mRes.duracionMin) ? (parseInt(mRes.duracionMin, 10) || 0) : 0;
         setVal('plan-sec-intro', mIntro ? (mIntro.actividadesDocente || '') : '');
-        setVal('plan-sec-intro-dur', mIntro && mIntro.duracionMin !== undefined ? mIntro.duracionMin : 25);
+        setVal('plan-sec-intro-dur', introBaseDur + resExtraDur);
 
         setVal('plan-sec-resultados', mRes ? (mRes.actividadesDocente || '') : (p.objetivoSesion ? p.objetivoSesion + (p.logrosEsperados ? '\nLogros:\n' + p.logrosEsperados : '') : ''));
 
         setVal('plan-sec-contenidos', mCont ? (mCont.actividadesDocente || '') : (p.saberConceptual || ''));
 
+        const contExtraDur = (mCont && mCont.duracionMin) ? (parseInt(mCont.duracionMin, 10) || 0) : 0;
+        const cuerpoBaseDur = (mDes && mDes.duracionMin !== undefined) ? (parseInt(mDes.duracionMin, 10) || 0) : 100;
         setVal('plan-sec-cuerpo', mDes ? (mDes.actividadesDocente || '') : '');
-        setVal('plan-sec-cuerpo-dur', mDes && mDes.duracionMin !== undefined ? mDes.duracionMin : 100);
+        setVal('plan-sec-cuerpo-dur', cuerpoBaseDur + contExtraDur);
 
         setVal('plan-sec-cierre', mCie ? (mCie.actividadesDocente || '') : '');
         setVal('plan-sec-cierre-dur', mCie && mCie.duracionMin !== undefined ? mCie.duracionMin : 55);
@@ -5376,7 +5389,10 @@
       // 7. Notas del Docente (Bitácora de Sesiones 1 a 19)
       for (let s = 1; s <= 19; s++) {
         let noteVal = '';
-        if (p.notasDocente && p.notasDocente[s] !== undefined) {
+        if (Array.isArray(p.notasDocente)) {
+          const found = p.notasDocente.find(n => Math.round(n.sesionNro) === s);
+          if (found) noteVal = found.nota || '';
+        } else if (p.notasDocente && p.notasDocente[s] !== undefined) {
           noteVal = p.notasDocente[s];
         } else if (p.notasDocenteList && Array.isArray(p.notasDocenteList)) {
           const found = p.notasDocenteList.find(n => Math.round(n.sesionNro) === s);
@@ -7356,92 +7372,98 @@ window.populatePacDom = function(data) {
     window.renderCronogramaTeoricoTable(data.matriz7);
   }
 
-  // PAC Práctico (Task 5.2 & Official Blank Template Sections)
-  if (data.seccionesIdentificacion && data.seccionesIdentificacion.modeloMetodologico) {
-    const mm = data.seccionesIdentificacion.modeloMetodologico;
-    const f1 = mm['Fase 1'] || mm['Fase 1: Preparación'] || mm['Preparación'] || {};
-    const f2 = mm['Fase 2'] || mm['Fase 2: Ejecución guiada'] || mm['Ejecución guiada'] || {};
-    const f3 = mm['Fase 3'] || mm['Fase 3: Ejecución autónoma'] || mm['Ejecución autónoma'] || {};
-    const f4 = mm['Fase 4'] || mm['Fase 4: Cierre'] || mm['Cierre'] || {};
-    if (!data.pracFase1Prep) data.pracFase1Prep = f1.finalidad || f1.actuacionDocente || '';
-    if (!data.pracFase2Guiada) data.pracFase2Guiada = f2.finalidad || f2.actuacionDocente || '';
-    if (!data.pracFase3Autonoma) data.pracFase3Autonoma = f3.finalidad || f3.actuacionEstudiante || '';
-    if (!data.pracFase4Cierre) data.pracFase4Cierre = f4.finalidad || f4.actuacionDocente || '';
-  }
-
-  if (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.evaluacionActividades)) {
-    const evals = data.seccionesIdentificacion.evaluacionActividades;
-    if (!data.pracEvalCriterios && evals.length > 0) {
-      data.pracEvalCriterios = evals.map(e => `${e.actividad || ''} (${e.tipo || ''}) - Ponderación: ${e.ponderacion || ''}`).join('\n');
+  // PAC Práctico (isolated: NEVER overwrite PAC Práctico / Cronograma Práctico when loading/importing PAC General)
+  if (isPracticoPac) {
+    if (data.seccionesIdentificacion && data.seccionesIdentificacion.modeloMetodologico) {
+      const mm = data.seccionesIdentificacion.modeloMetodologico;
+      const f1 = mm['Fase 1'] || mm['Fase 1: Preparación'] || mm['Preparación'] || {};
+      const f2 = mm['Fase 2'] || mm['Fase 2: Ejecución guiada'] || mm['Ejecución guiada'] || {};
+      const f3 = mm['Fase 3'] || mm['Fase 3: Ejecución autónoma'] || mm['Ejecución autónoma'] || {};
+      const f4 = mm['Fase 4'] || mm['Fase 4: Cierre'] || mm['Cierre'] || {};
+      if (!data.pracFase1Prep) data.pracFase1Prep = f1.finalidad || f1.actuacionDocente || '';
+      if (!data.pracFase2Guiada) data.pracFase2Guiada = f2.finalidad || f2.actuacionDocente || '';
+      if (!data.pracFase3Autonoma) data.pracFase3Autonoma = f3.finalidad || f3.actuacionEstudiante || '';
+      if (!data.pracFase4Cierre) data.pracFase4Cierre = f4.finalidad || f4.actuacionDocente || '';
     }
-    if (!data.pracEvalInstrumentos && evals.length > 0) {
-      data.pracEvalInstrumentos = evals.map(e => `Instrumento: ${e.instrumento || ''} | Evidencia: ${e.evidencia || ''}`).join('\n');
+
+    if (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.evaluacionActividades)) {
+      const evals = data.seccionesIdentificacion.evaluacionActividades;
+      if (!data.pracEvalCriterios && evals.length > 0) {
+        data.pracEvalCriterios = evals.map(e => `${e.actividad || ''} (${e.tipo || ''}) - Ponderación: ${e.ponderacion || ''}`).join('\n');
+      }
+      if (!data.pracEvalInstrumentos && evals.length > 0) {
+        data.pracEvalInstrumentos = evals.map(e => `Instrumento: ${e.instrumento || ''} | Evidencia: ${e.evidencia || ''}`).join('\n');
+      }
     }
-  }
 
-  setVal('pac-prac-escenario', data.pracEscenario || data.escenario);
-  setVal('pac-prac-bioseguridad', data.pracBioseguridad || data.bioseguridad);
-  setVal('pac-prac-equipamiento', data.pracEquipamiento || data.equipamiento);
-  setVal('pac-prac-fase1-prep', data.pracFase1Prep || data.fase1Prep);
-  setVal('pac-prac-fase2-guiada', data.pracFase2Guiada || data.fase2Guiada);
-  setVal('pac-prac-fase3-autonoma', data.pracFase3Autonoma || data.fase3Autonoma);
-  setVal('pac-prac-fase4-cierre', data.pracFase4Cierre || data.fase4Cierre);
-  setVal('pac-prac-eval-criterios', data.pracEvalCriterios || data.evalCriterios || '');
-  setVal('pac-prac-eval-instrumentos', data.pracEvalInstrumentos || data.evalInstrumentos || '');
+    setVal('pac-prac-escenario', data.pracEscenario || data.escenario);
+    setVal('pac-prac-bioseguridad', data.pracBioseguridad || data.bioseguridad);
+    setVal('pac-prac-equipamiento', data.pracEquipamiento || data.equipamiento);
+    setVal('pac-prac-fase1-prep', data.pracFase1Prep || data.fase1Prep);
+    setVal('pac-prac-fase2-guiada', data.pracFase2Guiada || data.fase2Guiada);
+    setVal('pac-prac-fase3-autonoma', data.pracFase3Autonoma || data.fase3Autonoma);
+    setVal('pac-prac-fase4-cierre', data.pracFase4Cierre || data.fase4Cierre);
+    setVal('pac-prac-eval-criterios', data.pracEvalCriterios || data.evalCriterios || '');
+    setVal('pac-prac-eval-instrumentos', data.pracEvalInstrumentos || data.evalInstrumentos || '');
 
-  if (data.pacPracticas && Array.isArray(data.pacPracticas)) {
-    window.pacPracticasList = [...data.pacPracticas];
-  } else if (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.contenidosPractica) && data.seccionesIdentificacion.contenidosPractica.length > 0) {
-    window.pacPracticasList = data.seccionesIdentificacion.contenidosPractica.map(cp => ({
-      numero: cp.numero || 1,
-      titulo: cp.titulo || '',
-      escenario: cp.escenario || 'Laboratorio Asignado',
-      duracion: cp.duracion || '2',
-      desempeno: cp.desempeno || cp.criterioDesempeno || 'Fases 2 y 3: Ejecución de procedimientos',
-      resultadoAprendizaje: cp.resultadoAprendizaje || cp.resultadosAprendizaje || cp.instrumento || ''
-    }));
-  } else {
-    window.pacPracticasList = [];
-  }
-  if (typeof window.renderPacPracticasTable === 'function') {
-    window.renderPacPracticasTable();
-  }
-
-  // PAC Opción 2: Sección 5 (Matriz de Alineación 5 columnas) y Sección 6 (Contenidos de la Práctica)
-  const matrizCompBody = document.getElementById('pac-prac-matriz-comp-body');
-  if (matrizCompBody) {
-    const rows5 = (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.matrizCompetencias))
-      ? data.seccionesIdentificacion.matrizCompetencias : [];
-    if (rows5.length === 0) {
-      matrizCompBody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-xs text-slate-400">Sin filas registradas en la matriz de competencias.</td></tr>';
+    if (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.cronogramaPractico) && data.seccionesIdentificacion.cronogramaPractico.length > 0) {
+      window.pacPracticasList = [...data.seccionesIdentificacion.cronogramaPractico];
+    } else if (data.pacPracticas && Array.isArray(data.pacPracticas) && data.pacPracticas.length > 0) {
+      window.pacPracticasList = [...data.pacPracticas];
+    } else if (data.matriz7 && Array.isArray(data.matriz7) && data.matriz7.length > 0) {
+      window.pacPracticasList = [...data.matriz7];
+    } else if (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.contenidosPractica) && data.seccionesIdentificacion.contenidosPractica.length > 0) {
+      window.pacPracticasList = data.seccionesIdentificacion.contenidosPractica.map(cp => ({
+        numero: cp.numero || 1,
+        titulo: cp.titulo || '',
+        escenario: cp.escenario || 'Laboratorio Asignado',
+        duracion: cp.duracion || '2',
+        desempeno: cp.desempeno || cp.criterioDesempeno || 'Fases 2 y 3: Ejecución de procedimientos',
+        resultadoAprendizaje: cp.resultadoAprendizaje || cp.resultadosAprendizaje || cp.instrumento || ''
+      }));
     } else {
-      matrizCompBody.innerHTML = rows5.map(r => `
-        <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
-          <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(r.elemento || '')}</td>
-          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.criterio || '')}</td>
-          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.saberProcedimental || '')}</td>
-          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.saberActitudinal || '')}</td>
-          <td class="p-2.5 text-xs font-medium text-teal-700 dark:text-teal-300 align-top">${escapeHtml(r.evidencias || '')}</td>
-        </tr>
-      `).join('');
+      window.pacPracticasList = [];
     }
-  }
+    if (typeof window.renderPacPracticasTable === 'function') {
+      window.renderPacPracticasTable();
+    }
 
-  const contenidosBody = document.getElementById('pac-prac-contenidos-body');
-  if (contenidosBody) {
-    const rows6 = Array.isArray(data.contenidosPractica)
-      ? data.contenidosPractica
-      : ((data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.contenidosPractica)) ? data.seccionesIdentificacion.contenidosPractica : []);
-    if (rows6.length === 0) {
-      contenidosBody.innerHTML = '<tr><td colspan="3" class="p-3 text-center text-xs text-slate-400">Sin contenidos de práctica registrados.</td></tr>';
-    } else {
-      contenidosBody.innerHTML = rows6.map(c => `
-        <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
-          <td class="p-2.5 text-center font-mono font-bold text-teal-700 dark:text-teal-300 align-top">${escapeHtml(String(c.numero || ''))}</td>
-          <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(c.titulo || '')}</td>
-          <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(c.resultadoAprendizaje || '')}</td>
-        </tr>
-      `).join('');
+    // PAC Opción 2: Sección 5 (Matriz de Alineación 5 columnas) y Sección 6 (Contenidos de la Práctica)
+    const matrizCompBody = document.getElementById('pac-prac-matriz-comp-body');
+    if (matrizCompBody) {
+      const rows5 = (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.matrizCompetencias))
+        ? data.seccionesIdentificacion.matrizCompetencias : [];
+      if (rows5.length === 0) {
+        matrizCompBody.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-xs text-slate-400">Sin filas registradas en la matriz de competencias.</td></tr>';
+      } else {
+        matrizCompBody.innerHTML = rows5.map(r => `
+          <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
+            <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(r.elemento || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.criterio || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.saberProcedimental || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(r.saberActitudinal || '')}</td>
+            <td class="p-2.5 text-xs font-medium text-teal-700 dark:text-teal-300 align-top">${escapeHtml(r.evidencias || '')}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    const contenidosBody = document.getElementById('pac-prac-contenidos-body');
+    if (contenidosBody) {
+      const rows6 = Array.isArray(data.contenidosPractica)
+        ? data.contenidosPractica
+        : ((data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.contenidosPractica)) ? data.seccionesIdentificacion.contenidosPractica : []);
+      if (rows6.length === 0) {
+        contenidosBody.innerHTML = '<tr><td colspan="3" class="p-3 text-center text-xs text-slate-400">Sin contenidos de práctica registrados.</td></tr>';
+      } else {
+        contenidosBody.innerHTML = rows6.map(c => `
+          <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
+            <td class="p-2.5 text-center font-mono font-bold text-teal-700 dark:text-teal-300 align-top">${escapeHtml(String(c.numero || ''))}</td>
+            <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(c.titulo || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(c.resultadoAprendizaje || '')}</td>
+          </tr>
+        `).join('');
+      }
     }
   }
 };
@@ -13244,7 +13266,10 @@ document.addEventListener('change', (e) => {
   };
 
   window.openTeacherFolderFromSupervision = async function(courseCode, teacherCi, targetTab, courseName) {
-    if (!teacherCi || teacherCi === 'Sin Asignar' || teacherCi === 'null' || teacherCi === 'undefined' || String(teacherCi).trim() === '') {
+    const hasTeacherCi = Boolean(teacherCi && teacherCi !== 'Sin Asignar' && teacherCi !== 'null' && teacherCi !== 'undefined' && String(teacherCi).trim() !== '');
+    const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+    const isSupervisorRole = currentUser && currentUser.role && currentUser.role !== 'ROLE_DOCENTE';
+    if (!hasTeacherCi && !isSupervisorRole) {
       if (typeof window.showToast === 'function') {
         window.showToast('⚠️ Esta asignatura aún no tiene docente asignado en el catálogo.');
       }
@@ -13276,7 +13301,7 @@ document.addEventListener('change', (e) => {
 
     // 1. Switch or load teacher dynamically with preferred course pre-selected
     if (typeof window.selectDocenteFromApi === 'function') {
-      await window.selectDocenteFromApi(teacherCi, true, courseCode);
+      await window.selectDocenteFromApi(hasTeacherCi ? teacherCi : '', true, courseCode);
     }
 
     // 2. Switch to Carpeta Docente view

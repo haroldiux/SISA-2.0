@@ -62,20 +62,20 @@ public class ScuSavePacCmd {
             throw new ScuException("ASIGNACION_NOT_FOUND", "Asignación o código de asignatura requerido", HttpStatus.NOT_FOUND);
         }
 
-        String matCode = hasText(request.getCodigoAsignatura())
+        String matCode = safeMaxLen(hasText(request.getCodigoAsignatura())
                 ? request.getCodigoAsignatura().trim().toUpperCase()
-                : (asignacion != null && asignacion.getAsignatura() != null ? asignacion.getAsignatura().getCodigo().toUpperCase() : null);
+                : (asignacion != null && asignacion.getAsignatura() != null ? asignacion.getAsignatura().getCodigo().toUpperCase() : null), 30);
         if (asignacion != null && hasText(matCode) && asignacion.getAsignatura() != null
                 && hasText(asignacion.getAsignatura().getCodigo())
                 && !matCode.equalsIgnoreCase(asignacion.getAsignatura().getCodigo().trim())) {
             asignacion = null;
         }
-        String docCi = hasText(request.getDocenteCi())
+        String docCi = safeMaxLen(hasText(request.getDocenteCi())
                 ? request.getDocenteCi().trim()
-                : (asignacion != null && asignacion.getDocente() != null ? asignacion.getDocente().getCi() : null);
-        String carCode = hasText(request.getCarrera())
+                : (asignacion != null && asignacion.getDocente() != null ? asignacion.getDocente().getCi() : null), 30);
+        String carCode = safeMaxLen(hasText(request.getCarrera())
                 ? request.getCarrera().trim().toUpperCase()
-                : (asignacion != null && asignacion.getCarrera() != null ? asignacion.getCarrera().getCodigo().toUpperCase() : null);
+                : (asignacion != null && asignacion.getCarrera() != null ? asignacion.getCarrera().getCodigo().toUpperCase() : null), 30);
 
         Optional<Pac> existingOpt = Optional.empty();
         if (asignacion != null) {
@@ -103,10 +103,13 @@ public class ScuSavePacCmd {
         if (pac.getEstado() == null || EstadoPlanificacion.OBSERVADO.equals(pac.getEstado())) {
             pac.setEstado(EstadoPlanificacion.BORRADOR);
         }
-        pac.setSeccionesIdentificacion(request.getSeccionesIdentificacion());
-        pac.setEstrategiasMetodologicas(request.getEstrategiasMetodologicas());
-        pac.setRecursosDidacticos(request.getRecursosDidacticos());
-        pac.setNormasCurso(request.getNormasCurso());
+        if (pac.getSeccionesIdentificacion() == null) pac.setSeccionesIdentificacion(new HashMap<>());
+        if (request.getSeccionesIdentificacion() != null) {
+            pac.setSeccionesIdentificacion(request.getSeccionesIdentificacion());
+        }
+        pac.setEstrategiasMetodologicas(request.getEstrategiasMetodologicas() != null ? request.getEstrategiasMetodologicas() : new ArrayList<>());
+        pac.setRecursosDidacticos(request.getRecursosDidacticos() != null ? request.getRecursosDidacticos() : new ArrayList<>());
+        pac.setNormasCurso(request.getNormasCurso() != null ? request.getNormasCurso() : new ArrayList<>());
         pac.setActualizadoEn(OffsetDateTime.now());
 
         TipoSesion defaultTipoSesion = "PRACTICO".equals(normalizedPacType) ? TipoSesion.PRACTICA : TipoSesion.TEORICA;
@@ -167,6 +170,12 @@ public class ScuSavePacCmd {
         String u = raw.trim().toUpperCase();
         if (u.contains("PRAC")) return "PRACTICO";
         return "TEORICO";
+    }
+
+    private static String safeMaxLen(String s, int max) {
+        if (s == null) return null;
+        String t = s.trim();
+        return t.length() > max ? t.substring(0, max) : t;
     }
 
     private static boolean hasText(String s) {
