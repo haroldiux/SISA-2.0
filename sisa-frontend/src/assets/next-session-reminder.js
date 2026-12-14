@@ -325,7 +325,7 @@
     return rows[Math.max(0, idx) % rows.length] || null;
   }
 
-  function matchPlanForSession(session, allSessions, bundle) {
+  function matchPlanForSession(session, allSessions, bundle, cronRow) {
     var isPrac = session && session.tipoClase === 'PRACTICA';
     var pool = isPrac ? (bundle.planesPracticos || []) : (bundle.planesTeoricos || []);
     var planType = isPrac ? 'PRACTICO' : 'TEORICO';
@@ -340,6 +340,57 @@
 
     if (pool.length === 0) {
       return { plan: null, index: -1, matchedBy: 'none', planType: planType };
+    }
+
+    var queryTopicRaw = [
+      cronRow && (cronRow.actividad || cronRow.contenidoEspecifico || cronRow.tema),
+      session.tema
+    ].filter(Boolean).join(' ');
+    var queryUnitRaw = [
+      cronRow && (cronRow.unidadTematica || cronRow.titulo),
+      session.unidadTematica
+    ].filter(Boolean).join(' ');
+    var combinedNorm = normalizeText(queryTopicRaw + ' ' + queryUnitRaw);
+
+    if (/\b(induccion|evaluacion\s+diagnostica|examen\s+(practico|parcial|final|global)|feriado)\b/.test(combinedNorm)) {
+      return { plan: null, index: -1, matchedBy: 'milestone', planType: planType };
+    }
+
+    var extractGaNum = function(txt) {
+      var m = normalizeText(txt).match(/\bga\s+0*(\d+)\b/);
+      return m ? String(Number(m[1])) : '';
+    };
+    var extractNum = function(txt, pracMode) {
+      var n = normalizeText(txt);
+      var re = pracMode
+        ? /(?:^|\s)(?:practica|guia|p)\s*(?:n\s*)?0*(\d+)\b/
+        : /\btema\s*(?:n\s*)?0*(\d+)\b/;
+      var m = n.match(re);
+      return m ? String(Number(m[1])) : '';
+    };
+
+    var qGa = isPrac ? extractGaNum(combinedNorm) : '';
+    var qNum = extractNum(combinedNorm, isPrac);
+
+    if (qGa) {
+      for (var gIdx = 0; gIdx < pool.length; gIdx++) {
+        var gp = pool[gIdx];
+        var pGa = extractGaNum((gp.preparacionMateriales || '') + ' ' + (gp.tituloPractica || '') + ' ' + (gp.contenidoTema || '') + ' ' + (gp.nombreHoja || ''));
+        var pP = extractNum((gp.nombreHoja || '') + ' ' + (gp.tituloPractica || ''), true);
+        if (pGa === qGa || pP === qGa) {
+          return { plan: gp, index: gIdx, matchedBy: 'ga', planType: planType };
+        }
+      }
+    }
+
+    if (qNum) {
+      for (var nIdx = 0; nIdx < pool.length; nIdx++) {
+        var np = pool[nIdx];
+        var candNum = extractNum((np.tituloPractica || np.contenidoTema || '') + ' ' + (np.nombreHoja || ''), isPrac);
+        if (candNum === qNum) {
+          return { plan: np, index: nIdx, matchedBy: 'numero', planType: planType };
+        }
+      }
     }
 
     // 1. Exact date match
@@ -366,9 +417,9 @@
       }
     }
 
-    // 4. Topic / Title similarity
-    var sesTemaNorm = normalizeText(session.tema || '');
-    var sesUnitNorm = normalizeText(session.unidadTematica || '');
+    // 4. Topic / Title similarity (using cronRow + session metadata)
+    var sesTemaNorm = normalizeText(queryTopicRaw);
+    var sesUnitNorm = normalizeText(queryUnitRaw);
     if (sesTemaNorm || sesUnitNorm) {
       for (var t = 0; t < pool.length; t++) {
         var pTopic = normalizeText(pool[t].tituloPractica || pool[t].contenidoTema || '');
@@ -380,6 +431,10 @@
           return { plan: pool[t], index: t, matchedBy: 'tema', planType: planType };
         }
       }
+    }
+
+    if (qGa || qNum) {
+      return { plan: null, index: -1, matchedBy: 'none', planType: planType };
     }
 
     // 5. Modality sequence index match (only within available sheet count)
@@ -679,7 +734,7 @@
     if (!nextSes) return null;
 
     var cronRow = matchCronogramaRowForSession(nextSes, bundle);
-    var planMatch = matchPlanForSession(nextSes, sessions, bundle);
+    var planMatch = matchPlanForSession(nextSes, sessions, bundle, cronRow);
     var reqs = extractSessionRequirements({
       session: nextSes,
       plan: planMatch.plan,

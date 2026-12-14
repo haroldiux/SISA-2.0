@@ -20,6 +20,9 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -1202,11 +1205,29 @@ public class ScuExecutiveDashboardService {
     }
 
     private RolUsuario resolveEffectiveRole(Usuario user) {
-        try {
-            return this.grupoCatalogService.resolveReportScope(null, null).role();
-        } catch (AccessDeniedException ex) {
-            return user != null ? user.getRol() : RolUsuario.ROLE_DOCENTE;
+        Authentication auth = SecurityContextHolder.getContext() != null
+                ? SecurityContextHolder.getContext().getAuthentication()
+                : null;
+        if (auth != null && auth.getAuthorities() != null) {
+            Set<String> authNames = new LinkedHashSet<>();
+            for (GrantedAuthority ga : auth.getAuthorities()) {
+                if (ga != null && hasText(ga.getAuthority())) {
+                    authNames.add(ga.getAuthority().trim().toUpperCase());
+                }
+            }
+            for (RolUsuario r : List.of(
+                    RolUsuario.ROLE_ADMIN,
+                    RolUsuario.ROLE_VICERRECTOR_NACIONAL,
+                    RolUsuario.ROLE_VICERRECTOR_SEDE,
+                    RolUsuario.ROLE_DIR_ACADEMICA,
+                    RolUsuario.ROLE_DIR_CARRERA,
+                    RolUsuario.ROLE_DOCENTE)) {
+                if (authNames.contains(r.name())) {
+                    return r;
+                }
+            }
         }
+        return (user != null && user.getRol() != null) ? user.getRol() : RolUsuario.ROLE_DOCENTE;
     }
 
     private Long resolveEffectiveSedeId(RolUsuario role, Usuario user, Long requestedSedeId) {
