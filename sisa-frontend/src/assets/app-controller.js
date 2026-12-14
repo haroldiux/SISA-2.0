@@ -5172,6 +5172,72 @@
       window.syncCurrentPlanFormToState();
     };
 
+    window.findBestPlanOrPacMatch = function(candidates, queryTopic, queryUnit, queryHoja, isPractica, fallbackId, fallbackIdx) {
+      if (!Array.isArray(candidates) || candidates.length === 0) return null;
+      const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const extractNum = (txt, isPrac) => {
+        const n = norm(txt);
+        const re = isPrac
+          ? /(?:^|[^a-z0-9])(?:practica|guia|p)\s*(?:n[°ºo.]*\s*)?0*(\d+)/
+          : /\btema\s*(?:n[°ºo.]*\s*)?0*(\d+)/;
+        const m = n.match(re);
+        return m ? String(Number(m[1])) : '';
+      };
+      const extractUa = (txt) => {
+        const m = norm(txt).match(/(?:ua|unidad(?:\s+de\s+aprendizaje)?)\s*[-:.]?\s*0*(\d+)/);
+        return m ? String(Number(m[1])) : '';
+      };
+      const coreTitle = (txt) => norm(txt)
+        .replace(/^(?:tema|practica|guia)\s*(?:n[°ºo.]*\s*)?\d+\s*[:\-.]*\s*/g, '')
+        .replace(/\s*\(parte\s+[ivx0-9]+\)\s*/g, ' ')
+        .replace(/\s*\[[^\]]+\]\s*$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const qCore = coreTitle(queryTopic);
+      const qNum = extractNum(String(queryTopic || '') + ' ' + String(queryHoja || ''), isPractica);
+      const qUnit = norm(queryUnit);
+      const qUa = extractUa(String(queryUnit || '') + ' ' + String(queryHoja || ''));
+
+      const getCandTopic = (c) => String(c.tituloPractica || c.contenidoTema || c.actividad || c.contenidoEspecifico || c.tema || c.titulo || '');
+      const getCandUnit = (c) => String(c.unidadTitulo || c.unidadTematica || c.titulo || '');
+      const getCandHoja = (c) => String(c.nombreHoja || '');
+
+      if (qCore.length >= 6) {
+        const byCore = candidates.find(c => {
+          const cCore = coreTitle(getCandTopic(c));
+          return cCore.length >= 6 && (cCore === qCore || cCore.includes(qCore) || qCore.includes(cCore));
+        });
+        if (byCore) return byCore;
+      }
+
+      if (qNum) {
+        const byNum = candidates.find(c => extractNum(getCandTopic(c) + ' ' + getCandHoja(c), isPractica) === qNum);
+        if (byNum) return byNum;
+      }
+
+      if (qUnit || qUa) {
+        const byUnit = candidates.find(c => {
+          const cu = norm(getCandUnit(c));
+          const ch = norm(getCandHoja(c));
+          if (qUnit && cu && (cu === qUnit || cu.includes(qUnit) || qUnit.includes(cu))) return true;
+          if (qUa && extractUa(cu + ' ' + ch) === qUa) return true;
+          return false;
+        });
+        if (byUnit) return byUnit;
+      }
+
+      if (fallbackId !== undefined && fallbackId !== null) {
+        const byId = candidates.find(c => Number(c.sesionId || c.nroSesion) === Number(fallbackId));
+        if (byId) return byId;
+      }
+
+      if (typeof fallbackIdx === 'number' && fallbackIdx >= 0) {
+        return candidates[fallbackIdx % candidates.length];
+      }
+      return candidates[0];
+    };
+
     window.renderPlanesSheetsTabs = function() {
       const container = document.getElementById('plan-sheets-tabs-container');
       if (!container) return;
@@ -5183,20 +5249,37 @@
         return;
       }
 
+      let prevUaKey = '';
       activePlanesList.forEach((plan, idx) => {
+        const rawHoja = String(plan.nombreHoja || ('Tema ' + (idx + 1))).trim();
+        const uaMatch = rawHoja.match(/^(UA-\d+)/i);
+        const uaKey = uaMatch ? uaMatch[1].toUpperCase() : '';
+        if (uaKey && prevUaKey && uaKey !== prevUaKey) {
+          const sep = document.createElement('span');
+          sep.className = 'w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1 self-center shrink-0';
+          sep.setAttribute('aria-hidden', 'true');
+          container.appendChild(sep);
+        }
+        if (uaKey) prevUaKey = uaKey;
+
         const btn = document.createElement('button');
         btn.id = 'btn-plan-sheet-' + idx;
         const isActive = (idx === activePlanSheetIndex);
-        btn.className = 'plan-sheet-tab px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all duration-150 ' +
+        btn.className = 'plan-sheet-tab px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all duration-150 ' +
           (isActive
             ? 'bg-purple-600 text-white shadow-md ring-2 ring-purple-400/40 font-bold scale-[1.02]'
             : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 border border-slate-300/40 dark:border-slate-700 font-semibold');
-        
-        let label = plan.nombreHoja || ('Tema ' + (idx + 1));
-        if (plan.contenidoTema && !label.toLowerCase().includes(plan.contenidoTema.toLowerCase())) {
-          label = label + ': ' + plan.contenidoTema;
+
+        let topicClean = String(plan.tituloPractica || plan.contenidoTema || '').trim();
+        if (/tema\s*\d+/i.test(rawHoja)) {
+          topicClean = topicClean.replace(/^tema\s*(?:n[°ºo.]*\s*)?\d+\s*[:\-.]*\s*/i, '').trim();
         }
-        btn.innerText = label;
+        let fullLabel = rawHoja;
+        if (topicClean && !rawHoja.toLowerCase().includes(topicClean.toLowerCase())) {
+          fullLabel = rawHoja + ' — ' + topicClean;
+        }
+        btn.title = fullLabel + (plan.unidadTitulo ? (' (' + plan.unidadTitulo + ')') : '');
+        btn.innerText = fullLabel.length > 46 ? (fullLabel.slice(0, 43) + '...') : fullLabel;
         btn.onclick = () => window.selectPlanSheet(idx);
         container.appendChild(btn);
       });
@@ -5223,17 +5306,17 @@
         ? ((pacData && Array.isArray(pacData.matriz7) && pacData.matriz7.length > 0) ? pacData.matriz7 : ((pacData && Array.isArray(pacData.pacPracticas)) ? pacData.pacPracticas : []))
         : ((pacData && Array.isArray(pacData.matriz7)) ? pacData.matriz7 : []);
 
-      const planTopic = norm(plan.tituloPractica || plan.contenidoTema);
-      const planUnit = norm(plan.unidadTitulo);
       let matchedRow = null;
-      if (pacRows.length > 0) {
-        matchedRow = pacRows.find(r => {
-          const rTopic = norm(r.actividad || r.contenidoEspecifico || r.tema || r.titulo);
-          return planTopic && rTopic && (rTopic === planTopic || rTopic.includes(planTopic) || planTopic.includes(rTopic));
-        }) || pacRows.find(r => {
-          const rUnit = norm(r.unidadTematica || r.titulo);
-          return planUnit && rUnit && (rUnit === planUnit || rUnit.includes(planUnit) || planUnit.includes(rUnit));
-        }) || pacRows[Math.max(0, sheetIndex) % pacRows.length];
+      if (pacRows.length > 0 && typeof window.findBestPlanOrPacMatch === 'function') {
+        matchedRow = window.findBestPlanOrPacMatch(
+          pacRows,
+          plan.tituloPractica || plan.contenidoTema,
+          plan.unidadTitulo,
+          plan.nombreHoja,
+          isPrac,
+          plan.sesionId,
+          sheetIndex
+        );
       }
 
       const resultadoParts = [];
@@ -19129,7 +19212,6 @@ document.addEventListener('change', (e) => {
 
     // Cross-link active session with Plan de Clase / PAC details inside "Planificación personal de aula"
     const resolveMatchedPlanForSeguimiento = () => {
-      const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
       let planList = isPractica
         ? (Array.isArray(window.activePlanesPracticoList) && window.activePlanesPracticoList.length > 0 ? window.activePlanesPracticoList : [])
         : (Array.isArray(window.activePlanesTeoricoList) && window.activePlanesTeoricoList.length > 0 ? window.activePlanesTeoricoList : []);
@@ -19158,16 +19240,18 @@ document.addEventListener('change', (e) => {
       }
       if (!Array.isArray(planList) || planList.length === 0) return null;
 
-      const tNorm = norm(temaOficial);
-      const uNorm = norm(unidadOficial);
-      return planList.find(p => {
-        const pTopic = norm(p.tituloPractica || p.contenidoTema);
-        return tNorm && pTopic && (pTopic === tNorm || pTopic.includes(tNorm) || tNorm.includes(pTopic));
-      }) || planList.find(p => {
-        const pUnit = norm(p.unidadTitulo || p.nombreHoja);
-        return uNorm && pUnit && (pUnit === uNorm || pUnit.includes(uNorm) || uNorm.includes(pUnit));
-      }) || planList.find(p => Number(p.sesionId) === Number(ses.number))
-        || planList[Math.max(0, (ses.number || 1) - 1) % planList.length];
+      if (typeof window.findBestPlanOrPacMatch === 'function') {
+        return window.findBestPlanOrPacMatch(
+          planList,
+          temaOficial,
+          unidadOficial,
+          '',
+          isPractica,
+          ses.id || ses.number,
+          Math.max(0, (ses.number || 1) - 1)
+        );
+      }
+      return planList[Math.max(0, (ses.number || 1) - 1) % planList.length];
     };
 
     const matchedPlan = resolveMatchedPlanForSeguimiento();
@@ -19177,7 +19261,7 @@ document.addEventListener('change', (e) => {
     const elPlanInstrumentos = document.getElementById('seg-plan-instrumentos-desc');
 
     if (elPlanBadge) {
-      elPlanBadge.textContent = matchedPlan ? 'Plan de Clase + PAC' : 'Referencia PAC';
+      elPlanBadge.textContent = matchedPlan ? ('Plan de Clase · ' + (matchedPlan.nombreHoja || 'Vinculado')) : 'Referencia PAC';
     }
 
     const extractCleanText = (val) => {

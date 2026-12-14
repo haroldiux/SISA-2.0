@@ -16,15 +16,21 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Parser for Plan de Clases Excel documents.
- * Extracts all pedagogical sheets, headers, competencies, knowledges, didactic strategies, evaluations, and moments.
+ * Supports UNITEPC sheets where 1 sheet = 1 Unidad de Aprendizaje containing N independent TEMA blocks,
+ * as well as single-topic and Practical (1 sheet = 1 Práctica) formats.
  *
  * @author GentleAI SISA Architecture Team
  */
 @Component
 public class PlanesClaseExcelParser {
+
+    private static final Pattern TEMA_HEADER_PATTERN =
+            Pattern.compile("(?i)^TEMA\\s*(?:N[°ºO.]*\\s*)?0*(\\d+)\\s*[:\\-.]?(.*)$");
 
     public List<ScuPlanClaseRequest> parsePlanes(InputStream excelStream, Long defaultSesionId) throws Exception {
         List<ScuPlanClaseRequest> planes = new ArrayList<>();
@@ -35,42 +41,106 @@ public class PlanesClaseExcelParser {
                 String sheetName = sh.getSheetName();
                 if (sheetName.toUpperCase().contains("EJEMPLO")) continue;
 
-                ScuPlanClaseRequest plan = new ScuPlanClaseRequest();
-                plan.setSesionId(defaultSesionId != null ? defaultSesionId : (long) (s + 1));
-                plan.setNombreHoja(sheetName);
+                List<Integer> temaRows = findTemaStartRows(sh);
+                if (temaRows.size() >= 2) {
+                    // UNITEPC multi-topic sheet: 1 sheet = 1 Unidad de Aprendizaje with N TEMA blocks
+                    ScuPlanClaseRequest headerPlan = new ScuPlanClaseRequest();
+                    parseSheetContent(sh, headerPlan, 0, temaRows.get(0) - 1);
 
-                // Dynamic extraction from the sheet rows
-                parseSheetContent(sh, plan);
+                    for (int t = 0; t < temaRows.size(); t++) {
+                        int startRow = temaRows.get(t);
+                        int endRow = (t + 1 < temaRows.size()) ? (temaRows.get(t + 1) - 1) : sh.getLastRowNum();
 
-                // Momentos
-                List<ScuMomentoPedagogicoDto> momentos = extractMomentos(sh);
-                if (momentos.isEmpty()) momentos = defaultMomentos();
+                        ScuPlanClaseRequest plan = new ScuPlanClaseRequest();
+                        plan.setSesionId(defaultSesionId != null ? defaultSesionId : (long) (planes.size() + 1));
+                        plan.setNombreDocente(headerPlan.getNombreDocente());
+                        plan.setFecha(headerPlan.getFecha());
+                        plan.setNombreAsignatura(headerPlan.getNombreAsignatura());
+                        plan.setCarrera(headerPlan.getCarrera());
+                        plan.setUnidadTitulo(headerPlan.getUnidadTitulo());
+                        plan.setElementoCompetencia(headerPlan.getElementoCompetencia());
 
-                int totalMin = momentos.stream()
-                        .mapToInt(m -> m.getDuracionMin() != null ? m.getDuracionMin() : 0).sum();
-                plan.setDuracionTotalMin(totalMin > 0 ? totalMin : 180);
-                plan.setMomentos(momentos);
+                        String temaNum = extractTemaNumberAtRow(sh, startRow);
+                        String hojaLabel = sheetName + " · Tema " + (!temaNum.isEmpty() ? temaNum : String.valueOf(t + 1));
+                        plan.setNombreHoja(hojaLabel);
 
-                List<ScuPlanClaseDto.FaseMetodologicaDto> fases = extractFasesMetodologicas(sh);
-                if (!fases.isEmpty()) {
-                    plan.setFasesMetodologicas(fases);
+                        parseSheetContent(sh, plan, startRow, endRow);
+                        applyMomentsAndParts(sh, plan, startRow, endRow, 90);
+                        planes.add(plan);
+                    }
+                } else {
+                    // Single-topic theoretical sheet or Practical sheet (1 sheet = 1 Práctica)
+                    ScuPlanClaseRequest plan = new ScuPlanClaseRequest();
+                    plan.setSesionId(defaultSesionId != null ? defaultSesionId : (long) (planes.size() + 1));
+                    plan.setNombreHoja(sheetName);
+
+                    parseSheetContent(sh, plan, 0, sh.getLastRowNum());
+                    applyMomentsAndParts(sh, plan, 0, sh.getLastRowNum(), 180);
+                    planes.add(plan);
                 }
-                List<ScuPlanClaseDto.DesarrolloPasoDto> pasos = extractPasosDesarrollo(sh);
-                if (!pasos.isEmpty()) {
-                    plan.setPasosDesarrollo(pasos);
-                }
-
-                planes.add(plan);
             }
         }
         return planes;
     }
 
-    private void parseSheetContent(XSSFSheet sh, ScuPlanClaseRequest plan) {
+    private void applyMomentsAndParts(XSSFSheet sh, ScuPlanClaseRequest plan, int startRow, int endRow, int defaultTotal) {
+        List<ScuMomentoPedagogicoDto> momentos = extractMomentos(sh, startRow, endRow);
+        if (momentos.isEmpty()) momentos = defaultMomentos();
+
+        int totalMin = momentos.stream()
+                .filter(m -> m.getTipoMomento() == TipoMomentoPedagogico.INICIO
+                        || m.getTipoMomento() == TipoMomentoPedagogico.DESARROLLO
+                        || m.getTipoMomento() == TipoMomentoPedagogico.CIERRE)
+                .mapToInt(m -> m.getDuracionMin() != null ? m.getDuracionMin() : 0)
+                .sum();
+        plan.setDuracionTotalMin(totalMin > 0 ? totalMin : defaultTotal);
+        plan.setMomentos(momentos);
+
+        List<ScuPlanClaseDto.FaseMetodologicaDto> fases = extractFasesMetodologicas(sh, startRow, endRow);
+        if (!fases.isEmpty()) {
+            plan.setFasesMetodologicas(fases);
+        }
+        List<ScuPlanClaseDto.DesarrolloPasoDto> pasos = extractPasosDesarrollo(sh, startRow, endRow);
+        if (!pasos.isEmpty()) {
+            plan.setPasosDesarrollo(pasos);
+        }
+    }
+
+    private List<Integer> findTemaStartRows(XSSFSheet sh) {
+        List<Integer> rows = new ArrayList<>();
         int maxRow = sh.getLastRowNum();
+        for (int r = 0; r <= maxRow; r++) {
+            Row row = sh.getRow(r);
+            if (row == null) continue;
+            String colB = cellStr(row, 1);
+            String label = !colB.isEmpty() ? colB : cellStr(row, 0);
+            if (label.isEmpty()) continue;
+            Matcher m = TEMA_HEADER_PATTERN.matcher(label.trim());
+            if (!m.matches()) continue;
+            String colC = cellStr(row, 2);
+            String after = m.group(2) != null ? m.group(2).trim() : "";
+            String title = !colC.isEmpty() ? colC : after;
+            if (!title.isBlank() && !title.matches("(?i)^TEMA\\s*\\d*\\s*:?\\s*$")) {
+                rows.add(r);
+            }
+        }
+        return rows;
+    }
+
+    private String extractTemaNumberAtRow(XSSFSheet sh, int r) {
+        Row row = sh.getRow(r);
+        if (row == null) return "";
+        String colB = cellStr(row, 1);
+        String label = !colB.isEmpty() ? colB : cellStr(row, 0);
+        Matcher m = TEMA_HEADER_PATTERN.matcher(label.trim());
+        return m.matches() && m.group(1) != null ? m.group(1).trim() : "";
+    }
+
+    private void parseSheetContent(XSSFSheet sh, ScuPlanClaseRequest plan, int startRow, int endRow) {
+        int maxRow = Math.min(endRow, sh.getLastRowNum());
         boolean nextRowIsEstrategias = false;
 
-        for (int r = 0; r <= maxRow; r++) {
+        for (int r = Math.max(0, startRow); r <= maxRow; r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
 
@@ -106,9 +176,13 @@ public class PlanesClaseExcelParser {
                 plan.setElementoCompetencia(!colC.isEmpty() ? colC : extractAfterColon(colB));
             }
             if (upperB.startsWith("TEMA") && (colB.contains(":") || colB.contains(" "))) {
-                String temaVal = !colC.isEmpty() ? colC : extractAfterColon(colB);
-                if (!temaVal.isBlank() && !temaVal.matches("(?i)^TEMA\\s*\\d*\\s*:?\\s*$")) {
-                    plan.setContenidoTema(appendUnique(plan.getContenidoTema(), temaVal, " | "));
+                String temaTitle = !colC.isEmpty() ? colC : extractAfterColon(colB);
+                if (!temaTitle.isBlank() && !temaTitle.matches("(?i)^TEMA\\s*\\d*\\s*:?\\s*$")) {
+                    Matcher tm = TEMA_HEADER_PATTERN.matcher(colB.trim());
+                    String fullTema = (tm.matches() && tm.group(1) != null && !temaTitle.toUpperCase().startsWith("TEMA"))
+                            ? ("TEMA " + tm.group(1) + ": " + temaTitle)
+                            : temaTitle;
+                    plan.setContenidoTema(appendUnique(plan.getContenidoTema(), fullTema, " | "));
                 }
             }
 
@@ -242,11 +316,11 @@ public class PlanesClaseExcelParser {
         }
     }
 
-    private List<ScuPlanClaseDto.FaseMetodologicaDto> extractFasesMetodologicas(XSSFSheet sh) {
+    private List<ScuPlanClaseDto.FaseMetodologicaDto> extractFasesMetodologicas(XSSFSheet sh, int startRow, int endRow) {
         List<ScuPlanClaseDto.FaseMetodologicaDto> fases = new ArrayList<>();
         boolean inModelo = false;
-        int maxRow = sh.getLastRowNum();
-        for (int r = 0; r <= maxRow; r++) {
+        int maxRow = Math.min(endRow, sh.getLastRowNum());
+        for (int r = Math.max(0, startRow); r <= maxRow; r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
             String colB = cellStr(row, 1);
@@ -280,11 +354,11 @@ public class PlanesClaseExcelParser {
         return fases;
     }
 
-    private List<ScuPlanClaseDto.DesarrolloPasoDto> extractPasosDesarrollo(XSSFSheet sh) {
+    private List<ScuPlanClaseDto.DesarrolloPasoDto> extractPasosDesarrollo(XSSFSheet sh, int startRow, int endRow) {
         List<ScuPlanClaseDto.DesarrolloPasoDto> pasos = new ArrayList<>();
         boolean inDesarrollo = false;
-        int maxRow = sh.getLastRowNum();
-        for (int r = 0; r <= maxRow; r++) {
+        int maxRow = Math.min(endRow, sh.getLastRowNum());
+        for (int r = Math.max(0, startRow); r <= maxRow; r++) {
             Row row = sh.getRow(r);
             if (row == null) continue;
             String colB = cellStr(row, 1);
@@ -347,13 +421,17 @@ public class PlanesClaseExcelParser {
             "EVALUACIÓN DE LOS APRENDIZAJES", "TIPO DE EVALUACION", "TIPO DE EVALUACIÓN"
     );
 
-    private List<ScuMomentoPedagogicoDto> extractMomentos(XSSFSheet sh) {
+    private List<ScuMomentoPedagogicoDto> extractMomentos(XSSFSheet sh, int rangeStart, int rangeEnd) {
         Map<TipoMomentoPedagogico, ScuMomentoPedagogicoDto> grouped = new EnumMap<>(TipoMomentoPedagogico.class);
-        int maxRow = sh.getLastRowNum();
+        int minRow = Math.max(0, rangeStart);
+        int maxRow = Math.min(rangeEnd, sh.getLastRowNum());
+        String secuenciaResultados = null;
+        String secuenciaContenidos = null;
+        int extraInicioMin = 0;
 
         // Detect Practical Section 6 ("6. DESARROLLO") so Section 4 ("4. MODELO METODOLÓGICO") is never summed into durations
         int desarrolloSectionStart = -1;
-        for (int r = 0; r <= maxRow; r++) {
+        for (int r = minRow; r <= maxRow; r++) {
             String lbl = cellStr(sh, r, 1).toUpperCase();
             if (lbl.startsWith("6. DESARROLLO") || lbl.startsWith("6.- DESARROLLO")) {
                 desarrolloSectionStart = r;
@@ -361,7 +439,7 @@ public class PlanesClaseExcelParser {
             }
         }
 
-        int startRow = (desarrolloSectionStart >= 0) ? (desarrolloSectionStart + 1) : 0;
+        int startRow = (desarrolloSectionStart >= 0) ? (desarrolloSectionStart + 1) : minRow;
         boolean inSecuenciaDidactica = (desarrolloSectionStart >= 0);
 
         for (int r = startRow; r <= maxRow; r++) {
@@ -399,11 +477,21 @@ public class PlanesClaseExcelParser {
             }
             int parsedMin = parseDuracion(durStr);
 
+            if (inSecuenciaDidactica && upper.contains("RESULTADOS DE APRENDIZAJE")) {
+                if (!actividad.isBlank()) secuenciaResultados = actividad;
+                if (parsedMin > 0) extraInicioMin += parsedMin;
+                continue;
+            }
+            if (inSecuenciaDidactica && upper.contains("CONTENIDOS DE LA CLASE")) {
+                if (!actividad.isBlank()) secuenciaContenidos = actividad;
+                if (parsedMin > 0) extraInicioMin += parsedMin;
+                continue;
+            }
+
             TipoMomentoPedagogico tipo = null;
             String nombre = null;
 
-            if (upper.contains("INTRODUC") || upper.contains("INICIO") || upper.contains("APERTURA") || upper.startsWith("PREPARAC")
-                    || (inSecuenciaDidactica && parsedMin > 0 && (upper.contains("RESULTADOS DE APRENDIZAJE") || upper.contains("CONTENIDOS DE LA CLASE")))) {
+            if (upper.contains("INTRODUC") || upper.contains("INICIO") || upper.contains("APERTURA") || upper.startsWith("PREPARAC")) {
                 tipo = TipoMomentoPedagogico.INICIO;
                 nombre = "1. INICIO";
             } else if (upper.contains("CUERPO") || upper.contains("DESARROLLO") || upper.contains("PROCESO") || upper.startsWith("EJECUCI")) {
@@ -448,15 +536,20 @@ public class PlanesClaseExcelParser {
             }
         }
 
-        if (grouped.isEmpty()) {
+        if (grouped.isEmpty() && secuenciaResultados == null && secuenciaContenidos == null) {
             return List.of();
+        }
+
+        if (extraInicioMin > 0 && grouped.containsKey(TipoMomentoPedagogico.INICIO)) {
+            ScuMomentoPedagogicoDto ini = grouped.get(TipoMomentoPedagogico.INICIO);
+            ini.setDuracionMin((ini.getDuracionMin() != null ? ini.getDuracionMin() : 0) + extraInicioMin);
         }
 
         // Ensure all 3 canonical moments exist so duration arithmetic & moment completeness always pass
         grouped.putIfAbsent(TipoMomentoPedagogico.INICIO, ScuMomentoPedagogicoDto.builder()
                 .tipoMomento(TipoMomentoPedagogico.INICIO)
                 .nombreMomento("1. INICIO")
-                .duracionMin(15)
+                .duracionMin(extraInicioMin > 0 ? Math.max(15, extraInicioMin + 10) : 15)
                 .actividadesDocente("Activación cognitiva, encuadre y reactivación de conocimientos previos")
                 .actividadesEstudiante("Participación activa en preguntas orientadoras")
                 .indicadorEvaluacion("Identificación de saberes previos").build());
@@ -475,10 +568,26 @@ public class PlanesClaseExcelParser {
                 .actividadesEstudiante("Conclusiones y entrega de evidencias")
                 .indicadorEvaluacion("Síntesis del aprendizaje alcanzado").build());
 
-        List<ScuMomentoPedagogicoDto> list = new ArrayList<>(3);
+        List<ScuMomentoPedagogicoDto> list = new ArrayList<>(5);
         list.add(grouped.get(TipoMomentoPedagogico.INICIO));
         list.add(grouped.get(TipoMomentoPedagogico.DESARROLLO));
         list.add(grouped.get(TipoMomentoPedagogico.CIERRE));
+        if (secuenciaResultados != null && !secuenciaResultados.isBlank()) {
+            list.add(ScuMomentoPedagogicoDto.builder()
+                    .tipoMomento(TipoMomentoPedagogico.RESULTADOS_LOGROS)
+                    .nombreMomento("2. RESULTADOS DE APRENDIZAJE / LOGROS ESPERADOS")
+                    .duracionMin(0)
+                    .actividadesDocente(secuenciaResultados)
+                    .build());
+        }
+        if (secuenciaContenidos != null && !secuenciaContenidos.isBlank()) {
+            list.add(ScuMomentoPedagogicoDto.builder()
+                    .tipoMomento(TipoMomentoPedagogico.CONTENIDOS)
+                    .nombreMomento("3. CONTENIDOS DE LA CLASE")
+                    .duracionMin(0)
+                    .actividadesDocente(secuenciaContenidos)
+                    .build());
+        }
         return list;
     }
 

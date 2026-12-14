@@ -33,10 +33,15 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * REST Controller for the Centralized Bulk Ingestion Hub and Curricular Linter Gatekeeper.
@@ -285,11 +290,18 @@ public class CurricularIngestaController {
                     }
                 }
                 int persistedCount = 0;
+                Set<Long> usedSesionIds = new HashSet<>();
                 for (int i = 0; i < planes.size(); i++) {
                     ScuPlanClaseRequest plan = planes.get(i);
                     plan.setTemplateType(planType);
-                    if (i < targetSesiones.size()) {
-                        plan.setSesionId(targetSesiones.get(i).getId());
+                    if (!targetSesiones.isEmpty()) {
+                        SesionMatriz7 matchedSesion = findMatchingSesionForPlan(plan, targetSesiones, usedSesionIds, isPractico);
+                        if (matchedSesion == null) {
+                            log.warn("No queda sesión Matriz 7 disponible sin asignar para hoja '{}' ({})", plan.getNombreHoja(), planType);
+                            continue;
+                        }
+                        usedSesionIds.add(matchedSesion.getId());
+                        plan.setSesionId(matchedSesion.getId());
                     }
                     try {
                         this.savePlanClaseCmd.execute(plan);
@@ -299,9 +311,11 @@ public class CurricularIngestaController {
                     }
                 }
                 if (this.planDeClaseRepository != null && !targetSesiones.isEmpty() && persistedCount > 0) {
-                    for (int j = planes.size(); j < targetSesiones.size(); j++) {
-                        this.planDeClaseRepository.findBySesionId(targetSesiones.get(j).getId())
-                                .ifPresent(this.planDeClaseRepository::delete);
+                    for (SesionMatriz7 ts : targetSesiones) {
+                        if (!usedSesionIds.contains(ts.getId())) {
+                            this.planDeClaseRepository.findBySesionId(ts.getId())
+                                    .ifPresent(this.planDeClaseRepository::delete);
+                        }
                     }
                 }
                 if (report.getResumenContenido() != null) {
@@ -323,5 +337,75 @@ public class CurricularIngestaController {
             log.error("Error al confirmar ingesta curricular: {}", e.getMessage(), e);
             throw new ScuException("LINTER_CONFIRM_ERROR", "Error al persistir documento curricular: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR, e);
         }
+    }
+
+    private static final Pattern TEMA_NUM_PATTERN = Pattern.compile("(?i)\\btema\\s*(?:n[°ºo.]*\\s*)?0*(\\d+)");
+    private static final Pattern PRACTICA_NUM_PATTERN = Pattern.compile("(?i)(?:^|[^a-z0-9])(?:practica|guia|p)\\s*(?:n[°ºo.]*\\s*)?0*(\\d+)");
+
+    private SesionMatriz7 findMatchingSesionForPlan(
+            ScuPlanClaseRequest plan,
+            List<SesionMatriz7> targetSesiones,
+            Set<Long> usedSesionIds,
+            boolean isPractico) {
+        String planText = normalizePlanMatchText(
+                (plan.getContenidoTema() != null ? plan.getContenidoTema() : "") + " " +
+                (plan.getTituloPractica() != null ? plan.getTituloPractica() : "") + " " +
+                (plan.getNombreHoja() != null ? plan.getNombreHoja() : ""));
+        Pattern numPattern = isPractico ? PRACTICA_NUM_PATTERN : TEMA_NUM_PATTERN;
+        String planNum = extractFirstGroup(numPattern, planText);
+
+        if (planNum != null) {
+            for (SesionMatriz7 s : targetSesiones) {
+                if (usedSesionIds.contains(s.getId())) continue;
+                String sesText = normalizePlanMatchText(
+                        (s.getContenidoEspecifico() != null ? s.getContenidoEspecifico() : "") + " " +
+                        (s.getUnidadTematica() != null ? s.getUnidadTematica() : ""));
+                String sesNum = extractFirstGroup(numPattern, sesText);
+                if (planNum.equals(sesNum)) {
+                    return s;
+                }
+            }
+        }
+
+        String corePlan = stripPlanLabelPrefix(normalizePlanMatchText(
+                plan.getTituloPractica() != null && !plan.getTituloPractica().isBlank()
+                        ? plan.getTituloPractica()
+                        : (plan.getContenidoTema() != null ? plan.getContenidoTema() : "")));
+        if (corePlan.length() >= 6) {
+            for (SesionMatriz7 s : targetSesiones) {
+                if (usedSesionIds.contains(s.getId())) continue;
+                String coreSes = stripPlanLabelPrefix(normalizePlanMatchText(
+                        s.getContenidoEspecifico() != null ? s.getContenidoEspecifico() : s.getUnidadTematica()));
+                if (coreSes.length() >= 6 && (coreSes.contains(corePlan) || corePlan.contains(coreSes))) {
+                    return s;
+                }
+            }
+        }
+
+        for (SesionMatriz7 s : targetSesiones) {
+            if (!usedSesionIds.contains(s.getId())) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private String normalizePlanMatchText(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String nfd = Normalizer.normalize(raw, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return nfd.toLowerCase().replaceAll("\\s+", " ").trim();
+    }
+
+    private String extractFirstGroup(Pattern pattern, String text) {
+        if (text == null || text.isEmpty()) return null;
+        Matcher m = pattern.matcher(text);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private String stripPlanLabelPrefix(String text) {
+        if (text == null || text.isEmpty()) return "";
+        return text.replaceAll("^(?:tema|practica|guia)\\s*(?:n[°ºo.]*\\s*)?\\d+\\s*[:\\-.]*\\s*", "")
+                .replaceAll("\\s*\\(parte\\s+[ivx0-9]+\\)\\s*$", "")
+                .trim();
     }
 }
