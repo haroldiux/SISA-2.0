@@ -5559,7 +5559,7 @@
       if (!p.momentos) p.momentos = [];
 
       let mIntro = p.momentos.find(m => m.tipoMomento === 'INICIO' || m.tipoMomento === 'INTRODUCCION');
-      if (!mIntro) { mIntro = { tipoMomento: 'INTRODUCCION' }; p.momentos.push(mIntro); }
+      if (!mIntro) { mIntro = { tipoMomento: 'INICIO' }; p.momentos.push(mIntro); }
       mIntro.actividadesDocente = gv('plan-sec-intro');
       mIntro.duracionMin = gn('plan-sec-intro-dur');
 
@@ -5578,14 +5578,19 @@
       mCont.duracionMin = 0;
 
       let mDes = p.momentos.find(m => m.tipoMomento === 'DESARROLLO' || m.tipoMomento === 'CUERPO');
-      if (!mDes) { mDes = { tipoMomento: 'CUERPO' }; p.momentos.push(mDes); }
+      if (!mDes) { mDes = { tipoMomento: 'DESARROLLO' }; p.momentos.push(mDes); }
       mDes.actividadesDocente = gv('plan-sec-cuerpo');
       mDes.duracionMin = gn('plan-sec-cuerpo-dur');
 
       let mCie = p.momentos.find(m => m.tipoMomento === 'CIERRE' || m.tipoMomento === 'CONCLUSION');
-      if (!mCie) { mCie = { tipoMomento: 'CONCLUSION' }; p.momentos.push(mCie); }
+      if (!mCie) { mCie = { tipoMomento: 'CIERRE' }; p.momentos.push(mCie); }
       mCie.actividadesDocente = gv('plan-sec-cierre');
       mCie.duracionMin = gn('plan-sec-cierre-dur');
+
+      if (window.activePlanType !== 'PRACTICO') {
+        const sumMin = (mIntro.duracionMin || 0) + (mDes.duracionMin || 0) + (mCie.duracionMin || 0);
+        if (sumMin > 0) p.duracionTotalMin = sumMin;
+      }
 
       // Sync practical fields and 4 phases (Tasks 5.3 & 5.4)
       p.comision = gv('plan-grupo-input');
@@ -5784,23 +5789,30 @@
       localStorage.setItem('sisa_saved_planes_' + mKey, JSON.stringify(activePlanesList));
     };
 
-    window.savePlanClase = async function() {
+    window.savePlanClase = async function(silent = false) {
       if (typeof window.syncCurrentPlanFormToState === 'function') {
         window.syncCurrentPlanFormToState();
       }
       if (!activePlanesList || activePlanesList.length === 0 || !activePlanesList[activePlanSheetIndex]) {
-        if (typeof window.showToast === 'function') {
+        if (!silent && typeof window.showToast === 'function') {
           window.showToast('⚠️ No hay plan de clases activo para guardar.');
         }
-        return;
+        return false;
       }
       const p = activePlanesList[activePlanSheetIndex];
       const isPractical = (window.activePlanType === 'PRACTICO');
       const mKey = activeMateriaKey || 'default';
 
       // Ensure momentos is not empty to satisfy @NotEmpty backend bean validation
-      const totalDuration = Number(p.duracionTotalMin) || (isPractical ? 180 : 90);
       let momentosPayload = (p.momentos && p.momentos.length > 0) ? p.momentos : [];
+      const findMoment = (...types) => momentosPayload.find(m => m && types.includes(m.tipoMomento));
+      const mInicio = findMoment('INICIO', 'INTRODUCCION');
+      const mDes = findMoment('DESARROLLO', 'CUERPO');
+      const mCierre = findMoment('CIERRE', 'CONCLUSION');
+      const timedSum = (!isPractical && (mInicio || mDes || mCierre))
+        ? ((parseInt(mInicio?.duracionMin, 10) || 0) + (parseInt(mDes?.duracionMin, 10) || 0) + (parseInt(mCierre?.duracionMin, 10) || 0))
+        : 0;
+      const totalDuration = timedSum > 0 ? timedSum : (Number(p.duracionTotalMin) || (isPractical ? 180 : 90));
       if (momentosPayload.length === 0 || isPractical) {
         const f1Act = (p.fasesMetodologicas && p.fasesMetodologicas[0]?.actividadDocente) || 'Preparación e inducción a la práctica';
         const f2Act = (p.fasesMetodologicas && p.fasesMetodologicas[1]?.actividadDocente) || 'Ejecución práctica guiada y autónoma';
@@ -5910,20 +5922,23 @@
           if (data && data.data && data.data.id) {
             p.id = data.data.id;
           }
-          if (typeof window.showToast === 'function') {
+          if (!silent && typeof window.showToast === 'function') {
             window.showToast('✅ Plan de clase guardado exitosamente en el servidor.');
           }
+          return true;
         } else {
           // Graceful fallback to local persistence
-          if (typeof window.showToast === 'function') {
+          if (!silent && typeof window.showToast === 'function') {
             window.showToast('💾 Plan de clase guardado localmente en navegador.');
           }
+          return false;
         }
       } catch (err) {
         console.warn('Error al guardar plan de clase:', err);
-        if (typeof window.showToast === 'function') {
+        if (!silent && typeof window.showToast === 'function') {
           window.showToast('💾 Plan de clase respaldado localmente en navegador.');
         }
+        return false;
       } finally {
         if (btn) btn.innerText = origText || 'Guardar Plan';
         if (typeof window.refreshNextSessionReminders === 'function') {
@@ -6518,6 +6533,12 @@ window.saveCurrentDocenteData = async function(silent = false) {
   // Also persist PAC state with dual isolation (GRAL vs PRACTICO)
   if (typeof window.syncCurrentPacDomToState === 'function') {
     window.syncCurrentPacDomToState();
+  }
+
+  // Also persist active Plan de Clase when editing Tab 4
+  const tabPlanesEl = document.getElementById('tab-planes');
+  if (tabPlanesEl && !tabPlanesEl.classList.contains('hidden') && typeof activePlanesList !== 'undefined' && Array.isArray(activePlanesList) && activePlanesList[activePlanSheetIndex] && typeof window.savePlanClase === 'function') {
+    await window.savePlanClase(true);
   }
 
 

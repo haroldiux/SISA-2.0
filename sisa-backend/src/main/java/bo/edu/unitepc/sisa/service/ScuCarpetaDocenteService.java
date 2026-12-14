@@ -528,6 +528,22 @@ public class ScuCarpetaDocenteService {
                 }
             }
             pm.put("momentos", momentos);
+            String secRes = strOrNull(meta.get("secuenciaResultados"));
+            if (secRes != null) {
+                Map<String, Object> mr = new LinkedHashMap<>();
+                mr.put("tipoMomento", "RESULTADOS_LOGROS");
+                mr.put("duracionMin", 0);
+                mr.put("actividadesDocente", secRes);
+                momentos.add(mr);
+            }
+            String secCont = strOrNull(meta.get("secuenciaContenidos"));
+            if (secCont != null) {
+                Map<String, Object> mc = new LinkedHashMap<>();
+                mc.put("tipoMomento", "CONTENIDOS");
+                mc.put("duracionMin", 0);
+                mc.put("actividadesDocente", secCont);
+                momentos.add(mc);
+            }
             out.add(pm);
         }
         return out;

@@ -65,12 +65,42 @@ public class ScuSavePlanClaseCmd {
             throw new ScuException("SESION_NOT_FOUND", "Sesión Matriz 7 no encontrada: " + request.getSesionId(), HttpStatus.NOT_FOUND);
         }
 
-        // Arithmetic validation of 3 moments duration
+        // Partition timed DB moments (INICIO/DESARROLLO/CIERRE) from untimed didactic sequence texts
         if (request.getMomentos() == null || request.getMomentos().isEmpty()) {
             throw new ScuPlanDurationMismatchException("El plan de clase debe contener los 3 momentos pedagógicos.");
         }
 
-        int totalMomentsDuration = request.getMomentos().stream()
+        Map<TipoMomentoPedagogico, ScuMomentoPedagogicoDto> timedMomentos = new LinkedHashMap<>();
+        String secuenciaResultados = null;
+        String secuenciaContenidos = null;
+        boolean hasResultados = false;
+        boolean hasContenidos = false;
+
+        for (ScuMomentoPedagogicoDto m : request.getMomentos()) {
+            if (m == null || m.getTipoMomento() == null) continue;
+            TipoMomentoPedagogico rawTipo = m.getTipoMomento();
+            if (rawTipo == TipoMomentoPedagogico.RESULTADOS_LOGROS) {
+                hasResultados = true;
+                secuenciaResultados = m.getActividadesDocente() != null ? m.getActividadesDocente().trim() : null;
+                continue;
+            }
+            if (rawTipo == TipoMomentoPedagogico.CONTENIDOS) {
+                hasContenidos = true;
+                secuenciaContenidos = m.getActividadesDocente() != null ? m.getActividadesDocente().trim() : null;
+                continue;
+            }
+            TipoMomentoPedagogico canonical = switch (rawTipo) {
+                case INTRODUCCION, INICIO -> TipoMomentoPedagogico.INICIO;
+                case CUERPO, DESARROLLO -> TipoMomentoPedagogico.DESARROLLO;
+                case CONCLUSION, CIERRE -> TipoMomentoPedagogico.CIERRE;
+                default -> null;
+            };
+            if (canonical != null && (!timedMomentos.containsKey(canonical) || rawTipo == canonical)) {
+                timedMomentos.put(canonical, m);
+            }
+        }
+
+        int totalMomentsDuration = timedMomentos.values().stream()
                 .mapToInt(m -> (m.getDuracionMin() != null ? m.getDuracionMin() : 0))
                 .sum();
 
@@ -83,11 +113,7 @@ public class ScuSavePlanClaseCmd {
 
         // Verify all 3 moments are represented: INICIO, DESARROLLO, CIERRE
         Set<TipoMomentoPedagogico> presentMoments = EnumSet.noneOf(TipoMomentoPedagogico.class);
-        for (ScuMomentoPedagogicoDto m : request.getMomentos()) {
-            if (m.getTipoMomento() != null) {
-                presentMoments.add(m.getTipoMomento());
-            }
-        }
+        presentMoments.addAll(timedMomentos.keySet());
         if (!presentMoments.contains(TipoMomentoPedagogico.INICIO) ||
             !presentMoments.contains(TipoMomentoPedagogico.DESARROLLO) ||
             !presentMoments.contains(TipoMomentoPedagogico.CIERRE)) {
@@ -97,13 +123,21 @@ public class ScuSavePlanClaseCmd {
         PlanDeClase plan = this.planRepository.findBySesionId(sesion.getId())
                 .orElse(new PlanDeClase());
 
+        Map<String, Object> prevMeta = plan.getMetadata();
+        if (!hasResultados && prevMeta != null && prevMeta.get("secuenciaResultados") instanceof String prevRes) {
+            secuenciaResultados = prevRes;
+        }
+        if (!hasContenidos && prevMeta != null && prevMeta.get("secuenciaContenidos") instanceof String prevCont) {
+            secuenciaContenidos = prevCont;
+        }
+
         plan.setSesion(sesion);
         plan.setEstado(EstadoPlanificacion.BORRADOR);
         plan.setDuracionTotalMin(request.getDuracionTotalMin());
         plan.setObjetivoSesion(request.getObjetivoSesion() != null ? request.getObjetivoSesion() : "Sesión pedagógica");
         plan.setRecursosDidacticos(request.getRecursosDidacticos() != null ? request.getRecursosDidacticos() : new java.util.ArrayList<>());
         plan.setPlanType(request.getTemplateType() != null ? request.getTemplateType() : "TEORICO");
-        plan.setMetadata(buildMetadata(request));
+        plan.setMetadata(buildMetadata(request, secuenciaResultados, secuenciaContenidos));
         plan.setActualizadoEn(OffsetDateTime.now());
 
         // Update momentos in place to preserve IDs and prevent uq_plan_momento unique constraint violations
@@ -113,9 +147,9 @@ public class ScuSavePlanClaseCmd {
 
         Set<TipoMomentoPedagogico> incomingTipos = EnumSet.noneOf(TipoMomentoPedagogico.class);
 
-        for (ScuMomentoPedagogicoDto mDto : request.getMomentos()) {
-            TipoMomentoPedagogico tipo = mDto.getTipoMomento();
-            if (tipo == null) continue;
+        for (Map.Entry<TipoMomentoPedagogico, ScuMomentoPedagogicoDto> entry : timedMomentos.entrySet()) {
+            TipoMomentoPedagogico tipo = entry.getKey();
+            ScuMomentoPedagogicoDto mDto = entry.getValue();
             incomingTipos.add(tipo);
 
             MomentoPedagogico m = existingMap.get(tipo);
@@ -139,8 +173,10 @@ public class ScuSavePlanClaseCmd {
         return this._mapToResponse(saved);
     }
 
-    private Map<String, Object> buildMetadata(ScuPlanClaseRequest req) {
+    private Map<String, Object> buildMetadata(ScuPlanClaseRequest req, String secuenciaResultados, String secuenciaContenidos) {
         Map<String, Object> meta = new LinkedHashMap<>();
+        putMeta(meta, "secuenciaResultados", secuenciaResultados);
+        putMeta(meta, "secuenciaContenidos", secuenciaContenidos);
         putMeta(meta, "nombreHoja", req.getNombreHoja());
         putMeta(meta, "unidadTitulo", req.getUnidadTitulo());
         putMeta(meta, "contenidoTema", req.getContenidoTema());
