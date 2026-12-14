@@ -6944,12 +6944,14 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
 
     // 4. Planes de Clase Teóricos y Prácticos (limpiar borradores locales obsoletos al hidratar desde backend)
     if (Array.isArray(data.planesTeoricos) && data.planesTeoricos.length > 0) {
+      window.activePlanesTeoricoList = data.planesTeoricos;
       localStorage.setItem('sisa_saved_planes_teorico_' + mKey, JSON.stringify(data.planesTeoricos));
       Object.keys(localStorage).forEach(lsKey => {
         if (lsKey.startsWith('sisa_plan_teorico_' + mKey + '_')) localStorage.removeItem(lsKey);
       });
     }
     if (Array.isArray(data.planesPracticos) && data.planesPracticos.length > 0) {
+      window.activePlanesPracticoList = data.planesPracticos;
       localStorage.setItem('sisa_saved_planes_prac_' + mKey, JSON.stringify(data.planesPracticos));
       Object.keys(localStorage).forEach(lsKey => {
         if (lsKey.startsWith('sisa_plan_practico_' + mKey + '_')) localStorage.removeItem(lsKey);
@@ -6967,9 +6969,6 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
     }
     if (typeof window.loadActivePlanStateToDom === 'function') {
       window.loadActivePlanStateToDom(window.activePlanType || (window.activePacType === 'PRACTICO' ? 'PRACTICO' : 'TEORICO'));
-    }
-    if (typeof window.updateAutoSaveBadge === 'function') {
-      window.updateAutoSaveBadge('SAVED');
     }
     if (typeof window.refreshNextSessionReminders === 'function') {
       window.refreshNextSessionReminders();
@@ -19288,15 +19287,10 @@ document.addEventListener('change', (e) => {
         ? (Array.isArray(window.activePlanesPracticoList) && window.activePlanesPracticoList.length > 0 ? window.activePlanesPracticoList : [])
         : (Array.isArray(window.activePlanesTeoricoList) && window.activePlanesTeoricoList.length > 0 ? window.activePlanesTeoricoList : []);
 
-      if (planList.length === 0 && typeof activePlanesList !== 'undefined' && Array.isArray(activePlanesList) && activePlanesList.length > 0) {
-        const expectedType = isPractica ? 'PRACTICO' : 'TEORICO';
-        const filtered = activePlanesList.filter(p => String(p.planType || '').toUpperCase().includes(expectedType));
-        planList = filtered.length > 0 ? filtered : activePlanesList;
-      }
       if (planList.length === 0) {
         const lsPrefixes = isPractica
-          ? ['sisa_saved_planes_prac_', 'sisa_saved_planes_']
-          : ['sisa_saved_planes_teo_', 'sisa_saved_planes_'];
+          ? ['sisa_saved_planes_prac_']
+          : ['sisa_saved_planes_teorico_', 'sisa_saved_planes_teo_', 'sisa_saved_planes_'];
         for (const pref of lsPrefixes) {
           for (const k of keysToCheck) {
             try {
@@ -19309,6 +19303,11 @@ document.addEventListener('change', (e) => {
           }
           if (planList.length > 0) break;
         }
+      }
+      if (planList.length === 0 && typeof activePlanesList !== 'undefined' && Array.isArray(activePlanesList) && activePlanesList.length > 0) {
+        const expectedType = isPractica ? 'PRACTICO' : 'TEORICO';
+        const filtered = activePlanesList.filter(p => String(p.planType || '').toUpperCase().includes(expectedType));
+        if (filtered.length > 0) planList = filtered;
       }
       if (!Array.isArray(planList) || planList.length === 0) return null;
 
