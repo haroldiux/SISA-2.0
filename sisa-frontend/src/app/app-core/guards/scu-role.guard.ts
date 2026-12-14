@@ -22,7 +22,16 @@ export class ScuRoleGuard implements CanActivate {
     const expectedRoles: ScuRoleEnum[] = route.data['roles'] || [];
     const currentRole = this._authService.currentRole;
 
-    if (!currentRole || (expectedRoles.length > 0 && !expectedRoles.includes(currentRole))) {
+    if (!currentRole) {
+      this._redirectByRole(currentRole);
+      return false;
+    }
+
+    if (currentRole === ScuRoleEnum.ROLE_ADMIN) {
+      return true;
+    }
+
+    if (expectedRoles.length > 0 && !expectedRoles.includes(currentRole)) {
       // If role not matching, redirect to default accessible route
       this._redirectByRole(currentRole);
       return false;
@@ -33,6 +42,9 @@ export class ScuRoleGuard implements CanActivate {
 
   private _redirectByRole(role: ScuRoleEnum | null): void {
     switch (role) {
+      case ScuRoleEnum.ROLE_ADMIN:
+        this._router.navigate(['/secure/executive-dashboard']);
+        break;
       case ScuRoleEnum.ROLE_DOCENTE:
         this._router.navigate(['/secure/docente-planning']);
         break;

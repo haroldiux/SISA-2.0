@@ -37,7 +37,8 @@ public interface PacRepository extends JpaRepository<Pac, Long>, JpaSpecificatio
     @Query("SELECT p FROM Pac p WHERE p.asignacion.campus.sede.id = :sedeId AND p.asignacion.gestion.id = :gestionId")
     List<Pac> findBySedeAndGestion(@Param("sedeId") Long sedeId, @Param("gestionId") Long gestionId);
 
-    @Query("SELECT p FROM Pac p WHERE UPPER(COALESCE(p.materiaCodigo, p.asignacion.asignatura.codigo)) = UPPER(:codigo) ORDER BY p.actualizadoEn DESC")
+    @Query("SELECT p FROM Pac p LEFT JOIN p.asignacion ad LEFT JOIN ad.asignatura a " +
+            "WHERE UPPER(COALESCE(p.materiaCodigo, a.codigo)) = UPPER(:codigo) ORDER BY p.actualizadoEn DESC")
     List<Pac> findByAsignaturaCodigoIgnoreCase(@Param("codigo") String codigo);
 
     List<Pac> findByMateriaCodigoIgnoreCaseOrderByActualizadoEnDesc(String materiaCodigo);

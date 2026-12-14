@@ -711,7 +711,7 @@ public class ScuReportesService {
                     .toList();
             List<SeguimientoClase> gSeg = docSegAll.stream()
                     .filter(s -> ScuGrupoCatalogService.matchesSessionToGroup(
-                            g.materiaCodigo(),
+                            s.getMateriaCodigo(),
                             s.getTipoClase() != null ? s.getTipoClase().name() : "TEORICA",
                             s.getComision(),
                             s.getDocenteCi(),

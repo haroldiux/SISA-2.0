@@ -5,11 +5,13 @@ import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse.MomentosSta
 import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse.RecursoHistogramaDto;
 import bo.edu.unitepc.sisa.api.dto.ResumenMateriaSeguimientoResponse.SesionSeguimientoItemDto;
 import bo.edu.unitepc.sisa.domain.model.Asignatura;
+import bo.edu.unitepc.sisa.domain.model.SeaCarrera;
 import bo.edu.unitepc.sisa.domain.model.SeaGrupo;
 import bo.edu.unitepc.sisa.domain.model.SeaMateria;
 import bo.edu.unitepc.sisa.domain.model.SeguimientoClase;
 import bo.edu.unitepc.sisa.domain.model.Usuario;
 import bo.edu.unitepc.sisa.domain.repository.AsignaturaRepository;
+import bo.edu.unitepc.sisa.domain.repository.SeaCarreraRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeaGrupoRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeaMateriaRepository;
 import bo.edu.unitepc.sisa.domain.repository.SeguimientoClaseRepository;
@@ -42,6 +44,9 @@ public class ScuGetMateriaAuditoriaCmd {
     @Autowired(required = false)
     private SeaMateriaRepository seaMateriaRepository;
 
+    @Autowired(required = false)
+    private SeaCarreraRepository seaCarreraRepository;
+
     public ScuGetMateriaAuditoriaCmd(
             SeguimientoClaseRepository seguimientoRepository,
             AsignaturaRepository asignaturaRepository,
@@ -64,8 +69,11 @@ public class ScuGetMateriaAuditoriaCmd {
         // 2. Identificar datos de materia y carrera
         Optional<Asignatura> asigOpt = this.asignaturaRepository.findByCodigo(cleanMateria);
         String materiaNombre = asigOpt.map(Asignatura::getNombre).orElse(null);
-        if (materiaNombre == null && this.seaMateriaRepository != null && !cleanMateria.isBlank()) {
-            materiaNombre = this.seaMateriaRepository.findByCodigoIgnoreCase(cleanMateria).stream()
+        List<SeaMateria> seaMatches = (this.seaMateriaRepository != null && !cleanMateria.isBlank())
+                ? this.seaMateriaRepository.findByCodigoIgnoreCase(cleanMateria)
+                : List.of();
+        if (materiaNombre == null && !seaMatches.isEmpty()) {
+            materiaNombre = seaMatches.stream()
                     .map(SeaMateria::getNombre)
                     .filter(n -> n != null && !n.isBlank())
                     .findFirst()
@@ -75,11 +83,31 @@ public class ScuGetMateriaAuditoriaCmd {
             materiaNombre = cleanMateria;
         }
         String carreraCodigo = seguimientos.isEmpty()
-                ? asigOpt.map(a -> a.getCarrera() != null ? a.getCarrera().getCodigo() : "").orElse("")
+                ? ""
                 : seguimientos.get(0).getCarreraCodigo();
+        if ((carreraCodigo == null || carreraCodigo.isBlank()) && !seaMatches.isEmpty() && this.seaCarreraRepository != null) {
+            carreraCodigo = seaMatches.stream()
+                    .map(SeaMateria::getCarreraId)
+                    .filter(id -> id != null && !id.isBlank())
+                    .map(id -> this.seaCarreraRepository.findById(id).map(SeaCarrera::getCodigo).orElse(""))
+                    .filter(c -> c != null && !c.isBlank())
+                    .findFirst()
+                    .orElse("");
+        }
+        if (carreraCodigo == null || carreraCodigo.isBlank()) {
+            carreraCodigo = asigOpt.map(a -> a.getCarrera() != null ? a.getCarrera().getCodigo() : "").orElse("");
+        }
 
-        // 3. Identificar docente titular
+        // 3. Identificar docente titular (desde seguimiento o grupos SEA)
         String docenteCi = seguimientos.isEmpty() ? "" : seguimientos.get(0).getDocenteCi();
+        if ((docenteCi == null || docenteCi.isBlank()) && !seaMatches.isEmpty() && this.seaGrupoRepository != null) {
+            docenteCi = seaMatches.stream()
+                    .flatMap(sm -> this.seaGrupoRepository.findByMateriaId(sm.getId()).stream())
+                    .map(SeaGrupo::getDocenteCi)
+                    .filter(ci -> ci != null && !ci.isBlank())
+                    .findFirst()
+                    .orElse("");
+        }
         String docenteNombre = resolveDocenteNombre(docenteCi);
 
         // 4. Calcular metricas longitudinales de momentos pedagogicos (3 legacy + 5 oficiales)

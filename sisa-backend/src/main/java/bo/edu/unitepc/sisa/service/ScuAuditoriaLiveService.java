@@ -287,41 +287,50 @@ public class ScuAuditoriaLiveService {
         if (hasText(materiaCodigo) && this.pacRepository != null) {
             List<Pac> pacs = this.pacRepository.findByAsignaturaCodigoIgnoreCase(materiaCodigo);
             if (pacs != null && !pacs.isEmpty()) {
-                matchedPac = pacs.get(0);
+                List<Pac> prioritized = new ArrayList<>();
                 if (hasText(docenteCi)) {
                     for (Pac p : pacs) {
-                        if (p.getAsignacion() != null && p.getAsignacion().getDocente() != null
-                                && docenteCi.trim().equalsIgnoreCase(p.getAsignacion().getDocente().getCi())) {
-                            matchedPac = p;
+                        String pDocCi = hasText(p.getDocenteCi()) ? p.getDocenteCi()
+                                : (p.getAsignacion() != null && p.getAsignacion().getDocente() != null
+                                        ? p.getAsignacion().getDocente().getCi() : null);
+                        if (hasText(pDocCi) && docenteCi.trim().equalsIgnoreCase(pDocCi.trim())) {
+                            prioritized.add(p);
+                        }
+                    }
+                }
+                for (Pac p : pacs) {
+                    if (!prioritized.contains(p)) prioritized.add(p);
+                }
+                matchedPac = prioritized.get(0);
+                if (this.sesionMatriz7Repository != null) {
+                    LocalDate today = LocalDate.now(BOLIVIA_ZONE);
+                    for (Pac candidatePac : prioritized) {
+                        Optional<SesionMatriz7> exactToday = this.sesionMatriz7Repository.findByPacIdAndFechaProgramada(candidatePac.getId(), today);
+                        if (exactToday.isPresent()) {
+                            matchedPac = candidatePac;
+                            sesionObjetivo = exactToday.get();
+                            break;
+                        }
+                        List<SesionMatriz7> allSes = this.sesionMatriz7Repository.findByPacIdOrderByNroSesionAsc(candidatePac.getId());
+                        if (allSes != null && !allSes.isEmpty()) {
+                            matchedPac = candidatePac;
+                            for (SesionMatriz7 s : allSes) {
+                                if (s.getFechaProgramada() != null && !s.getFechaProgramada().isBefore(today)) {
+                                    sesionObjetivo = s;
+                                    break;
+                                }
+                            }
+                            if (sesionObjetivo == null) {
+                                sesionObjetivo = allSes.get(allSes.size() - 1);
+                            }
                             break;
                         }
                     }
                 }
             }
         }
-
-        if (matchedPac != null && this.sesionMatriz7Repository != null) {
-            LocalDate today = LocalDate.now(BOLIVIA_ZONE);
-            Optional<SesionMatriz7> exactToday = this.sesionMatriz7Repository.findByPacIdAndFechaProgramada(matchedPac.getId(), today);
-            if (exactToday.isPresent()) {
-                sesionObjetivo = exactToday.get();
-            } else {
-                List<SesionMatriz7> allSes = this.sesionMatriz7Repository.findByPacIdOrderByNroSesionAsc(matchedPac.getId());
-                if (allSes != null && !allSes.isEmpty()) {
-                    for (SesionMatriz7 s : allSes) {
-                        if (s.getFechaProgramada() != null && !s.getFechaProgramada().isBefore(today)) {
-                            sesionObjetivo = s;
-                            break;
-                        }
-                    }
-                    if (sesionObjetivo == null) {
-                        sesionObjetivo = allSes.get(allSes.size() - 1);
-                    }
-                }
-            }
-            if (sesionObjetivo != null) {
-                planClase = sesionObjetivo.getPlanDeClase();
-            }
+        if (sesionObjetivo != null) {
+            planClase = sesionObjetivo.getPlanDeClase();
         }
 
         Map<String, Object> sessionPlanMap = null;

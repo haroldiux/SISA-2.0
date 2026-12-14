@@ -2903,7 +2903,7 @@
                       <div id="seg-tema-finalizado-card" class="p-3.5 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                           <label class="flex items-center gap-2.5 cursor-pointer select-none">
-                            <input type="checkbox" id="seg-tema-finalizado-cb" onchange="window.onTemaFinalizadoToggle()" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
+                            <input type="checkbox" id="seg-tema-finalizado-cb" onchange="if (typeof window.onTemaFinalizadoToggle === 'function') window.onTemaFinalizadoToggle()" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
                             <div>
                               <span class="text-xs font-semibold text-[var(--sp-ink)] block">¿Finalizó el tema o unidad en esta sesión?</span>
                               <span class="text-[11px] text-[var(--sp-ink-3)] block">Al concluir un tema o unidad, debes adjuntar o registrar sus preguntas de evaluación.</span>
@@ -3785,7 +3785,7 @@
             </div>
 
             <!-- 1-Row Filter Bar + Horario Popover -->
-            <div class="bg-[var(--sp-surface)] p-3 rounded-xl border border-[var(--sp-border)] flex flex-wrap lg:flex-nowrap items-center gap-2.5">
+            <div class="bg-[var(--sp-surface)] p-3 rounded-xl border border-[var(--sp-border)] flex flex-wrap items-center gap-2.5">
               <div class="w-full sm:w-48 flex-shrink-0">
                 <select id="audit-campus-select" onchange="window.handleAuditCampusChange(this.value)" aria-label="Campus físico" class="sp-input w-full text-xs font-semibold bg-[var(--sp-surface-2)] border border-[var(--sp-border)] rounded-lg px-2.5 py-1.5 text-[var(--sp-ink)] cursor-pointer outline-none">
                   <option value="ALL">Todos los campus</option>
@@ -5599,7 +5599,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="acc-car-tipo" class="block text-[11px] font-bold text-[var(--sp-ink-2)] mb-1">Tipo de Acción</label>
-            <select id="acc-car-tipo" onchange="window.onAccionCarreraTipoChange(this.value)" class="w-full px-3 py-2 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] text-xs text-[var(--sp-ink)] outline-none">
+            <select id="acc-car-tipo" onchange="if (typeof window.onAccionCarreraTipoChange === 'function') window.onAccionCarreraTipoChange(this.value)" class="w-full px-3 py-2 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] text-xs text-[var(--sp-ink)] outline-none">
               <option value="REUNION_COORDINACION">Reunión de coordinación y apoyo</option>
               <option value="EXHORTO_PREVENTIVO">Exhorto preventivo de cumplimiento</option>
               <option value="PLAN_NIVELACION">Plan de nivelación / reprogramación</option>

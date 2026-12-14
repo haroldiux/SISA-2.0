@@ -8,6 +8,7 @@ import bo.edu.unitepc.sisa.api.request.GuardarAccionCarreraRequest;
 import bo.edu.unitepc.sisa.api.request.GuardarSeguimientoClaseRequest;
 import bo.edu.unitepc.sisa.builder.ResourceBuilder;
 import bo.edu.unitepc.sisa.builder.ResourcesBuilder;
+import bo.edu.unitepc.sisa.domain.enums.TipoSesion;
 import bo.edu.unitepc.sisa.domain.model.SeguimientoPreguntaArchivo;
 import bo.edu.unitepc.sisa.service.ScuAccionCarreraService;
 import bo.edu.unitepc.sisa.service.ScuSeguimientoPreguntasService;
@@ -17,6 +18,7 @@ import bo.edu.unitepc.sisa.service.command.ScuGetSemaforoCarreraCmd;
 import bo.edu.unitepc.sisa.service.command.ScuSaveSeguimientoClaseCmd;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -91,8 +94,37 @@ public class ScuSeguimientoController {
         );
     }
 
+    @GetMapping("/sesion")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> getSeguimientoByContext(
+            @RequestParam String materiaCodigo,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaEjecucion,
+            @RequestParam(defaultValue = "TEORICA") String tipoClase,
+            @RequestParam(defaultValue = "TA-01") String comision,
+            @RequestParam(required = false) Long sesionMatriz7Id) {
+        TipoSesion tipoEnum = TipoSesion.TEORICA;
+        if (tipoClase != null && !tipoClase.isBlank()) {
+            String upper = tipoClase.trim().toUpperCase();
+            if (upper.contains("PRAC") || upper.contains("LAB") || upper.contains("CLIN")) {
+                tipoEnum = TipoSesion.PRACTICA;
+            }
+        }
+        return this.getSeguimientoSesionCmd
+                .executeByContext(sesionMatriz7Id, materiaCodigo, fechaEjecucion, tipoEnum, comision)
+                .map(dto -> ResponseEntity.ok(
+                        ResourceBuilder.of(dto)
+                                .message("Seguimiento de sesión obtenido exitosamente")
+                                .build()
+                ))
+                .orElseGet(() -> ResponseEntity.ok(
+                        ResourceBuilder.<SeguimientoClaseDto>of(null)
+                                .message("No se encontró seguimiento didáctico registrado para la sesión indicada")
+                                .build()
+                ));
+    }
+
     @GetMapping("/sesion/{sesionId}")
-    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
     public ResponseEntity<Map<String, Object>> getSeguimientoBySesion(
             @PathVariable Long sesionId) {
         return this.getSeguimientoSesionCmd.execute(sesionId)
@@ -109,7 +141,7 @@ public class ScuSeguimientoController {
     }
 
     @GetMapping("/materia/{materiaCodigo}")
-    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
     public ResponseEntity<Map<String, Object>> getMateriaAuditoria(
             @PathVariable String materiaCodigo,
             @RequestParam(defaultValue = "2-2026") String gestionCodigo) {

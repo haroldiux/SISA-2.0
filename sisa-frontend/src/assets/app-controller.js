@@ -6316,9 +6316,9 @@ window.updateAutoSaveStatus = function(status) {
           if (toast && toast.style.opacity === '0') {
             toast.style.display = 'none';
           }
-        }, 300);
+        }, 250);
       }
-    }, 3500);
+    }, 2000);
   }
 
   if (window.lucide) window.lucide.createIcons();
@@ -17022,8 +17022,16 @@ document.addEventListener('change', (e) => {
   // ═══════════════════════════════════════════════════════════════════════════
   // MODULE: TAB 5 - STUDENT ROSTER & ATTENDANCE TRACKING (GentleAI SDD change 12)
   // ═══════════════════════════════════════════════════════════════════════════
+  function formatLocalIsoDate(d) {
+    const dt = d instanceof Date ? d : new Date();
+    const yyyy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   let currentAttendanceSession = {
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: formatLocalIsoDate(new Date()),
     tipoClase: 'TEORICA',
     comision: 'TA-01',
     tema: '',
@@ -17669,11 +17677,24 @@ document.addEventListener('change', (e) => {
     });
 
     const currentUserObj = (() => {
-      try { return JSON.parse(localStorage.getItem('sisa_user') || 'null'); } catch (e) { return null; }
+      try { return JSON.parse(localStorage.getItem('sisa_user') || localStorage.getItem('scu_user_info') || 'null'); } catch (e) { return null; }
     })();
-    const careerCode = data.careerCode || data.carreraCodigo || (estudiantesPayload[0] ? estudiantesPayload[0].carreraCodigo : null);
-    const docenteCiVal = (data.teacherCi || (currentUserObj && (currentUserObj.ci || currentUserObj.username)) || '');
-    const docenteNombreVal = (data.teacherName || (currentUserObj && (currentUserObj.nombreCompleto || [currentUserObj.nombres, currentUserObj.apellidos].filter(Boolean).join(' '))) || '');
+    const activeDocObj = window.__ACTIVE_DOCENTE__ || null;
+    const careerCode = data.careerCode || data.carreraCodigo || (Array.isArray(data.carrerasCodes) && data.carrerasCodes[0]) || (estudiantesPayload[0] ? estudiantesPayload[0].carreraCodigo : null);
+    const docenteCiVal = (
+      data.teacherCi
+      || data.docenteCi
+      || (activeDocObj && activeDocObj.ci)
+      || (currentUserObj && (currentUserObj.ci || currentUserObj.username))
+      || ''
+    );
+    const docenteNombreVal = (
+      data.teacherName
+      || data.docenteNombre
+      || (activeDocObj && (activeDocObj.nombreCompleto || activeDocObj.nombre || [activeDocObj.nombres, activeDocObj.apellidos].filter(Boolean).join(' ')))
+      || (currentUserObj && (currentUserObj.nombreCompleto || [currentUserObj.nombres, currentUserObj.apellidos].filter(Boolean).join(' ')))
+      || ''
+    );
 
     const payload = {
       materiaCodigo: data.codigo || mKey,
@@ -18107,6 +18128,7 @@ document.addEventListener('change', (e) => {
         window.showToast('Error al guardar acción de apoyo estudiantil');
       }
     } finally {
+      _submittingAuditInSitu = false;
       if (btn) btn.disabled = false;
     }
   };
@@ -18301,50 +18323,54 @@ document.addEventListener('change', (e) => {
     slots = Array.from(uniqueSlotsMap.values());
     slots.sort((a, b) => (a.dayInfo.offset - b.dayInfo.offset) || a.startTime.localeCompare(b.startTime));
 
-    // Retrieve real Cronograma Teórico (Matriz 7)
-    const lookupKeys = [...new Set([mKey, 'SIS-113', window.activeMateriaKey, (typeof currentSubjectCode !== 'undefined' ? currentSubjectCode : null)].filter(Boolean))];
+    // Retrieve real Cronograma Teórico (Matriz 7): prefer live loaded PAC state before localStorage fallback
+    const lookupKeys = [...new Set([mKey, data && data.codigo, window.activeMateriaKey, (typeof currentSubjectCode !== 'undefined' ? currentSubjectCode : null)].filter(Boolean))];
     let matriz7 = [];
-    for (const k of lookupKeys) {
-      const savedPac = localStorage.getItem('sisa_saved_pac_gral_' + k) || localStorage.getItem('sisa_saved_pac_' + k);
-      if (savedPac) {
-        try {
-          const parsed = JSON.parse(savedPac);
-          if (parsed && Array.isArray(parsed.matriz7) && parsed.matriz7.length > 0) {
-            matriz7 = parsed.matriz7;
-            break;
-          }
-        } catch (e) {}
-      }
-    }
-    if (matriz7.length === 0 && window.activePacGralData && Array.isArray(window.activePacGralData.matriz7) && window.activePacGralData.matriz7.length > 0) {
+    if (window.activePacGralData && Array.isArray(window.activePacGralData.matriz7) && window.activePacGralData.matriz7.length > 0) {
       matriz7 = window.activePacGralData.matriz7;
+    }
+    if (matriz7.length === 0) {
+      for (const k of lookupKeys) {
+        const savedPac = localStorage.getItem('sisa_saved_pac_gral_' + k) || localStorage.getItem('sisa_saved_pac_' + k);
+        if (savedPac) {
+          try {
+            const parsed = JSON.parse(savedPac);
+            if (parsed && Array.isArray(parsed.matriz7) && parsed.matriz7.length > 0) {
+              matriz7 = parsed.matriz7;
+              break;
+            }
+          } catch (e) {}
+        }
+      }
     }
     if (matriz7.length === 0 && typeof window.extractCurrentCronogramaFromDom === 'function') {
       const live = window.extractCurrentCronogramaFromDom();
       if (live && live.length > 0) matriz7 = live;
     }
 
-    // Retrieve real Cronograma Práctico (Sección 8 del PAC Práctico)
+    // Retrieve real Cronograma Práctico (Sección 8 del PAC Práctico): prefer live loaded PAC state
     let pracMatriz = [];
-    for (const k of lookupKeys) {
-      const savedPacPrac = localStorage.getItem('sisa_saved_pac_prac_' + k);
-      if (savedPacPrac) {
-        try {
-          const parsedPrac = JSON.parse(savedPacPrac);
-          if (parsedPrac && Array.isArray(parsedPrac.matriz7) && parsedPrac.matriz7.length > 0) {
-            pracMatriz = parsedPrac.matriz7;
-            break;
-          } else if (parsedPrac && Array.isArray(parsedPrac.pacPracticas) && parsedPrac.pacPracticas.length > 0) {
-            pracMatriz = parsedPrac.pacPracticas;
-            break;
-          }
-        } catch (e) {}
-      }
-    }
-    if (pracMatriz.length === 0 && window.activePacPracData) {
+    if (window.activePacPracData) {
       pracMatriz = (window.activePacPracData.matriz7 && window.activePacPracData.matriz7.length > 0)
         ? window.activePacPracData.matriz7
         : (window.activePacPracData.pacPracticas || []);
+    }
+    if (pracMatriz.length === 0) {
+      for (const k of lookupKeys) {
+        const savedPacPrac = localStorage.getItem('sisa_saved_pac_prac_' + k);
+        if (savedPacPrac) {
+          try {
+            const parsedPrac = JSON.parse(savedPacPrac);
+            if (parsedPrac && Array.isArray(parsedPrac.matriz7) && parsedPrac.matriz7.length > 0) {
+              pracMatriz = parsedPrac.matriz7;
+              break;
+            } else if (parsedPrac && Array.isArray(parsedPrac.pacPracticas) && parsedPrac.pacPracticas.length > 0) {
+              pracMatriz = parsedPrac.pacPracticas;
+              break;
+            }
+          } catch (e) {}
+        }
+      }
     }
 
     const baseMonday = new Date(2026, 7, 3); // August 3, 2026
@@ -18369,6 +18395,8 @@ document.addEventListener('change', (e) => {
         let topicText = '';
         let unitText = '';
 
+        let sesionDbId = null;
+
         if (slot.tipoClase === 'PRACTICA' && pracMatriz.length > 0) {
           const pracMatch = pracMatriz.find(r => {
             const rSem = r.semana || r.sem;
@@ -18376,6 +18404,7 @@ document.addEventListener('change', (e) => {
           }) || pracMatriz[(w - 1) % pracMatriz.length];
 
           if (pracMatch) {
+            if (pracMatch.id && !isNaN(Number(pracMatch.id))) sesionDbId = Number(pracMatch.id);
             unitText = (pracMatch.unidadTematica || pracMatch.titulo || ('Práctica Semana ' + w)).trim();
             const spec = (pracMatch.contenidoEspecifico || pracMatch.actividad || '').trim();
             topicText = spec ? (unitText + ' - ' + spec) : unitText;
@@ -18389,6 +18418,7 @@ document.addEventListener('change', (e) => {
             return false;
           });
           if (cronMatch) {
+            if (cronMatch.id && !isNaN(Number(cronMatch.id))) sesionDbId = Number(cronMatch.id);
             unitText = (cronMatch.unidadTematica || '').trim();
             const spec = (cronMatch.contenidoEspecifico || cronMatch.tema || '').trim();
             if (spec && unitText && !spec.toLowerCase().includes(unitText.toLowerCase())) {
@@ -18417,6 +18447,7 @@ document.addEventListener('change', (e) => {
         }
 
         sessions.push({
+          id: sesionDbId,
           number: sessionNumber++,
           week: w,
           fecha: isoDate,
@@ -18445,7 +18476,7 @@ document.addEventListener('change', (e) => {
     const select = document.getElementById('asistencia-sesion-select');
     if (!select) return;
 
-    const todayIso = new Date().toISOString().split('T')[0];
+    const todayIso = formatLocalIsoDate(new Date());
 
     // Find if today is an exact scheduled class day
     let selectedSession = courseOfficialSessions.find(s => s.fecha === todayIso);
@@ -18662,9 +18693,19 @@ document.addEventListener('change', (e) => {
       });
   };
 
+  let _lastAttendanceInitKey = '';
+  let _lastAttendanceInitAt = 0;
+
   window.loadAttendanceForCurrentSelection = function() {
     const mKey = activeMateriaKey || (Object.keys(materiasData)[0] || '');
     const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
+    const nowMs = Date.now();
+    const dedupeKey = String(data.codigo || mKey || '');
+    if (dedupeKey && _lastAttendanceInitKey === dedupeKey && (nowMs - _lastAttendanceInitAt) < 400) {
+      return;
+    }
+    _lastAttendanceInitKey = dedupeKey;
+    _lastAttendanceInitAt = nowMs;
 
     cumulativeAttendanceMetrics = {};
     window.cumulativeAttendanceMetrics = cumulativeAttendanceMetrics;
@@ -18734,9 +18775,11 @@ document.addEventListener('change', (e) => {
       : ((typeof materiasData !== 'undefined' && Object.values(materiasData)[0]) || {});
     const materiaCodigo = (materia && materia.codigo) ? materia.codigo : (mKey || 'SIS-213');
     const activeDoc = window.__ACTIVE_DOCENTE__ || (typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null);
-    const docenteCi = (activeDoc && (activeDoc.ci || activeDoc.username))
-      ? String(activeDoc.ci || activeDoc.username)
-      : ((typeof currentDocenteCi !== 'undefined' && currentDocenteCi) ? String(currentDocenteCi) : '4892104');
+    const docenteCi = (materia && (materia.teacherCi || materia.docenteCi))
+      ? String(materia.teacherCi || materia.docenteCi)
+      : ((activeDoc && (activeDoc.ci || activeDoc.username))
+        ? String(activeDoc.ci || activeDoc.username)
+        : ((typeof currentDocenteCi !== 'undefined' && currentDocenteCi) ? String(currentDocenteCi) : ''));
     const carreraCodigo = (materia && Array.isArray(materia.carrerasCodes) && materia.carrerasCodes.length > 0)
       ? materia.carrerasCodes[0]
       : ((materia && materia.career) ? materia.career : 'CARSIS');
@@ -18794,22 +18837,24 @@ document.addEventListener('change', (e) => {
     };
 
     if (isPractica) {
-      // PAC Práctico (Sección 8 - Laboratorio / Simulación)
+      // PAC Práctico (Sección 8 - Laboratorio / Simulación): prefer live state
       let pracList = [];
-      for (const k of keysToCheck) {
-        const savedPrac = localStorage.getItem('sisa_saved_pac_prac_' + k);
-        if (savedPrac) {
-          try {
-            const p = JSON.parse(savedPrac);
-            if (p && Array.isArray(p.matriz7) && p.matriz7.length > 0) { pracList = p.matriz7; break; }
-            if (p && Array.isArray(p.pacPracticas) && p.pacPracticas.length > 0) { pracList = p.pacPracticas; break; }
-          } catch(e) {}
-        }
-      }
-      if (pracList.length === 0 && window.activePacPracData) {
+      if (window.activePacPracData) {
         pracList = (window.activePacPracData.matriz7 && window.activePacPracData.matriz7.length > 0)
           ? window.activePacPracData.matriz7
           : (window.activePacPracData.pacPracticas || []);
+      }
+      if (pracList.length === 0) {
+        for (const k of keysToCheck) {
+          const savedPrac = localStorage.getItem('sisa_saved_pac_prac_' + k);
+          if (savedPrac) {
+            try {
+              const p = JSON.parse(savedPrac);
+              if (p && Array.isArray(p.matriz7) && p.matriz7.length > 0) { pracList = p.matriz7; break; }
+              if (p && Array.isArray(p.pacPracticas) && p.pacPracticas.length > 0) { pracList = p.pacPracticas; break; }
+            } catch(e) {}
+          }
+        }
       }
       if (pracList.length === 0 && typeof window.extractCurrentCronogramaPracticoFromDom === 'function') {
         const live = window.extractCurrentCronogramaPracticoFromDom();
@@ -18838,19 +18883,21 @@ document.addEventListener('change', (e) => {
         evidencias = '— (No asignado)';
       }
     } else {
-      // Matriz 7 (Teórica - Plan Semestral Oficial)
+      // Matriz 7 (Teórica - Plan Semestral Oficial): prefer live state
       let teoList = [];
-      for (const k of keysToCheck) {
-        const savedPac = localStorage.getItem('sisa_saved_pac_gral_' + k) || localStorage.getItem('sisa_saved_pac_' + k);
-        if (savedPac) {
-          try {
-            const p = JSON.parse(savedPac);
-            if (p && Array.isArray(p.matriz7) && p.matriz7.length > 0) { teoList = p.matriz7; break; }
-          } catch(e) {}
-        }
-      }
-      if (teoList.length === 0 && window.activePacGralData && Array.isArray(window.activePacGralData.matriz7) && window.activePacGralData.matriz7.length > 0) {
+      if (window.activePacGralData && Array.isArray(window.activePacGralData.matriz7) && window.activePacGralData.matriz7.length > 0) {
         teoList = window.activePacGralData.matriz7;
+      }
+      if (teoList.length === 0) {
+        for (const k of keysToCheck) {
+          const savedPac = localStorage.getItem('sisa_saved_pac_gral_' + k) || localStorage.getItem('sisa_saved_pac_' + k);
+          if (savedPac) {
+            try {
+              const p = JSON.parse(savedPac);
+              if (p && Array.isArray(p.matriz7) && p.matriz7.length > 0) { teoList = p.matriz7; break; }
+            } catch(e) {}
+          }
+        }
       }
       if (teoList.length === 0 && typeof window.extractCurrentCronogramaFromDom === 'function') {
         const live = window.extractCurrentCronogramaFromDom();
@@ -18991,9 +19038,13 @@ document.addEventListener('change', (e) => {
       window.lucide.createIcons();
     }
 
+    const resolvedMatrizId = (ses.id && !isNaN(Number(ses.id)))
+      ? Number(ses.id)
+      : ((matchedRow && matchedRow.id && !isNaN(Number(matchedRow.id))) ? Number(matchedRow.id) : null);
+
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
     state.seguimientoId = null;
-    state.sesionMatriz7Id = ses.id || ses.number || null;
+    state.sesionMatriz7Id = resolvedMatrizId;
     state.materiaCodigo = ctx.materiaCodigo;
     state.carreraCodigo = carreraCodigo;
     state.docenteCi = docenteCi;
@@ -19139,21 +19190,33 @@ document.addEventListener('change', (e) => {
       });
     }
 
-    if (ses.id) {
-      const token = localStorage.getItem('scu_access_token');
-      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-      fetch(`/api/v1/seguimiento/sesion/${ses.id}`, { headers })
-        .then(res => res.ok ? res.json() : null)
-        .then(resData => {
-          if (resData && (resData.data || resData.id)) {
-            const dto = resData.data || resData;
-            dto.isPersisted = true;
-            localStorage.setItem(cacheKey, JSON.stringify(dto));
+    const segParams = new URLSearchParams({
+      materiaCodigo: ctx.materiaCodigo || '',
+      fechaEjecucion: ses.fecha || formatLocalIsoDate(new Date()),
+      tipoClase: ses.tipoClase || 'TEORICA',
+      comision: ses.comision || 'TA-01'
+    });
+    if (resolvedMatrizId) {
+      segParams.set('sesionMatriz7Id', String(resolvedMatrizId));
+    }
+    const token = localStorage.getItem('scu_access_token');
+    const headers = (token && token !== 'demo_token') ? { 'Authorization': `Bearer ${token}` } : {};
+    const expectedCacheKey = cacheKey;
+    fetch(`/api/v1/seguimiento/sesion?${segParams.toString()}`, { headers })
+      .then(res => res.ok ? res.json() : null)
+      .then(resData => {
+        if (resData && (resData.data || resData.id)) {
+          const dto = resData.data || resData;
+          if (!dto || !dto.id) return;
+          dto.isPersisted = true;
+          try { localStorage.setItem(expectedCacheKey, JSON.stringify(dto)); } catch (e) {}
+          const curSt = window.__ACTIVE_SEGUIMIENTO_STATE__;
+          if (curSt && curSt.materiaCodigo === dto.materiaCodigo && curSt.fechaEjecucion === dto.fechaEjecucion && curSt.comision === dto.comision) {
             applyStateToUi(dto);
           }
-        })
-        .catch(() => {});
-    }
+        }
+      })
+      .catch(() => {});
   };
 
   window.setSeguimientoCumplimiento = function(estado, updateState = true) {
@@ -19538,7 +19601,7 @@ document.addEventListener('change', (e) => {
       materiaCodigo: state.materiaCodigo || ctx.materiaCodigo,
       carreraCodigo: state.carreraCodigo || ctx.carreraCodigo,
       docenteCi: state.docenteCi || ctx.docenteCi,
-      fechaEjecucion: state.fechaEjecucion || new Date().toISOString().split('T')[0],
+      fechaEjecucion: state.fechaEjecucion || formatLocalIsoDate(new Date()),
       tipoClase: state.tipoClase || 'TEORICA',
       comision: state.comision || 'TA-01',
       temaOficial: state.temaOficial || state.temaEjecutado,
@@ -19795,7 +19858,7 @@ document.addEventListener('change', (e) => {
               <div>
                 <h3 class="text-sm font-bold text-[var(--sp-ink)]">${semNum}º Semestre · Semáforo curricular</h3>
                 <p class="text-[11px] text-[var(--sp-ink-3)] font-medium">
-                  ${lista.length} asignaturas evaluadas · Corte Semana ${data.semanaCorte || 13} (${Number(data.avancePlaneadoPorcentaje || 0).toFixed(1)}% planeado)
+                  ${lista.length} asignaturas evaluadas · Corte Semana ${data.semanaCorte || 13} (${Number((data.avancePlaneadoGlobal !== undefined && data.avancePlaneadoGlobal !== null) ? data.avancePlaneadoGlobal : (data.avancePlaneadoPorcentaje || 0)).toFixed(1)}% planeado)
                 </p>
               </div>
             </div>
@@ -21147,6 +21210,13 @@ document.addEventListener('change', (e) => {
     if (window.lucide) window.lucide.createIcons();
   };
 
+  window.onAccionCarreraTipoChange = function(val) {
+    const banner = document.getElementById('acc-car-escalado-banner');
+    if (banner) {
+      banner.classList.toggle('hidden', val !== 'ESCALAR_REINCIDENCIA');
+    }
+  };
+
   window.openModalAccionCarrera = function(materiaCodigo, overrideInfo) {
     const modal = document.getElementById('modal-accion-carrera');
     if (!modal) return;
@@ -21169,7 +21239,13 @@ document.addEventListener('change', (e) => {
 
     const selTipo = document.getElementById('acc-car-tipo');
     if (selTipo) selTipo.value = (found.colorSemaforo === 'ROJO') ? 'PLAN_NIVELACION' : 'REUNION_COORDINACION';
-    window.onAccionCarreraTipoChange(selTipo ? selTipo.value : 'REUNION_COORDINACION');
+    const tipoVal = selTipo ? selTipo.value : 'REUNION_COORDINACION';
+    if (typeof window.onAccionCarreraTipoChange === 'function') {
+      window.onAccionCarreraTipoChange(tipoVal);
+    } else {
+      const banner = document.getElementById('acc-car-escalado-banner');
+      if (banner) banner.classList.toggle('hidden', tipoVal !== 'ESCALAR_REINCIDENCIA');
+    }
 
     const motivoEl = document.getElementById('acc-car-motivo');
     const detalleEl = document.getElementById('acc-car-detalle');
@@ -21186,13 +21262,6 @@ document.addEventListener('change', (e) => {
   window.closeModalAccionCarrera = function() {
     const modal = document.getElementById('modal-accion-carrera');
     if (modal) modal.classList.add('hidden');
-  };
-
-  window.onAccionCarreraTipoChange = function(val) {
-    const banner = document.getElementById('acc-car-escalado-banner');
-    if (banner) {
-      banner.classList.toggle('hidden', val !== 'ESCALAR_REINCIDENCIA');
-    }
   };
 
   window.fillAccionCarreraTemplate = function(motivo, detalle) {
@@ -21290,6 +21359,7 @@ document.addEventListener('change', (e) => {
     } catch (e) {
       window.showToast('Error al registrar acción de Dirección de Carrera');
     } finally {
+      _submittingAuditInSitu = false;
       if (btn) btn.disabled = false;
     }
   };
@@ -22147,11 +22217,15 @@ document.addEventListener('change', (e) => {
     if (panel) panel.classList.add('hidden');
   };
 
+  let _submittingAuditInSitu = false;
+
   window.submitAuditInSituSea = async function (event) {
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    if (_submittingAuditInSitu) return;
     const ctx = auditViewState.selectedItem;
     if (!ctx) return;
 
+    _submittingAuditInSitu = true;
     const btn = document.getElementById('btn-submit-audit-insitu');
     if (btn) btn.disabled = true;
 
@@ -22213,6 +22287,7 @@ document.addEventListener('change', (e) => {
         window.showToast(`No se pudo registrar la auditoría: ${err.message || ''}`);
       }
     } finally {
+      _submittingAuditInSitu = false;
       if (btn) btn.disabled = false;
     }
   };
@@ -22243,6 +22318,7 @@ document.addEventListener('change', (e) => {
           buttons[k].className = 'sp-tab is-active px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
         } else {
           buttons[k].className = 'sp-tab px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
+          if (document.activeElement === buttons[k]) buttons[k].blur();
         }
       }
     });
@@ -22412,9 +22488,11 @@ document.addEventListener('change', (e) => {
     let reg = inspectorModalState.sesionesRegistradas || [];
     if (gFilter !== 'ALL') {
       const [fCom, fDoc] = gFilter.split('::');
+      const sameComGroups = (inspectorModalState.grupos || []).filter(g => (g.comision || '') === fCom);
+      const strictTeacherCheck = sameComGroups.length > 1;
       reg = reg.filter(s =>
         (s.comision || '') === fCom &&
-        (!fDoc || !s.docenteCi || s.docenteCi === fDoc)
+        (!strictTeacherCheck || !fDoc || !s.docenteCi || s.docenteCi === fDoc)
       );
     }
     return reg;

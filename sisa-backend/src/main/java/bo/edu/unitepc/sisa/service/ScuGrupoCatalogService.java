@@ -605,7 +605,7 @@ public class ScuGrupoCatalogService {
         String rCom = recComision != null ? recComision.trim().toUpperCase() : "";
         String gCom = group.comision() != null ? group.comision().trim().toUpperCase() : "";
         if (!rCom.isEmpty() && !gCom.isEmpty() && rCom.equals(gCom)) {
-            if (hasText(recDocenteCi) && hasText(group.docenteCi()) && !group.totalGruposEnMateriaEqualsOne(group)) {
+            if (group.multiDocenteMateria() && hasText(recDocenteCi) && hasText(group.docenteCi())) {
                 return ciMatches(recDocenteCi, group.docenteCi());
             }
             return true;
