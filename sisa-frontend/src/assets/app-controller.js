@@ -992,7 +992,7 @@
         'plan-est-aprendizaje', 'plan-est-recursos', 'plan-eval-form-act',
         'plan-eval-form-inst', 'plan-eval-form-evid', 'plan-eval-sum-act',
         'plan-eval-sum-inst', 'plan-eval-sum-evid', 'plan-sec-intro',
-        'plan-sec-resultados', 'plan-sec-contenidos', 'plan-sec-cuerpo', 'plan-sec-cierre'
+        'plan-sec-resultados-pac', 'plan-sec-resultados', 'plan-sec-contenidos', 'plan-sec-cuerpo', 'plan-sec-cierre'
       ];
       planIds.forEach(id => {
         const el = document.getElementById(id);
@@ -5202,6 +5202,68 @@
       });
     };
 
+    const PLAN_RES_DOCENTE_MARKER = '\n--- Complemento del docente ---\n';
+
+    function resolvePacResultadosYLogros(plan, sheetIndex) {
+      if (!plan) return '';
+      const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const isPrac = (window.activePlanType === 'PRACTICO') || (String(plan.planType || '').toUpperCase() === 'PRACTICO');
+      const mKey = (typeof activeMateriaKey !== 'undefined' && activeMateriaKey) ? activeMateriaKey : (window.activeMateriaKey || '');
+
+      let pacData = isPrac ? window.activePacPracData : window.activePacGralData;
+      if (!pacData && mKey) {
+        try {
+          const raw = localStorage.getItem((isPrac ? 'sisa_saved_pac_prac_' : 'sisa_saved_pac_gral_') + mKey)
+            || (!isPrac ? localStorage.getItem('sisa_saved_pac_' + mKey) : null);
+          if (raw) pacData = JSON.parse(raw);
+        } catch (e) {}
+      }
+
+      const pacRows = isPrac
+        ? ((pacData && Array.isArray(pacData.matriz7) && pacData.matriz7.length > 0) ? pacData.matriz7 : ((pacData && Array.isArray(pacData.pacPracticas)) ? pacData.pacPracticas : []))
+        : ((pacData && Array.isArray(pacData.matriz7)) ? pacData.matriz7 : []);
+
+      const planTopic = norm(plan.tituloPractica || plan.contenidoTema);
+      const planUnit = norm(plan.unidadTitulo);
+      let matchedRow = null;
+      if (pacRows.length > 0) {
+        matchedRow = pacRows.find(r => {
+          const rTopic = norm(r.actividad || r.contenidoEspecifico || r.tema || r.titulo);
+          return planTopic && rTopic && (rTopic === planTopic || rTopic.includes(planTopic) || planTopic.includes(rTopic));
+        }) || pacRows.find(r => {
+          const rUnit = norm(r.unidadTematica || r.titulo);
+          return planUnit && rUnit && (rUnit === planUnit || rUnit.includes(planUnit) || planUnit.includes(rUnit));
+        }) || pacRows[Math.max(0, sheetIndex) % pacRows.length];
+      }
+
+      const resultadoParts = [];
+      const logroParts = [];
+      const addUnique = (arr, val) => {
+        const clean = String(val || '').trim();
+        if (!clean || clean === '-' || clean === '—') return;
+        if (!arr.some(x => norm(x) === norm(clean))) arr.push(clean);
+      };
+
+      if (matchedRow) {
+        addUnique(resultadoParts, matchedRow.resultadoAprendizaje || matchedRow.resultadosAprendizaje || matchedRow.evidenciaAprendizaje || matchedRow.evidencias);
+        addUnique(logroParts, matchedRow.criterioDesempeno || matchedRow.logrosEsperados || matchedRow.indicadoresLogro || matchedRow.desempeno);
+      }
+      if (!isPrac && pacData && Array.isArray(pacData.elementosCompetencia) && pacData.elementosCompetencia.length > 0) {
+        const compText = pacData.elementosCompetencia[Math.max(0, sheetIndex) % pacData.elementosCompetencia.length];
+        if (resultadoParts.length === 0) addUnique(resultadoParts, compText);
+      }
+      if (isPrac && pacData && pacData.pracEvalCriterios) {
+        addUnique(logroParts, pacData.pracEvalCriterios);
+      }
+      if (resultadoParts.length === 0) addUnique(resultadoParts, plan.objetivoSesion || plan.objetivoAprendizaje);
+      if (logroParts.length === 0) addUnique(logroParts, plan.logrosEsperados || plan.resultadosBloom);
+
+      const blocks = [];
+      if (resultadoParts.length > 0) blocks.push('Resultados de Aprendizaje (PAC):\n' + resultadoParts.join('\n'));
+      if (logroParts.length > 0) blocks.push('Logros Esperados (PAC):\n' + logroParts.join('\n'));
+      return blocks.join('\n\n');
+    }
+
     window.renderPlanSheetForm = function(sheetIndex) {
       if (!activePlanesList || activePlanesList.length === 0) {
         const planFields = [
@@ -5212,7 +5274,7 @@
           'plan-est-aprendizaje', 'plan-est-recursos', 'plan-eval-form-act',
           'plan-eval-form-inst', 'plan-eval-form-evid', 'plan-eval-sum-act',
           'plan-eval-sum-inst', 'plan-eval-sum-evid', 'plan-sec-intro',
-          'plan-sec-intro-dur', 'plan-sec-resultados',
+          'plan-sec-intro-dur', 'plan-sec-resultados-pac', 'plan-sec-resultados',
           'plan-sec-contenidos', 'plan-sec-desarrollo',
           'plan-sec-desarrollo-dur', 'plan-sec-cierre', 'plan-sec-cierre-dur',
           'plan-obs-input',
@@ -5281,7 +5343,22 @@
         setVal('plan-sec-intro', mIntro ? (mIntro.actividadesDocente || '') : '');
         setVal('plan-sec-intro-dur', introBaseDur + resExtraDur);
 
-        setVal('plan-sec-resultados', mRes ? (mRes.actividadesDocente || '') : (p.objetivoSesion ? p.objetivoSesion + (p.logrosEsperados ? '\nLogros:\n' + p.logrosEsperados : '') : ''));
+        const pacResText = resolvePacResultadosYLogros(p, sheetIndex);
+        setVal('plan-sec-resultados-pac', pacResText);
+        const rawResText = mRes ? (mRes.actividadesDocente || '') : '';
+        let docenteResVal = '';
+        if (rawResText.includes(PLAN_RES_DOCENTE_MARKER)) {
+          docenteResVal = rawResText.split(PLAN_RES_DOCENTE_MARKER).slice(1).join(PLAN_RES_DOCENTE_MARKER).trim();
+        } else {
+          const normStr = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+          const trimmedRaw = rawResText.trim();
+          const legacyFallback = p.objetivoSesion ? (p.objetivoSesion + (p.logrosEsperados ? '\nLogros:\n' + p.logrosEsperados : '')) : '';
+          const isBoilerplate = /^presentaci[oó]n de (los )?resultados/i.test(trimmedRaw);
+          if (trimmedRaw && !isBoilerplate && normStr(trimmedRaw) !== normStr(pacResText) && normStr(trimmedRaw) !== normStr(legacyFallback)) {
+            docenteResVal = rawResText;
+          }
+        }
+        setVal('plan-sec-resultados', docenteResVal);
 
         setVal('plan-sec-contenidos', mCont ? (mCont.actividadesDocente || '') : (p.saberConceptual || ''));
 
@@ -5295,6 +5372,7 @@
       } else {
         setVal('plan-sec-intro', '');
         setVal('plan-sec-intro-dur', 25);
+        setVal('plan-sec-resultados-pac', resolvePacResultadosYLogros(p, sheetIndex));
         setVal('plan-sec-resultados', '');
         setVal('plan-sec-contenidos', '');
         setVal('plan-sec-cuerpo', '');
@@ -5487,7 +5565,11 @@
 
       let mRes = p.momentos.find(m => m.tipoMomento === 'RESULTADOS_LOGROS' || m.tipoMomento === 'RESULTADOS');
       if (!mRes) { mRes = { tipoMomento: 'RESULTADOS_LOGROS' }; p.momentos.push(mRes); }
-      mRes.actividadesDocente = gv('plan-sec-resultados');
+      const pacResVal = gv('plan-sec-resultados-pac').trim();
+      const docResVal = gv('plan-sec-resultados').trim();
+      mRes.actividadesDocente = docResVal
+        ? (pacResVal ? (pacResVal + PLAN_RES_DOCENTE_MARKER + docResVal) : docResVal)
+        : pacResVal;
       mRes.duracionMin = 0;
 
       let mCont = p.momentos.find(m => m.tipoMomento === 'CONTENIDOS' || m.tipoMomento === 'CONTENIDOS_CLASE');
@@ -19023,6 +19105,150 @@ document.addEventListener('change', (e) => {
 
     if (elCriterio) elCriterio.textContent = criterioDesempeno;
     if (elInstrumento) elInstrumento.textContent = instrumentoEvaluacion;
+
+    // Cross-link active session with Plan de Clase / PAC details inside "Planificación personal de aula"
+    const resolveMatchedPlanForSeguimiento = () => {
+      const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      let planList = isPractica
+        ? (Array.isArray(window.activePlanesPracticoList) && window.activePlanesPracticoList.length > 0 ? window.activePlanesPracticoList : [])
+        : (Array.isArray(window.activePlanesTeoricoList) && window.activePlanesTeoricoList.length > 0 ? window.activePlanesTeoricoList : []);
+
+      if (planList.length === 0 && typeof activePlanesList !== 'undefined' && Array.isArray(activePlanesList) && activePlanesList.length > 0) {
+        const expectedType = isPractica ? 'PRACTICO' : 'TEORICO';
+        const filtered = activePlanesList.filter(p => String(p.planType || '').toUpperCase().includes(expectedType));
+        planList = filtered.length > 0 ? filtered : activePlanesList;
+      }
+      if (planList.length === 0) {
+        const lsPrefixes = isPractica
+          ? ['sisa_saved_planes_prac_', 'sisa_saved_planes_']
+          : ['sisa_saved_planes_teo_', 'sisa_saved_planes_'];
+        for (const pref of lsPrefixes) {
+          for (const k of keysToCheck) {
+            try {
+              const raw = localStorage.getItem(pref + k);
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) { planList = parsed; break; }
+              }
+            } catch (e) {}
+          }
+          if (planList.length > 0) break;
+        }
+      }
+      if (!Array.isArray(planList) || planList.length === 0) return null;
+
+      const tNorm = norm(temaOficial);
+      const uNorm = norm(unidadOficial);
+      return planList.find(p => {
+        const pTopic = norm(p.tituloPractica || p.contenidoTema);
+        return tNorm && pTopic && (pTopic === tNorm || pTopic.includes(tNorm) || tNorm.includes(pTopic));
+      }) || planList.find(p => {
+        const pUnit = norm(p.unidadTitulo || p.nombreHoja);
+        return uNorm && pUnit && (pUnit === uNorm || pUnit.includes(uNorm) || uNorm.includes(pUnit));
+      }) || planList.find(p => Number(p.sesionId) === Number(ses.number))
+        || planList[Math.max(0, (ses.number || 1) - 1) % planList.length];
+    };
+
+    const matchedPlan = resolveMatchedPlanForSeguimiento();
+    const elPlanBadge = document.getElementById('seg-plan-clase-source-badge');
+    const elPlanSaberes = document.getElementById('seg-plan-saberes-desc');
+    const elPlanSecuencia = document.getElementById('seg-plan-secuencia-desc');
+    const elPlanInstrumentos = document.getElementById('seg-plan-instrumentos-desc');
+
+    if (elPlanBadge) {
+      elPlanBadge.textContent = matchedPlan ? 'Plan de Clase + PAC' : 'Referencia PAC';
+    }
+
+    const extractCleanText = (val) => {
+      const s = String(val || '').trim();
+      return (!s || s === '-' || s.startsWith('—')) ? '' : s;
+    };
+
+    if (elPlanSaberes) {
+      const sabLines = isPractica
+        ? [
+            extractCleanText(matchedPlan && matchedPlan.objetivoAprendizaje) ? ('Objetivo: ' + extractCleanText(matchedPlan.objetivoAprendizaje)) : '',
+            extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental) ? ('Procedimental: ' + extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental)) : '',
+            extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias) ? ('Evidencia: ' + extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias)) : ''
+          ]
+        : [
+            extractCleanText((matchedPlan && matchedPlan.saberConceptual) || saberConceptual) ? ('Conceptual: ' + extractCleanText((matchedPlan && matchedPlan.saberConceptual) || saberConceptual)) : '',
+            extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental) ? ('Procedimental: ' + extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental)) : '',
+            extractCleanText((matchedPlan && matchedPlan.saberActitudinal) || saberActitudinal) ? ('Actitudinal: ' + extractCleanText((matchedPlan && matchedPlan.saberActitudinal) || saberActitudinal)) : ''
+          ];
+      elPlanSaberes.textContent = sabLines.filter(Boolean).join('\n') || 'Sin saberes detallados para esta sesión.';
+    }
+
+    const findMoment = (types) => {
+      if (!matchedPlan || !Array.isArray(matchedPlan.momentos)) return null;
+      return matchedPlan.momentos.find(m => types.includes(String(m.tipoMomento || '').toUpperCase()));
+    };
+
+    const mIntroPlan = findMoment(['INICIO', 'INTRODUCCION']);
+    const mResPlan = findMoment(['RESULTADOS_LOGROS', 'RESULTADOS']);
+    const mContPlan = findMoment(['CONTENIDOS', 'CONTENIDOS_CLASE']);
+    const mDesPlan = findMoment(['DESARROLLO', 'CUERPO']);
+    const mCiePlan = findMoment(['CIERRE', 'CONCLUSION']);
+    const pracFases = (matchedPlan && Array.isArray(matchedPlan.fasesMetodologicas)) ? matchedPlan.fasesMetodologicas : [];
+
+    const introDesc = extractCleanText(mIntroPlan && mIntroPlan.actividadesDocente)
+      || extractCleanText(matchedPlan && matchedPlan.fase1Prep)
+      || extractCleanText(pracFases[0] && (pracFases[0].actividadDocente || pracFases[0].finalidad))
+      || (isPractica ? 'Preparación y encuadre de guía práctica' : 'Activación de saberes previos y encuadre');
+    const resDesc = extractCleanText(mResPlan && mResPlan.actividadesDocente)
+      || extractCleanText(matchedPlan && (matchedPlan.objetivoSesion || matchedPlan.logrosEsperados))
+      || extractCleanText(criterioDesempeno)
+      || 'Socialización de resultados y criterios esperados';
+    const contDesc = extractCleanText(mContPlan && mContPlan.actividadesDocente)
+      || extractCleanText(matchedPlan && matchedPlan.fase2Guiada)
+      || extractCleanText(pracFases[1] && (pracFases[1].actividadDocente || pracFases[1].finalidad))
+      || extractCleanText(temaOficial)
+      || 'Presentación de contenidos oficiales';
+    const cuerpoDesc = extractCleanText(mDesPlan && mDesPlan.actividadesDocente)
+      || extractCleanText(matchedPlan && matchedPlan.fase3Autonoma)
+      || extractCleanText(pracFases[2] && (pracFases[2].actividadDocente || pracFases[2].finalidad))
+      || extractCleanText(saberProcedimental)
+      || 'Desarrollo guiado y práctica en aula';
+    const cierreDesc = extractCleanText(mCiePlan && mCiePlan.actividadesDocente)
+      || extractCleanText(matchedPlan && matchedPlan.fase4Cierre)
+      || extractCleanText(pracFases[3] && (pracFases[3].actividadDocente || pracFases[3].finalidad))
+      || 'Síntesis y evaluación formativa de cierre';
+
+    const setMomentDetail = (idPrefix, labelBase, defaultDur, durRaw, descText) => {
+      const tEl = document.getElementById(idPrefix + '-title');
+      const dEl = document.getElementById(idPrefix + '-desc');
+      const durNum = (durRaw !== undefined && durRaw !== null && Number(durRaw) > 0) ? Number(durRaw) : defaultDur;
+      if (tEl) tEl.textContent = `${labelBase} (${durNum}')`;
+      if (dEl) dEl.textContent = String(descText || '—').replace(/\n--- Complemento del docente ---\n/g, ' · ');
+    };
+    setMomentDetail('seg-sec-intro', 'Introducción', 15, mIntroPlan && mIntroPlan.duracionMin, introDesc);
+    setMomentDetail('seg-sec-resultados', 'Resultados', 10, mResPlan && mResPlan.duracionMin, resDesc);
+    setMomentDetail('seg-sec-contenidos', 'Contenidos', 15, mContPlan && mContPlan.duracionMin, contDesc);
+    setMomentDetail('seg-sec-cuerpo', 'Cuerpo', 40, mDesPlan && mDesPlan.duracionMin, cuerpoDesc);
+    setMomentDetail('seg-sec-cierre', 'Conclusión', 10, mCiePlan && mCiePlan.duracionMin, cierreDesc);
+
+    if (elPlanSecuencia) {
+      const estEns = extractCleanText(matchedPlan && matchedPlan.estrategiaEnsenanza);
+      const secLines = [
+        estEns ? ('Estrategia: ' + estEns) : '',
+        '• Inicio: ' + introDesc.replace(/\s+/g, ' ').slice(0, 140),
+        '• Desarrollo: ' + cuerpoDesc.replace(/\s+/g, ' ').slice(0, 160),
+        '• Cierre: ' + cierreDesc.replace(/\s+/g, ' ').slice(0, 140)
+      ].filter(Boolean);
+      elPlanSecuencia.textContent = secLines.join('\n');
+    }
+
+    if (elPlanInstrumentos) {
+      const instForm = extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaInstrumento) || instrumentoEvaluacion);
+      const evidText = extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias);
+      const recText = extractCleanText(matchedPlan && (matchedPlan.recursosEnsenanza || matchedPlan.equipamiento));
+      const instLines = [
+        instForm ? ('Instrumento: ' + instForm) : '',
+        evidText ? ('Evidencia: ' + evidText) : '',
+        recText ? ('Recursos: ' + recText) : ''
+      ].filter(Boolean);
+      elPlanInstrumentos.textContent = instLines.join('\n') || 'Sin instrumentos o recursos especificados.';
+    }
 
     // Synchronize top input with exact active topic
     const topicInput = document.getElementById('asistencia-tema-input');
