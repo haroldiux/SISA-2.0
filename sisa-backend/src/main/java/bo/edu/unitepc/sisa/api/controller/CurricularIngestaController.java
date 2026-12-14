@@ -310,12 +310,15 @@ public class CurricularIngestaController {
                         log.warn("Error al persistir hoja '{}' de plan de clase ({}): {}", plan.getNombreHoja(), planType, ex.getMessage());
                     }
                 }
-                if (this.planDeClaseRepository != null && !targetSesiones.isEmpty() && persistedCount > 0) {
+                if (!targetSesiones.isEmpty() && persistedCount > 0) {
+                    List<Long> staleSesionIds = new ArrayList<>();
                     for (SesionMatriz7 ts : targetSesiones) {
                         if (!usedSesionIds.contains(ts.getId())) {
-                            this.planDeClaseRepository.findBySesionId(ts.getId())
-                                    .ifPresent(this.planDeClaseRepository::delete);
+                            staleSesionIds.add(ts.getId());
                         }
+                    }
+                    if (!staleSesionIds.isEmpty()) {
+                        this.savePlanClaseCmd.deletePlansForSesions(staleSesionIds);
                     }
                 }
                 if (report.getResumenContenido() != null) {

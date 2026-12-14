@@ -3,6 +3,7 @@ package bo.edu.unitepc.sisa.domain.repository;
 import bo.edu.unitepc.sisa.domain.model.PlanDeClase;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -21,6 +22,10 @@ public interface PlanDeClaseRepository
         extends JpaRepository<PlanDeClase, Long>, JpaSpecificationExecutor<PlanDeClase> {
 
     Optional<PlanDeClase> findBySesionId(Long sesionId);
+
+    @Modifying
+    @Query(value = "DELETE FROM planes_clase WHERE sesion_id IN (:sesionIds)", nativeQuery = true)
+    int deleteBySesionIdIn(@Param("sesionIds") Collection<Long> sesionIds);
 
     @Query(value = """
         SELECT COUNT(pc.id)

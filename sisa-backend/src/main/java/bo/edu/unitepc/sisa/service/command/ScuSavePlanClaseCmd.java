@@ -173,6 +173,14 @@ public class ScuSavePlanClaseCmd {
         return this._mapToResponse(saved);
     }
 
+    @Transactional
+    public int deletePlansForSesions(List<Long> sesionIds) {
+        if (sesionIds == null || sesionIds.isEmpty()) {
+            return 0;
+        }
+        return this.planRepository.deleteBySesionIdIn(sesionIds);
+    }
+
     private Map<String, Object> buildMetadata(ScuPlanClaseRequest req, String secuenciaResultados, String secuenciaContenidos) {
         Map<String, Object> meta = new LinkedHashMap<>();
         putMeta(meta, "secuenciaResultados", secuenciaResultados);
