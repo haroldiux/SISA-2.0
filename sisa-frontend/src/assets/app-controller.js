@@ -11241,13 +11241,38 @@ document.addEventListener('change', (e) => {
       // Scan localStorage for REAL saved documents belonging to this specific course
       let hasRealProg = false;
       let realUnitsCount = 0;
+      let realTemasCount = 0;
       let hasRealPacTeo = false;
       let realPacTeoWeeks = 0;
       let hasRealPacPrac = false;
       let realPacPracGuias = 0;
+      let realPracGuidesTarget = 0;
       let realPlanesCount = 0;
       let realPlanesTeoCount = 0;
       let realPlanesPracCount = 0;
+
+      const countUniquePracGuides = (rows) => {
+        if (!Array.isArray(rows) || rows.length === 0) return 0;
+        const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const keys = new Set();
+        rows.forEach((r, idx) => {
+          const title = normTxt((r && (r.titulo || r.unidadTematica || r.contenidoEspecifico || r.actividad)) || '');
+          if (!title || /\b(induccion|evaluacion\s+diagnostica|examen\s+(practico|parcial|final|global)|feriado)\b/.test(title)) {
+            return;
+          }
+          if (/\btema\s*(?:n[°ºo.]*\s*)?\d+/.test(title) && !/\bga[-\s]*\d+\b/.test(title) && !/\b(?:practica|guia)\b/.test(title)) {
+            return;
+          }
+          const gaMatch = title.match(/\bga[-\s]*0*(\d+)\b/);
+          if (gaMatch) {
+            keys.add('ga-' + Number(gaMatch[1]));
+          } else {
+            const pMatch = title.match(/\b(?:practica|guia)\s*(?:n[°ºo.]*\s*)?0*(\d+)\b/);
+            keys.add(pMatch ? ('p-' + Number(pMatch[1])) : ('idx-' + idx + '-' + title.slice(0, 24)));
+          }
+        });
+        return keys.size;
+      };
 
       try {
         const normMatch = (val) => {
@@ -11300,6 +11325,10 @@ document.addEventListener('change', (e) => {
               if (unidades.length > 0) {
                 hasRealProg = true;
                 realUnitsCount = Math.max(realUnitsCount, unidades.length);
+                const temasSum = unidades.reduce((acc, u) => acc + (Array.isArray(u && u.temas) ? u.temas.length : 0), 0);
+                if (temasSum > 0) {
+                  realTemasCount = Math.max(realTemasCount, temasSum);
+                }
               }
             } catch (e) {}
           }
@@ -11328,6 +11357,10 @@ document.addEventListener('change', (e) => {
               if (pracRows.length > 0) {
                 hasRealPacPrac = true;
                 realPacPracGuias = Math.max(realPacPracGuias, pracRows.length);
+                const uniqueGuias = countUniquePracGuides(pracRows);
+                if (uniqueGuias > 0) {
+                  realPracGuidesTarget = Math.max(realPracGuidesTarget, uniqueGuias);
+                }
               }
             } catch (e) {}
           }
@@ -11362,6 +11395,13 @@ document.addEventListener('change', (e) => {
             if (weeksMp > 0) {
               hasRealPacPrac = true;
               realPacPracGuias = Math.max(realPacPracGuias, weeksMp);
+              const pracArr = (Array.isArray(mp.pacPracticas) && mp.pacPracticas.length > 0)
+                ? mp.pacPracticas
+                : (Array.isArray(mp.matriz7) ? mp.matriz7 : []);
+              const uniqueGuias = countUniquePracGuides(pracArr);
+              if (uniqueGuias > 0) {
+                realPracGuidesTarget = Math.max(realPracGuidesTarget, uniqueGuias);
+              }
             }
           } else {
             if (weeksMp > 0) {
@@ -11372,6 +11412,9 @@ document.addEventListener('change', (e) => {
           if (mp.programaUnidadesCount && mp.programaUnidadesCount > 0) {
             hasRealProg = true;
             realUnitsCount = Math.max(realUnitsCount, mp.programaUnidadesCount);
+          }
+          if (mp.programaTemasCount && mp.programaTemasCount > 0) {
+            realTemasCount = Math.max(realTemasCount, mp.programaTemasCount);
           }
           if (mp.planesTeoricosCount && mp.planesTeoricosCount > 0) {
             realPlanesTeoCount = Math.max(realPlanesTeoCount, mp.planesTeoricosCount);
@@ -11398,31 +11441,22 @@ document.addEventListener('change', (e) => {
       let analiticoStatus = status;
       let pacTeoricoStatus = tieneTeoria ? status : 'N/A';
       let pacPracticoStatus = tienePractica ? status : 'N/A';
-      let planesCount = realPlanesTeoCount + realPlanesPracCount;
-      let planesStatus = (planesCount >= 40) ? 'COMPLETO' : ((planesCount > 0) ? 'EN_AVANCE' : 'PENDIENTE');
+      realPlanesCount = realPlanesTeoCount + realPlanesPracCount;
 
-      // Check if specific observed documents were flagged by director
-      const savedObsDocs = localStorage.getItem('sisa_supervision_obs_docs_' + course.code);
-      if (savedObsDocs && status === 'OBSERVADO') {
-        try {
-          const obsArr = JSON.parse(savedObsDocs);
-          analiticoStatus = obsArr.includes('analitico') ? 'OBSERVADO' : (status === 'APROBADO' ? 'APROBADO' : 'EN_REVISION');
-          if (tieneTeoria) {
-            pacTeoricoStatus = obsArr.includes('pacteorico') ? 'OBSERVADO' : (status === 'APROBADO' ? 'APROBADO' : 'EN_REVISION');
-          }
-          if (tienePractica) {
-            pacPracticoStatus = obsArr.includes('pacpractico') ? 'OBSERVADO' : (status === 'APROBADO' ? 'APROBADO' : 'EN_REVISION');
-          }
-          if (obsArr.includes('planes')) planesStatus = 'OBSERVADO';
-        } catch (e) {}
-      }
+      const targetPlanesTeo = (realTemasCount > 0)
+        ? realTemasCount
+        : (realPlanesTeoCount > 0 ? realPlanesTeoCount : Math.max(realUnitsCount, 1));
+      const targetPlanesPrac = (realPracGuidesTarget > 0)
+        ? realPracGuidesTarget
+        : (realPlanesPracCount > 0 ? realPlanesPracCount : 12);
+      const targetPlanesTotal = (tieneTeoria && tienePractica)
+        ? (targetPlanesTeo + targetPlanesPrac)
+        : (tienePractica ? targetPlanesPrac : targetPlanesTeo);
 
-      // Explicit Completeness States strictly based on real content: COMPLETO | INCOMPLETO | VACIO | N/A
+      // Explicit Completeness States strictly based on real UNITEPC content: COMPLETO | INCOMPLETO | VACIO | N/A
       let anaState = 'VACIO';
       if (hasRealProg) {
-        anaState = (realUnitsCount >= 4) ? 'COMPLETO' : 'INCOMPLETO';
-      } else {
-        anaState = 'VACIO';
+        anaState = (realUnitsCount >= 1) ? 'COMPLETO' : 'INCOMPLETO';
       }
 
       let pacTState = 'N/A';
@@ -11444,26 +11478,35 @@ document.addEventListener('change', (e) => {
         }
       }
 
-      realPlanesCount = realPlanesTeoCount + realPlanesPracCount;
-
-      const targetPlanesTeo = 20;
-      const targetPlanesPrac = 20;
-      const targetPlanesTotal = (tieneTeoria && tienePractica) ? 40 : 20;
-
       let plTeoState = 'VACIO';
-      if (realPlanesTeoCount >= targetPlanesTeo) plTeoState = 'COMPLETO';
+      if (realPlanesTeoCount > 0 && realPlanesTeoCount >= targetPlanesTeo) plTeoState = 'COMPLETO';
       else if (realPlanesTeoCount > 0) plTeoState = 'INCOMPLETO';
-      else plTeoState = 'VACIO';
 
       let plPracState = 'VACIO';
-      if (realPlanesPracCount >= targetPlanesPrac) plPracState = 'COMPLETO';
+      if (realPlanesPracCount > 0 && realPlanesPracCount >= targetPlanesPrac) plPracState = 'COMPLETO';
       else if (realPlanesPracCount > 0) plPracState = 'INCOMPLETO';
-      else plPracState = 'VACIO';
 
       let plState = 'VACIO';
-      if (realPlanesCount >= targetPlanesTotal) plState = 'COMPLETO';
+      if (realPlanesCount > 0 && realPlanesCount >= targetPlanesTotal) plState = 'COMPLETO';
       else if (realPlanesCount > 0) plState = 'INCOMPLETO';
-      else plState = 'VACIO';
+
+      let planesStatus = (plState === 'COMPLETO') ? 'COMPLETO' : ((realPlanesCount > 0) ? 'EN_AVANCE' : 'PENDIENTE');
+
+      // Check if specific observed documents were flagged by director
+      const savedObsDocs = localStorage.getItem('sisa_supervision_obs_docs_' + course.code);
+      if (savedObsDocs && status === 'OBSERVADO') {
+        try {
+          const obsArr = JSON.parse(savedObsDocs);
+          analiticoStatus = obsArr.includes('analitico') ? 'OBSERVADO' : (status === 'APROBADO' ? 'APROBADO' : 'EN_REVISION');
+          if (tieneTeoria) {
+            pacTeoricoStatus = obsArr.includes('pacteorico') ? 'OBSERVADO' : (status === 'APROBADO' ? 'APROBADO' : 'EN_REVISION');
+          }
+          if (tienePractica) {
+            pacPracticoStatus = obsArr.includes('pacpractico') ? 'OBSERVADO' : (status === 'APROBADO' ? 'APROBADO' : 'EN_REVISION');
+          }
+          if (obsArr.includes('planes')) planesStatus = 'OBSERVADO';
+        } catch (e) {}
+      }
 
       course.status = status;
       course.modality = modality;
@@ -11498,21 +11541,21 @@ document.addEventListener('change', (e) => {
           completados: realPlanesTeoCount,
           estado: planesStatus,
           state: plTeoState,
-          pct: Math.round((realPlanesTeoCount / targetPlanesTeo) * 100)
+          pct: targetPlanesTeo > 0 ? Math.min(100, Math.round((realPlanesTeoCount / targetPlanesTeo) * 100)) : 0
         },
         planesPractico: {
           total: targetPlanesPrac,
           completados: realPlanesPracCount,
           estado: planesStatus,
           state: plPracState,
-          pct: Math.round((realPlanesPracCount / targetPlanesPrac) * 100)
+          pct: targetPlanesPrac > 0 ? Math.min(100, Math.round((realPlanesPracCount / targetPlanesPrac) * 100)) : 0
         },
         planesClase: {
           total: targetPlanesTotal,
           completados: realPlanesCount,
           estado: planesStatus,
           state: plState,
-          pct: Math.round((realPlanesCount / targetPlanesTotal) * 100)
+          pct: targetPlanesTotal > 0 ? Math.min(100, Math.round((realPlanesCount / targetPlanesTotal) * 100)) : 0
         }
       };
     });
@@ -11844,7 +11887,7 @@ document.addEventListener('change', (e) => {
                       planCellHtml = `
                         <div class="flex items-center justify-between gap-2 min-w-[235px]">
                           <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Plan Clase Teórico-Práctico</span>
-                          ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
+                          ${window.renderDocStateBadge(d.planesClase.state, d.planesClase.state === 'VACIO' ? '0 temas' : `${d.planesClase.completados}/${d.planesClase.total}`)}
                         </div>`;
                     } else if (reqs.reqPlanTeo && reqs.reqPlanPrac) {
                       planCellHtml = `
@@ -11853,16 +11896,16 @@ document.addEventListener('change', (e) => {
                             <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                               <span>📅</span> Plan Clase Teoría:
                             </span>
-                            ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
+                            ${window.renderDocStateBadge(d.planesTeorico.state, d.planesTeorico.state === 'VACIO' ? '0 temas' : `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
                           </div>
                           <div class="flex items-center justify-between text-[10.5px] gap-2">
                             <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                               <span>📋</span> Plan Clase Práctico:
                             </span>
-                            ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
+                            ${window.renderDocStateBadge(d.planesPractico.state, d.planesPractico.state === 'VACIO' ? '0 guías' : `${d.planesPractico.completados}/${d.planesPractico.total}`)}
                           </div>
                           <div class="pt-1 border-t border-[var(--sp-border)] flex items-center justify-between text-[9.5px] text-[var(--sp-ink-3)]">
-                            <span>Total: ${d.planesClase.completados} de ${d.planesClase.total} Sesiones</span>
+                            <span>Total: ${d.planesClase.completados} de ${d.planesClase.total} Planes</span>
                             <span class="font-bold text-[var(--sp-purple)]">${d.planesClase.pct}%</span>
                           </div>
                         </div>`;
@@ -11870,7 +11913,7 @@ document.addEventListener('change', (e) => {
                       planCellHtml = `
                         <div class="flex items-center justify-between gap-2 min-w-[210px]">
                           <span class="text-[11px] font-medium text-[var(--sp-ink-2)]">Plan Clase Práctico (${d.planesClase.pct}%)</span>
-                          ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
+                          ${window.renderDocStateBadge(d.planesPractico.state, d.planesPractico.state === 'VACIO' ? '0 guías' : `${d.planesPractico.completados}/${d.planesPractico.total}`)}
                         </div>`;
                     }
                   } else {
@@ -11903,7 +11946,7 @@ document.addEventListener('change', (e) => {
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                             <span class="text-xs">📅</span> Plan Clase Teórico-Práctico:
                           </span>
-                          ${window.renderDocStateBadge(d.planesClase.state, `${d.planesClase.completados}/${d.planesClase.total}`)}
+                          ${window.renderDocStateBadge(d.planesClase.state, d.planesClase.state === 'VACIO' ? '0 temas' : `${d.planesClase.completados}/${d.planesClase.total}`)}
                         </div>
                         ` : ''}
                         ${reqs.reqPlanTeo ? `
@@ -11911,7 +11954,7 @@ document.addEventListener('change', (e) => {
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                             <span class="text-xs">📅</span> Plan Clase Teoría:
                           </span>
-                          ${window.renderDocStateBadge(d.planesTeorico.state, `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
+                          ${window.renderDocStateBadge(d.planesTeorico.state, d.planesTeorico.state === 'VACIO' ? '0 temas' : `${d.planesTeorico.completados}/${d.planesTeorico.total}`)}
                         </div>
                         ` : ''}
                         ${reqs.reqPlanPrac ? `
@@ -11919,7 +11962,7 @@ document.addEventListener('change', (e) => {
                           <span class="text-[var(--sp-ink-2)] font-semibold truncate flex items-center gap-1">
                             <span class="text-xs">📋</span> Plan Clase Práctico:
                           </span>
-                          ${window.renderDocStateBadge(d.planesPractico.state, `${d.planesPractico.completados}/${d.planesPractico.total}`)}
+                          ${window.renderDocStateBadge(d.planesPractico.state, d.planesPractico.state === 'VACIO' ? '0 guías' : `${d.planesPractico.completados}/${d.planesPractico.total}`)}
                         </div>
                         ` : ''}
                       </div>`;
