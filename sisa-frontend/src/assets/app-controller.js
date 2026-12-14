@@ -19257,7 +19257,7 @@ document.addEventListener('change', (e) => {
     }
   };
 
-  window.onApartadoSeguimientoChange = function() {
+  window.handleApartadoSeguimientoChange = function() {
     const cbSaberes = document.getElementById('seg-cb-saberes');
     const cbSecuencia = document.getElementById('seg-cb-secuencia');
     const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
@@ -19361,7 +19361,7 @@ document.addEventListener('change', (e) => {
     }
   };
 
-  window.onTemaFinalizadoToggle = function() {
+  window.handleTemaFinalizadoToggle = function() {
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
     const cb = document.getElementById('seg-tema-finalizado-cb');
     const unidadInput = document.getElementById('seg-unidad-finalizada-input');
@@ -19383,15 +19383,15 @@ document.addEventListener('change', (e) => {
     document.addEventListener('change', function(e) {
       const target = e && e.target;
       if (!target) return;
-      if (target.id === 'seg-tema-finalizado-cb' && typeof window.onTemaFinalizadoToggle === 'function') {
-        window.onTemaFinalizadoToggle();
-      } else if (target.id === 'acc-car-tipo' && typeof window.onAccionCarreraTipoChange === 'function') {
-        window.onAccionCarreraTipoChange();
+      if (target.id === 'seg-tema-finalizado-cb' && typeof window.handleTemaFinalizadoToggle === 'function') {
+        window.handleTemaFinalizadoToggle();
+      } else if (target.id === 'acc-car-tipo' && typeof window.handleAccionCarreraTipoChange === 'function') {
+        window.handleAccionCarreraTipoChange(target.value);
       }
     });
   }
 
-  window.onPreguntasFileSelected = function(input) {
+  window.handlePreguntasFileSelected = function(input) {
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
     if (!state || !input || !input.files || input.files.length === 0) return;
     const file = input.files[0];
@@ -19417,7 +19417,7 @@ document.addEventListener('change', (e) => {
     window.updatePreguntasComplianceUi();
   };
 
-  window.onPreguntasTextoInput = function() {
+  window.handlePreguntasTextoInput = function() {
     window.updatePreguntasComplianceUi();
   };
 
@@ -21234,7 +21234,7 @@ document.addEventListener('change', (e) => {
     if (window.lucide) window.lucide.createIcons();
   };
 
-  window.onAccionCarreraTipoChange = function(val) {
+  window.handleAccionCarreraTipoChange = function(val) {
     const banner = document.getElementById('acc-car-escalado-banner');
     if (banner) {
       banner.classList.toggle('hidden', val !== 'ESCALAR_REINCIDENCIA');
@@ -21264,8 +21264,8 @@ document.addEventListener('change', (e) => {
     const selTipo = document.getElementById('acc-car-tipo');
     if (selTipo) selTipo.value = (found.colorSemaforo === 'ROJO') ? 'PLAN_NIVELACION' : 'REUNION_COORDINACION';
     const tipoVal = selTipo ? selTipo.value : 'REUNION_COORDINACION';
-    if (typeof window.onAccionCarreraTipoChange === 'function') {
-      window.onAccionCarreraTipoChange(tipoVal);
+    if (typeof window.handleAccionCarreraTipoChange === 'function') {
+      window.handleAccionCarreraTipoChange(tipoVal);
     } else {
       const banner = document.getElementById('acc-car-escalado-banner');
       if (banner) banner.classList.toggle('hidden', tipoVal !== 'ESCALAR_REINCIDENCIA');
@@ -21296,7 +21296,7 @@ document.addEventListener('change', (e) => {
     if (dEl) dEl.value = detalle;
     if (tipoEl && motivo.toLowerCase().includes('reincid')) {
       tipoEl.value = 'ESCALAR_REINCIDENCIA';
-      window.onAccionCarreraTipoChange('ESCALAR_REINCIDENCIA');
+      window.handleAccionCarreraTipoChange('ESCALAR_REINCIDENCIA');
     }
   };
 
