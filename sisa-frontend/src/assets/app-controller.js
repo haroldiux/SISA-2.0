@@ -18701,7 +18701,7 @@ document.addEventListener('change', (e) => {
     const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
     const nowMs = Date.now();
     const dedupeKey = String(data.codigo || mKey || '');
-    if (dedupeKey && _lastAttendanceInitKey === dedupeKey && (nowMs - _lastAttendanceInitAt) < 400) {
+    if (dedupeKey && _lastAttendanceInitKey === dedupeKey && (nowMs - _lastAttendanceInitAt) < 2000) {
       return;
     }
     _lastAttendanceInitKey = dedupeKey;
@@ -19310,7 +19310,10 @@ document.addEventListener('change', (e) => {
     const txtInput = document.getElementById('seg-preguntas-texto-input');
 
     const finalized = cb ? cb.checked : Boolean(state.temaFinalizado);
-    if (container) container.classList.toggle('hidden', !finalized);
+    if (container) {
+      container.classList.toggle('hidden', !finalized);
+      container.style.display = finalized ? 'block' : 'none';
+    }
 
     const hasPendingFile = Boolean(state.pendingPreguntasFile);
     const hasSavedFile = Boolean(state.preguntasArchivoNombre && !state.removePreguntasFilePending);
@@ -19338,11 +19341,14 @@ document.addEventListener('change', (e) => {
     if (badge) {
       if (!finalized) {
         badge.classList.add('hidden');
+        badge.style.display = 'none';
       } else if (compliant) {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800';
+        badge.style.display = 'inline-flex';
         badge.textContent = hasFile ? '✓ Banco adjunto' : '✓ Preguntas registradas';
       } else {
         badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800';
+        badge.style.display = 'inline-flex';
         badge.textContent = '⚠️ Falta subir preguntas';
       }
     }
@@ -19350,7 +19356,9 @@ document.addEventListener('change', (e) => {
     if (errBox && compliant) {
       errBox.classList.add('hidden');
     }
-    if (window.lucide) window.lucide.createIcons();
+    if (window.lucide) {
+      try { window.lucide.createIcons(); } catch (e) {}
+    }
   };
 
   window.onTemaFinalizadoToggle = function() {
@@ -19369,6 +19377,19 @@ document.addEventListener('change', (e) => {
     }
     window.updatePreguntasComplianceUi();
   };
+
+  if (!window.__SISA_SEG_DELEGATED_LISTENERS_BOUND__) {
+    window.__SISA_SEG_DELEGATED_LISTENERS_BOUND__ = true;
+    document.addEventListener('change', function(e) {
+      const target = e && e.target;
+      if (!target) return;
+      if (target.id === 'seg-tema-finalizado-cb' && typeof window.onTemaFinalizadoToggle === 'function') {
+        window.onTemaFinalizadoToggle();
+      } else if (target.id === 'acc-car-tipo' && typeof window.onAccionCarreraTipoChange === 'function') {
+        window.onAccionCarreraTipoChange();
+      }
+    });
+  }
 
   window.onPreguntasFileSelected = function(input) {
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
@@ -19570,6 +19591,9 @@ document.addEventListener('change', (e) => {
     const hasPreguntas = hasPendingFile || hasSavedFile || Boolean(state.preguntasTexto);
 
     if (state.temaFinalizado && !hasPreguntas) {
+      if (typeof window.updatePreguntasComplianceUi === 'function') {
+        window.updatePreguntasComplianceUi();
+      }
       if (errPregBox) {
         const errSpan = errPregBox.querySelector('span');
         if (errSpan) errSpan.textContent = 'Debes adjuntar un archivo de banco de preguntas o redactar las preguntas del tema finalizado antes de guardar.';
