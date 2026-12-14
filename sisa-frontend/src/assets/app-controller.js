@@ -5185,6 +5185,11 @@
         return null;
       }
 
+      const qUnitNorm = norm(queryUnit);
+      if (isPractica && /\btema\s*(?:n[°ºo.]*\s*)?\d+/.test(qUnitNorm) && !/\bga[-\s]*\d+\b/.test(qTopicNorm) && !/\b(?:practica|guia)\b/.test(qTopicNorm)) {
+        return null;
+      }
+
       const extractGaNum = (txt) => {
         const m = norm(txt).match(/\bga[-\s]*0*(\d+)\b/);
         return m ? String(Number(m[1])) : '';
@@ -5212,12 +5217,13 @@
         .replace(/\s+/g, ' ')
         .trim();
 
-      const combinedQuery = String(queryTopic || '') + ' ' + String(queryHoja || '');
+      const primaryPracOrTopic = isPractica ? (String(queryUnit || '') + ' ' + String(queryTopic || '')) : String(queryTopic || '');
+      const combinedQuery = [queryTopic, queryUnit, queryHoja].filter(Boolean).join(' ');
       const qGa = isPractica ? extractGaNum(combinedQuery) : '';
       const qNum = extractNum(combinedQuery, isPractica);
-      const qExact = normTitleWithPart(queryTopic);
-      const qCore = coreTitle(queryTopic);
-      const qUnit = norm(queryUnit);
+      const qExact = normTitleWithPart(primaryPracOrTopic);
+      const qCore = coreTitle(primaryPracOrTopic);
+      const qUnit = qUnitNorm;
       const qUa = extractUa(String(queryUnit || '') + ' ' + String(queryHoja || ''));
 
       const getCandTopic = (c) => String(c.tituloPractica || c.contenidoTema || c.actividad || c.contenidoEspecifico || c.tema || c.titulo || '');
