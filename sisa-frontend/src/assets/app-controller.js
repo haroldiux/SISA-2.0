@@ -2147,12 +2147,15 @@
         const sec6Desarrollo = document.getElementById('plan-sec-6-desarrollo');
         const secNotas = document.getElementById('plan-sec-7-notas');
 
+        const procContainer = document.getElementById('plan-procedimental-container');
+        const saberesGrid = document.getElementById('plan-saberes-grid');
+        const saberesTitle = document.getElementById('plan-saberes-title');
         const procTextarea = document.getElementById('plan-procedimental-input');
         const procTag = document.getElementById('plan-procedimental-status-tag');
         const procBadge = document.getElementById('plan-procedimental-omitted-badge');
 
         if (currentType === 'TEORICO') {
-          // Show theoretical sequence, hide practical fields
+          // Show theoretical sequence, hide practical fields & omit Saber Procedimental cleanly
           if (planTeoricoFields) planTeoricoFields.classList.remove('hidden');
           if (secStandard) secStandard.classList.remove('hidden');
           if (secPractica) secPractica.classList.add('hidden');
@@ -2163,6 +2166,10 @@
           if (sec4Metodologia) sec4Metodologia.classList.add('hidden');
           if (sec6Desarrollo) sec6Desarrollo.classList.add('hidden');
           if (secNotas) secNotas.classList.add('hidden');
+
+          if (procContainer) procContainer.classList.add('hidden');
+          if (saberesGrid) saberesGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+          if (saberesTitle) saberesTitle.textContent = 'Contenidos de la sesión (Saber Conceptual y Actitudinal)';
 
           if (procTextarea) {
             procTextarea.readOnly = true;
@@ -2184,6 +2191,10 @@
           if (sec4Metodologia) sec4Metodologia.classList.remove('hidden');
           if (sec6Desarrollo) sec6Desarrollo.classList.remove('hidden');
           if (secNotas) secNotas.classList.remove('hidden');
+
+          if (procContainer) procContainer.classList.remove('hidden');
+          if (saberesGrid) saberesGrid.className = 'grid grid-cols-1 md:grid-cols-3 gap-4';
+          if (saberesTitle) saberesTitle.textContent = 'Contenidos de la sesión (Los 3 saberes)';
 
           if (procTextarea) {
             procTextarea.readOnly = false;
@@ -5407,9 +5418,9 @@
           'plan-est-aprendizaje', 'plan-est-recursos', 'plan-eval-form-act',
           'plan-eval-form-inst', 'plan-eval-form-evid', 'plan-eval-sum-act',
           'plan-eval-sum-inst', 'plan-eval-sum-evid', 'plan-sec-intro',
-          'plan-sec-intro-dur', 'plan-sec-resultados-pac', 'plan-sec-resultados',
-          'plan-sec-contenidos', 'plan-sec-desarrollo',
-          'plan-sec-desarrollo-dur', 'plan-sec-cierre', 'plan-sec-cierre-dur',
+          'plan-sec-intro-dur', 'plan-sec-resultados-pac', 'plan-sec-resultados', 'plan-sec-resultados-dur',
+          'plan-sec-contenidos', 'plan-sec-contenidos-dur', 'plan-sec-cuerpo', 'plan-sec-desarrollo',
+          'plan-sec-cuerpo-dur', 'plan-sec-desarrollo-dur', 'plan-sec-cierre', 'plan-sec-cierre-dur',
           'plan-obs-input',
           'plan-grupo-input', 'plan-prac-ambiente', 'plan-prac-estudiantes',
           'plan-prac-bloom', 'plan-prac-equipos',
@@ -5471,10 +5482,14 @@
         const mDes = p.momentos.find(m => m.tipoMomento === 'DESARROLLO' || m.tipoMomento === 'CUERPO');
         const mCie = p.momentos.find(m => m.tipoMomento === 'CIERRE' || m.tipoMomento === 'CONCLUSION');
 
-        const introBaseDur = (mIntro && mIntro.duracionMin !== undefined) ? (parseInt(mIntro.duracionMin, 10) || 0) : 25;
-        const resExtraDur = (mRes && mRes.duracionMin) ? (parseInt(mRes.duracionMin, 10) || 0) : 0;
+        const introBaseDur = (mIntro && mIntro.duracionMin !== undefined) ? (parseInt(mIntro.duracionMin, 10) || 0) : 10;
+        const resExtraDur = (mRes && mRes.duracionMin !== undefined) ? (parseInt(mRes.duracionMin, 10) || 0) : 5;
+        const contExtraDur = (mCont && mCont.duracionMin !== undefined) ? (parseInt(mCont.duracionMin, 10) || 0) : 10;
+        const cuerpoBaseDur = (mDes && mDes.duracionMin !== undefined) ? (parseInt(mDes.duracionMin, 10) || 0) : 50;
+        const cierreBaseDur = (mCie && mCie.duracionMin !== undefined) ? (parseInt(mCie.duracionMin, 10) || 0) : 15;
+
         setVal('plan-sec-intro', mIntro ? (mIntro.actividadesDocente || '') : '');
-        setVal('plan-sec-intro-dur', introBaseDur + resExtraDur);
+        setVal('plan-sec-intro-dur', introBaseDur);
 
         const pacResText = resolvePacResultadosYLogros(p, sheetIndex);
         setVal('plan-sec-resultados-pac', pacResText);
@@ -5492,26 +5507,28 @@
           }
         }
         setVal('plan-sec-resultados', docenteResVal);
+        setVal('plan-sec-resultados-dur', resExtraDur);
 
         setVal('plan-sec-contenidos', mCont ? (mCont.actividadesDocente || '') : (p.saberConceptual || ''));
+        setVal('plan-sec-contenidos-dur', contExtraDur);
 
-        const contExtraDur = (mCont && mCont.duracionMin) ? (parseInt(mCont.duracionMin, 10) || 0) : 0;
-        const cuerpoBaseDur = (mDes && mDes.duracionMin !== undefined) ? (parseInt(mDes.duracionMin, 10) || 0) : 100;
         setVal('plan-sec-cuerpo', mDes ? (mDes.actividadesDocente || '') : '');
-        setVal('plan-sec-cuerpo-dur', cuerpoBaseDur + contExtraDur);
+        setVal('plan-sec-cuerpo-dur', cuerpoBaseDur);
 
         setVal('plan-sec-cierre', mCie ? (mCie.actividadesDocente || '') : '');
-        setVal('plan-sec-cierre-dur', mCie && mCie.duracionMin !== undefined ? mCie.duracionMin : 55);
+        setVal('plan-sec-cierre-dur', cierreBaseDur);
       } else {
         setVal('plan-sec-intro', '');
-        setVal('plan-sec-intro-dur', 25);
+        setVal('plan-sec-intro-dur', 10);
         setVal('plan-sec-resultados-pac', resolvePacResultadosYLogros(p, sheetIndex));
         setVal('plan-sec-resultados', '');
+        setVal('plan-sec-resultados-dur', 5);
         setVal('plan-sec-contenidos', '');
+        setVal('plan-sec-contenidos-dur', 10);
         setVal('plan-sec-cuerpo', '');
-        setVal('plan-sec-cuerpo-dur', 100);
+        setVal('plan-sec-cuerpo-dur', 50);
         setVal('plan-sec-cierre', '');
-        setVal('plan-sec-cierre-dur', 55);
+        setVal('plan-sec-cierre-dur', 15);
       }
       if (typeof window.updateSecuenciaTotals === 'function') {
         window.updateSecuenciaTotals();
@@ -5650,9 +5667,11 @@
         return el ? (parseInt(el.value, 10) || 0) : 0;
       };
       const intro = getNum('plan-sec-intro-dur');
+      const res = getNum('plan-sec-resultados-dur');
+      const cont = getNum('plan-sec-contenidos-dur');
       const cuerpo = getNum('plan-sec-cuerpo-dur');
       const cierre = getNum('plan-sec-cierre-dur');
-      const total = intro + cuerpo + cierre;
+      const total = intro + res + cont + cuerpo + cierre;
 
       const badge = document.getElementById('plan-sec-total-badge');
       if (badge) {
@@ -5703,12 +5722,12 @@
       mRes.actividadesDocente = docResVal
         ? (pacResVal ? (pacResVal + PLAN_RES_DOCENTE_MARKER + docResVal) : docResVal)
         : pacResVal;
-      mRes.duracionMin = 0;
+      mRes.duracionMin = gn('plan-sec-resultados-dur');
 
       let mCont = p.momentos.find(m => m.tipoMomento === 'CONTENIDOS' || m.tipoMomento === 'CONTENIDOS_CLASE');
       if (!mCont) { mCont = { tipoMomento: 'CONTENIDOS' }; p.momentos.push(mCont); }
       mCont.actividadesDocente = gv('plan-sec-contenidos');
-      mCont.duracionMin = 0;
+      mCont.duracionMin = gn('plan-sec-contenidos-dur');
 
       let mDes = p.momentos.find(m => m.tipoMomento === 'DESARROLLO' || m.tipoMomento === 'CUERPO');
       if (!mDes) { mDes = { tipoMomento: 'DESARROLLO' }; p.momentos.push(mDes); }
@@ -5721,7 +5740,7 @@
       mCie.duracionMin = gn('plan-sec-cierre-dur');
 
       if (window.activePlanType !== 'PRACTICO') {
-        const sumMin = (mIntro.duracionMin || 0) + (mDes.duracionMin || 0) + (mCie.duracionMin || 0);
+        const sumMin = (mIntro.duracionMin || 0) + (mRes.duracionMin || 0) + (mCont.duracionMin || 0) + (mDes.duracionMin || 0) + (mCie.duracionMin || 0);
         if (sumMin > 0) p.duracionTotalMin = sumMin;
       }
 

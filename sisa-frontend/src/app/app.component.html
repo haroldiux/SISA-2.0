@@ -2067,8 +2067,8 @@
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                       <div>
-                        <label class="font-semibold text-[var(--sp-ink-2)] block mb-1">Criterios de desempeño / Logros esperados:</label>
-                        <textarea id="plan-logros-input" rows="2" placeholder="Criterios de desempeño / Logros..." readonly class="w-full p-2.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-xs text-[var(--sp-ink-2)] cursor-not-allowed"></textarea>
+                        <label class="font-semibold text-[var(--sp-ink-2)] block mb-1">Logros esperados:</label>
+                        <textarea id="plan-logros-input" rows="2" placeholder="Logros esperados..." readonly class="w-full p-2.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-xs text-[var(--sp-ink-2)] cursor-not-allowed"></textarea>
                       </div>
                       <div>
                         <label class="font-semibold text-[var(--sp-ink-2)] block mb-1">Indicadores de logro:</label>
@@ -2079,8 +2079,8 @@
 
                   <!-- 3. Los 3 Saberes -->
                   <div class="space-y-3 text-xs pb-4 border-b border-[var(--sp-border)]">
-                    <div class="form-section-title text-[var(--sp-ink)]"><i data-lucide="layers" class="w-4 h-4 text-[var(--sp-purple)]"></i><span>Contenidos de la sesión (Los 3 saberes)</span></div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="form-section-title text-[var(--sp-ink)]"><i data-lucide="layers" class="w-4 h-4 text-[var(--sp-purple)]"></i><span id="plan-saberes-title">Contenidos de la sesión (Los 3 saberes)</span></div>
+                    <div id="plan-saberes-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div class="p-3 bg-[var(--sp-surface-2)] rounded-xl border border-[var(--sp-border)]">
                         <strong class="text-[var(--sp-ink)] block mb-1">Saber Conceptual:</strong>
                         <textarea id="plan-conceptual-input" rows="3" placeholder="Saberes conceptuales..." readonly class="w-full p-2.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] text-xs text-[var(--sp-ink-2)] cursor-not-allowed"></textarea>
@@ -2480,22 +2480,22 @@
                             <tr>
                               <th class="py-2.5 px-3 w-36">TIPO DE EVALUACIÓN</th>
                               <th class="py-2.5 px-3">Actividades y Técnicas</th>
-                              <th class="py-2.5 px-3 w-48">Instrumentos</th>
-                              <th class="py-2.5 px-3 w-48">Evidencias</th>
+                              <th class="py-2.5 px-3 w-64">Instrumentos</th>
+                              <th class="py-2.5 px-3 w-72">Evidencias</th>
                             </tr>
                           </thead>
                           <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                              <td class="py-2 px-3 font-bold text-blue-700 dark:text-blue-400">FORMATIVA</td>
-                              <td class="py-2 px-3"><input id="plan-eval-form-act" type="text" value="" placeholder="Actividades de evaluación formativa..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"></td>
-                              <td class="py-2 px-3"><input id="plan-eval-form-inst" type="text" value="" placeholder="Instrumento formativo..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"></td>
-                              <td class="py-2 px-3"><input id="plan-eval-form-evid" type="text" value="" placeholder="Evidencia formativa..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"></td>
+                              <td class="py-2 px-3 font-bold text-blue-700 dark:text-blue-400 align-top">FORMATIVA</td>
+                              <td class="py-2 px-3 align-top"><textarea id="plan-eval-form-act" rows="3" placeholder="Actividades de evaluación formativa..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed resize-y"></textarea></td>
+                              <td class="py-2 px-3 align-top"><textarea id="plan-eval-form-inst" rows="3" placeholder="Instrumento formativo..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed resize-y"></textarea></td>
+                              <td class="py-2 px-3 align-top"><textarea id="plan-eval-form-evid" rows="3" placeholder="Evidencia formativa..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed resize-y"></textarea></td>
                             </tr>
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                              <td class="py-2 px-3 font-bold text-emerald-700 dark:text-emerald-400">SUMATIVA</td>
-                              <td class="py-2 px-3"><input id="plan-eval-sum-act" type="text" value="" placeholder="Actividades de evaluación sumativa..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"></td>
-                              <td class="py-2 px-3"><input id="plan-eval-sum-inst" type="text" value="" placeholder="Instrumento sumativo..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"></td>
-                              <td class="py-2 px-3"><input id="plan-eval-sum-evid" type="text" value="" placeholder="Evidencia sumativa..." class="w-full p-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"></td>
+                              <td class="py-2 px-3 font-bold text-emerald-700 dark:text-emerald-400 align-top">SUMATIVA</td>
+                              <td class="py-2 px-3 align-top"><textarea id="plan-eval-sum-act" rows="3" placeholder="Actividades de evaluación sumativa..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed resize-y"></textarea></td>
+                              <td class="py-2 px-3 align-top"><textarea id="plan-eval-sum-inst" rows="3" placeholder="Instrumento sumativo..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed resize-y"></textarea></td>
+                              <td class="py-2 px-3 align-top"><textarea id="plan-eval-sum-evid" rows="3" placeholder="Evidencia sumativa..." class="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed resize-y"></textarea></td>
                             </tr>
                           </tbody>
                         </table>
@@ -2526,7 +2526,7 @@
                             <div class="flex items-center gap-1.5">
                               <label for="plan-sec-intro-dur" class="text-[11px] text-blue-700 dark:text-blue-300 font-medium">Duración:</label>
                               <div class="flex items-center">
-                                <input id="plan-sec-intro-dur" type="number" min="0" max="480" value="25" class="w-16 px-2 py-0.5 rounded-l border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-blue-900 dark:text-blue-100 text-center font-bold font-mono text-xs focus:ring-1 focus:ring-blue-500" oninput="window.updateSecuenciaTotals()">
+                                <input id="plan-sec-intro-dur" type="number" min="0" max="480" value="10" class="w-16 px-2 py-0.5 rounded-l border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-blue-900 dark:text-blue-100 text-center font-bold font-mono text-xs focus:ring-1 focus:ring-blue-500" oninput="window.updateSecuenciaTotals()">
                                 <span class="px-2 py-0.5 rounded-r bg-blue-100 dark:bg-blue-900/80 border border-l-0 border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-200 text-[10px] font-bold">min</span>
                               </div>
                             </div>
@@ -2541,9 +2541,18 @@
                               <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
                               <strong class="text-indigo-800 dark:text-indigo-300">2. RESULTADOS DE APRENDIZAJE / LOGROS ESPERADOS:</strong>
                             </div>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700">
-                              <i data-lucide="lock" class="w-3 h-3"></i> Oficial PAC (solo lectura)
-                            </span>
+                            <div class="flex items-center gap-2.5">
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700">
+                                <i data-lucide="lock" class="w-3 h-3"></i> Oficial PAC (solo lectura)
+                              </span>
+                              <div class="flex items-center gap-1.5">
+                                <label for="plan-sec-resultados-dur" class="text-[11px] text-indigo-700 dark:text-indigo-300 font-medium">Duración:</label>
+                                <div class="flex items-center">
+                                  <input id="plan-sec-resultados-dur" type="number" min="0" max="480" value="5" class="w-16 px-2 py-0.5 rounded-l border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-indigo-900 dark:text-indigo-100 text-center font-bold font-mono text-xs focus:ring-1 focus:ring-indigo-500" oninput="window.updateSecuenciaTotals()">
+                                  <span class="px-2 py-0.5 rounded-r bg-indigo-100 dark:bg-indigo-900/80 border border-l-0 border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 text-[10px] font-bold">min</span>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                           <div>
                             <label for="plan-sec-resultados-pac" class="block text-[10.5px] font-bold uppercase text-indigo-700 dark:text-indigo-300 mb-1">Base oficial del PAC (bloqueado):</label>
@@ -2561,6 +2570,13 @@
                             <div class="flex items-center gap-2">
                               <span class="w-2 h-2 rounded-full bg-amber-500"></span>
                               <strong class="text-amber-800 dark:text-amber-300">3. CONTENIDOS DE LA CLASE:</strong>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                              <label for="plan-sec-contenidos-dur" class="text-[11px] text-amber-700 dark:text-amber-300 font-medium">Duración:</label>
+                              <div class="flex items-center">
+                                <input id="plan-sec-contenidos-dur" type="number" min="0" max="480" value="10" class="w-16 px-2 py-0.5 rounded-l border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-100 text-center font-bold font-mono text-xs focus:ring-1 focus:ring-amber-500" oninput="window.updateSecuenciaTotals()">
+                                <span class="px-2 py-0.5 rounded-r bg-amber-100 dark:bg-amber-900/80 border border-l-0 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-[10px] font-bold">min</span>
+                              </div>
                             </div>
                           </div>
                           <textarea id="plan-sec-contenidos" rows="2" placeholder="Listado de contenidos temáticos de la clase..." class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>

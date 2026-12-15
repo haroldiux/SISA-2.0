@@ -73,6 +73,8 @@ public class ScuSavePlanClaseCmd {
         Map<TipoMomentoPedagogico, ScuMomentoPedagogicoDto> timedMomentos = new LinkedHashMap<>();
         String secuenciaResultados = null;
         String secuenciaContenidos = null;
+        Integer secuenciaResultadosDur = null;
+        Integer secuenciaContenidosDur = null;
         boolean hasResultados = false;
         boolean hasContenidos = false;
 
@@ -82,11 +84,17 @@ public class ScuSavePlanClaseCmd {
             if (rawTipo == TipoMomentoPedagogico.RESULTADOS_LOGROS) {
                 hasResultados = true;
                 secuenciaResultados = m.getActividadesDocente() != null ? m.getActividadesDocente().trim() : null;
+                if (m.getDuracionMin() != null && m.getDuracionMin() >= 0) {
+                    secuenciaResultadosDur = m.getDuracionMin();
+                }
                 continue;
             }
             if (rawTipo == TipoMomentoPedagogico.CONTENIDOS) {
                 hasContenidos = true;
                 secuenciaContenidos = m.getActividadesDocente() != null ? m.getActividadesDocente().trim() : null;
+                if (m.getDuracionMin() != null && m.getDuracionMin() >= 0) {
+                    secuenciaContenidosDur = m.getDuracionMin();
+                }
                 continue;
             }
             TipoMomentoPedagogico canonical = switch (rawTipo) {
@@ -100,9 +108,11 @@ public class ScuSavePlanClaseCmd {
             }
         }
 
+        int extraDurs = (secuenciaResultadosDur != null ? secuenciaResultadosDur : 0)
+                + (secuenciaContenidosDur != null ? secuenciaContenidosDur : 0);
         int totalMomentsDuration = timedMomentos.values().stream()
                 .mapToInt(m -> (m.getDuracionMin() != null ? m.getDuracionMin() : 0))
-                .sum();
+                .sum() + extraDurs;
 
         if (totalMomentsDuration != request.getDuracionTotalMin()) {
             throw new ScuPlanDurationMismatchException(
@@ -124,11 +134,13 @@ public class ScuSavePlanClaseCmd {
                 .orElse(new PlanDeClase());
 
         Map<String, Object> prevMeta = plan.getMetadata();
-        if (!hasResultados && prevMeta != null && prevMeta.get("secuenciaResultados") instanceof String prevRes) {
-            secuenciaResultados = prevRes;
+        if (!hasResultados && prevMeta != null) {
+            if (prevMeta.get("secuenciaResultados") instanceof String prevRes) secuenciaResultados = prevRes;
+            if (prevMeta.get("secuenciaResultadosDur") instanceof Number prevResDur) secuenciaResultadosDur = prevResDur.intValue();
         }
-        if (!hasContenidos && prevMeta != null && prevMeta.get("secuenciaContenidos") instanceof String prevCont) {
-            secuenciaContenidos = prevCont;
+        if (!hasContenidos && prevMeta != null) {
+            if (prevMeta.get("secuenciaContenidos") instanceof String prevCont) secuenciaContenidos = prevCont;
+            if (prevMeta.get("secuenciaContenidosDur") instanceof Number prevContDur) secuenciaContenidosDur = prevContDur.intValue();
         }
 
         plan.setSesion(sesion);
@@ -137,7 +149,7 @@ public class ScuSavePlanClaseCmd {
         plan.setObjetivoSesion(request.getObjetivoSesion() != null ? request.getObjetivoSesion() : "Sesión pedagógica");
         plan.setRecursosDidacticos(request.getRecursosDidacticos() != null ? request.getRecursosDidacticos() : new java.util.ArrayList<>());
         plan.setPlanType(request.getTemplateType() != null ? request.getTemplateType() : "TEORICO");
-        plan.setMetadata(buildMetadata(request, secuenciaResultados, secuenciaContenidos));
+        plan.setMetadata(buildMetadata(request, secuenciaResultados, secuenciaContenidos, secuenciaResultadosDur, secuenciaContenidosDur));
         plan.setActualizadoEn(OffsetDateTime.now());
 
         // Update momentos in place to preserve IDs and prevent uq_plan_momento unique constraint violations
@@ -181,10 +193,17 @@ public class ScuSavePlanClaseCmd {
         return this.planRepository.deleteBySesionIdIn(sesionIds);
     }
 
-    private Map<String, Object> buildMetadata(ScuPlanClaseRequest req, String secuenciaResultados, String secuenciaContenidos) {
+    private Map<String, Object> buildMetadata(
+            ScuPlanClaseRequest req,
+            String secuenciaResultados,
+            String secuenciaContenidos,
+            Integer secuenciaResultadosDur,
+            Integer secuenciaContenidosDur) {
         Map<String, Object> meta = new LinkedHashMap<>();
         putMeta(meta, "secuenciaResultados", secuenciaResultados);
         putMeta(meta, "secuenciaContenidos", secuenciaContenidos);
+        if (secuenciaResultadosDur != null) meta.put("secuenciaResultadosDur", secuenciaResultadosDur);
+        if (secuenciaContenidosDur != null) meta.put("secuenciaContenidosDur", secuenciaContenidosDur);
         putMeta(meta, "nombreHoja", req.getNombreHoja());
         putMeta(meta, "unidadTitulo", req.getUnidadTitulo());
         putMeta(meta, "contenidoTema", req.getContenidoTema());

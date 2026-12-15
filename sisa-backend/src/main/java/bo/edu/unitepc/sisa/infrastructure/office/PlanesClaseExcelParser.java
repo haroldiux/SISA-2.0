@@ -89,6 +89,8 @@ public class PlanesClaseExcelParser {
 
         int totalMin = momentos.stream()
                 .filter(m -> m.getTipoMomento() == TipoMomentoPedagogico.INICIO
+                        || m.getTipoMomento() == TipoMomentoPedagogico.RESULTADOS_LOGROS
+                        || m.getTipoMomento() == TipoMomentoPedagogico.CONTENIDOS
                         || m.getTipoMomento() == TipoMomentoPedagogico.DESARROLLO
                         || m.getTipoMomento() == TipoMomentoPedagogico.CIERRE)
                 .mapToInt(m -> m.getDuracionMin() != null ? m.getDuracionMin() : 0)
@@ -427,7 +429,8 @@ public class PlanesClaseExcelParser {
         int maxRow = Math.min(rangeEnd, sh.getLastRowNum());
         String secuenciaResultados = null;
         String secuenciaContenidos = null;
-        int extraInicioMin = 0;
+        int secuenciaResultadosDur = 0;
+        int secuenciaContenidosDur = 0;
 
         // Detect Practical Section 6 ("6. DESARROLLO") so Section 4 ("4. MODELO METODOLÓGICO") is never summed into durations
         int desarrolloSectionStart = -1;
@@ -479,12 +482,12 @@ public class PlanesClaseExcelParser {
 
             if (inSecuenciaDidactica && upper.contains("RESULTADOS DE APRENDIZAJE")) {
                 if (!actividad.isBlank()) secuenciaResultados = actividad;
-                if (parsedMin > 0) extraInicioMin += parsedMin;
+                if (parsedMin > 0) secuenciaResultadosDur += parsedMin;
                 continue;
             }
             if (inSecuenciaDidactica && upper.contains("CONTENIDOS DE LA CLASE")) {
                 if (!actividad.isBlank()) secuenciaContenidos = actividad;
-                if (parsedMin > 0) extraInicioMin += parsedMin;
+                if (parsedMin > 0) secuenciaContenidosDur += parsedMin;
                 continue;
             }
 
@@ -540,16 +543,11 @@ public class PlanesClaseExcelParser {
             return List.of();
         }
 
-        if (extraInicioMin > 0 && grouped.containsKey(TipoMomentoPedagogico.INICIO)) {
-            ScuMomentoPedagogicoDto ini = grouped.get(TipoMomentoPedagogico.INICIO);
-            ini.setDuracionMin((ini.getDuracionMin() != null ? ini.getDuracionMin() : 0) + extraInicioMin);
-        }
-
         // Ensure all 3 canonical moments exist so duration arithmetic & moment completeness always pass
         grouped.putIfAbsent(TipoMomentoPedagogico.INICIO, ScuMomentoPedagogicoDto.builder()
                 .tipoMomento(TipoMomentoPedagogico.INICIO)
                 .nombreMomento("1. INICIO")
-                .duracionMin(extraInicioMin > 0 ? Math.max(15, extraInicioMin + 10) : 15)
+                .duracionMin(10)
                 .actividadesDocente("Activación cognitiva, encuadre y reactivación de conocimientos previos")
                 .actividadesEstudiante("Participación activa en preguntas orientadoras")
                 .indicadorEvaluacion("Identificación de saberes previos").build());
@@ -572,20 +570,20 @@ public class PlanesClaseExcelParser {
         list.add(grouped.get(TipoMomentoPedagogico.INICIO));
         list.add(grouped.get(TipoMomentoPedagogico.DESARROLLO));
         list.add(grouped.get(TipoMomentoPedagogico.CIERRE));
-        if (secuenciaResultados != null && !secuenciaResultados.isBlank()) {
+        if ((secuenciaResultados != null && !secuenciaResultados.isBlank()) || secuenciaResultadosDur > 0) {
             list.add(ScuMomentoPedagogicoDto.builder()
                     .tipoMomento(TipoMomentoPedagogico.RESULTADOS_LOGROS)
                     .nombreMomento("2. RESULTADOS DE APRENDIZAJE / LOGROS ESPERADOS")
-                    .duracionMin(0)
-                    .actividadesDocente(secuenciaResultados)
+                    .duracionMin(secuenciaResultadosDur)
+                    .actividadesDocente(secuenciaResultados != null ? secuenciaResultados : "")
                     .build());
         }
-        if (secuenciaContenidos != null && !secuenciaContenidos.isBlank()) {
+        if ((secuenciaContenidos != null && !secuenciaContenidos.isBlank()) || secuenciaContenidosDur > 0) {
             list.add(ScuMomentoPedagogicoDto.builder()
                     .tipoMomento(TipoMomentoPedagogico.CONTENIDOS)
                     .nombreMomento("3. CONTENIDOS DE LA CLASE")
-                    .duracionMin(0)
-                    .actividadesDocente(secuenciaContenidos)
+                    .duracionMin(secuenciaContenidosDur)
+                    .actividadesDocente(secuenciaContenidos != null ? secuenciaContenidos : "")
                     .build());
         }
         return list;
