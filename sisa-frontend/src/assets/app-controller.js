@@ -6998,6 +6998,9 @@ window.hydrateSubjectFolderFromBackend = async function(mKey, defData) {
     if (typeof window.refreshNextSessionReminders === 'function') {
       window.refreshNextSessionReminders();
     }
+    if (typeof window.prewarmSubjectRoster === 'function') {
+      setTimeout(() => { window.prewarmSubjectRoster(mKey); }, 400);
+    }
   } catch (e) {
     console.debug('[SISA] Error hidratando carpeta docente:', e);
   }
@@ -17459,127 +17462,244 @@ document.addEventListener('change', (e) => {
     window.triggerSeaSync();
   };
 
-  window.loadSubjectRoster = async function(mKey) {
-    const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
-    const storageKey = 'sisa_roster_' + mKey;
+  const ROSTER_CACHE_TTL_MS = 15 * 60 * 1000;
+  window.__ROSTER_FETCH_PROMISES__ = window.__ROSTER_FETCH_PROMISES__ || {};
 
-    // First: Check Gateway Health directly from SISA backend status
-    let gatewayOnline = false;
-    try {
-      const statusRes = await fetch('/api/v1/catalogo-academico/status');
-      if (statusRes.ok) {
-        const sData = await statusRes.json();
-        gatewayOnline = (sData.status === 'online');
-      }
-    } catch (e) {
-      gatewayOnline = false;
+  function normalizeRosterEntries(list, data, grpCareerCode) {
+    if (!Array.isArray(list) || list.length === 0) return [];
+    const fallbackCareer = grpCareerCode || (data.carrerasCodes && data.carrerasCodes[0]) || 'CARSIS';
+    const careerInfo = (typeof window.resolveCarreraInfo === 'function')
+      ? window.resolveCarreraInfo('', fallbackCareer)
+      : { name: fallbackCareer, tag: fallbackCareer };
+    return list
+      .filter(item => (item && (item.studentCode || item.code || item.id || item.fullName)))
+      .map(item => {
+        const sCode = item.studentCode || item.code || item.id || '';
+        let sName = item.fullName || `${item.firstLastName || ''} ${item.secondLastName || ''} ${item.firstName || ''}`.trim() || sCode;
+        sName = String(sName || '').replace(/^[\s\.\-]+/, '').trim();
+        return {
+          id: sCode,
+          code: sCode,
+          studentCode: sCode,
+          firstName: item.firstName || '',
+          firstLastName: item.firstLastName || '',
+          secondLastName: item.secondLastName || '',
+          fullName: sName,
+          carreraCodigo: fallbackCareer,
+          carreraNombre: careerInfo.name || 'Carrera Académica',
+          carreraTag: careerInfo.tag || fallbackCareer
+        };
+      });
+  }
+
+  function dedupeAndSortRoster(students) {
+    const map = new Map();
+    (students || []).filter(s => s && s.code && s.code !== 'null').forEach(s => map.set(s.code, s));
+    return Array.from(map.values()).sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
+  }
+
+  function fetchAndNormalizeRosterFromGateway(data, mKey, forceRefresh = false) {
+    const groups = (data && Array.isArray(data.groups)) ? data.groups : [];
+    const groupPairs = groups
+      .map(g => ({ g, gId: String(g.id || g.groupId || '').trim() }))
+      .filter(x => Boolean(x.gId));
+
+    if (groupPairs.length === 0) {
+      return Promise.resolve({ students: [], ok: true });
+    }
+    if (!forceRefresh && window.__ROSTER_FETCH_PROMISES__[mKey]) {
+      return window.__ROSTER_FETCH_PROMISES__[mKey];
     }
 
-    // Tier 1: Check localStorage cached roster (0ms instant render)
-    let cached = null;
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0 && !parsed.some(s => s.isMock || !s.code || s.code === 'null' || !s.fullName || s.fullName === 'null' || (s.code && String(s.code).startsWith('SIS-2024-')))) {
-          // Normalize career names and clean student names
-          cached = parsed.map(s => {
-            const cCode = s.carreraCodigo || 'CARSIS';
-            const cInfo = (typeof window.resolveCarreraInfo === 'function') ? window.resolveCarreraInfo('', cCode) : { name: cCode, tag: cCode };
-            return {
-              ...s,
-              fullName: String(s.fullName || '').replace(/^[\s\.\-]+/, '').trim(),
-              carreraCodigo: cCode,
-              carreraNombre: cInfo.name || s.carreraNombre || 'Ing. de Sistemas',
-              carreraTag: cInfo.tag || s.carreraTag || 'ING. SISTEMAS'
-            };
-          });
-        } else {
-          localStorage.removeItem(storageKey);
+    const token = localStorage.getItem('scu_access_token');
+    const authHeaders = (token && token !== 'demo_token') ? { 'Authorization': 'Bearer ' + token } : {};
+
+    const workPromise = (async () => {
+      let collected = [];
+      let gatewayOk = false;
+
+      // Single parallel batch call on the backend for all groups of this subject
+      const distinctIds = Array.from(new Set(groupPairs.map(x => x.gId)));
+      try {
+        const params = new URLSearchParams();
+        distinctIds.forEach(id => params.append('groupIds', id));
+        if (forceRefresh) params.set('forceRefresh', 'true');
+        const batchRes = await fetch(`/api/v1/catalogo-academico/students/byGroups?${params.toString()}`, {
+          headers: authHeaders
+        });
+        if (batchRes.ok) {
+          gatewayOk = true;
+          const byGroupMap = await batchRes.json();
+          if (byGroupMap && typeof byGroupMap === 'object') {
+            groupPairs.forEach(({ g, gId }) => {
+              const list = byGroupMap[gId] || [];
+              const grpCareerCode = g.careerCode || (data.carrerasCodes && data.carrerasCodes[0]) || 'CARSIS';
+              collected.push(...normalizeRosterEntries(list, data, grpCareerCode));
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('Batch students/byGroups failed, falling back to per-group fetch:', err);
+      }
+
+      // Fallback to individual /students/byGroup calls if batch endpoint was unavailable
+      if (!gatewayOk) {
+        try {
+          const perGroupResults = await Promise.all(groupPairs.map(async ({ g, gId }) => {
+            try {
+              const res = await fetch(`/api/v1/catalogo-academico/students/byGroup?groupId=${encodeURIComponent(gId)}${forceRefresh ? '&forceRefresh=true' : ''}`, {
+                headers: authHeaders
+              });
+              if (res.ok) {
+                gatewayOk = true;
+                const list = await res.json();
+                const grpCareerCode = g.careerCode || (data.carrerasCodes && data.carrerasCodes[0]) || 'CARSIS';
+                return normalizeRosterEntries(list, data, grpCareerCode);
+              }
+            } catch (e) {}
+            return [];
+          }));
+          collected = perGroupResults.flat();
+        } catch (err) {
+          console.warn('Gateway roster ingestion error:', err);
         }
       }
-    } catch (e) {}
 
-    if (cached && Array.isArray(cached) && cached.length > 0) {
+      const sorted = dedupeAndSortRoster(collected);
+      if (sorted.length > 0) {
+        try {
+          localStorage.setItem('sisa_roster_' + mKey, JSON.stringify(sorted));
+          localStorage.setItem('sisa_roster_ts_' + mKey, String(Date.now()));
+        } catch (e) {}
+      }
+      return { students: sorted, ok: gatewayOk };
+    })().finally(() => {
+      delete window.__ROSTER_FETCH_PROMISES__[mKey];
+    });
+
+    window.__ROSTER_FETCH_PROMISES__[mKey] = workPromise;
+    return workPromise;
+  }
+
+  window.prewarmSubjectRoster = async function(mKey) {
+    if (!mKey) return;
+    try {
+      const raw = localStorage.getItem('sisa_roster_' + mKey);
+      const ts = Number(localStorage.getItem('sisa_roster_ts_' + mKey) || '0');
+      if (raw && (Date.now() - ts) < ROSTER_CACHE_TTL_MS) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return;
+      }
+    } catch (e) {}
+    const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
+    if (!data || !Array.isArray(data.groups) || data.groups.length === 0) return;
+    await fetchAndNormalizeRosterFromGateway(data, mKey, false);
+  };
+
+  window.loadSubjectRoster = async function(mKey, options = {}) {
+    const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
+    const storageKey = 'sisa_roster_' + mKey;
+    const storageTsKey = 'sisa_roster_ts_' + mKey;
+    const forceRefresh = Boolean(options && options.forceRefresh);
+
+    // Tier 1: Instant localStorage render (0ms) BEFORE touching network
+    let cached = null;
+    if (!forceRefresh) {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0 && !parsed.some(s => s.isMock || !s.code || s.code === 'null' || !s.fullName || s.fullName === 'null' || (s.code && String(s.code).startsWith('SIS-2024-')))) {
+            cached = parsed.map(s => {
+              const cCode = s.carreraCodigo || 'CARSIS';
+              const cInfo = (typeof window.resolveCarreraInfo === 'function') ? window.resolveCarreraInfo('', cCode) : { name: cCode, tag: cCode };
+              return {
+                ...s,
+                fullName: String(s.fullName || '').replace(/^[\s\.\-]+/, '').trim(),
+                carreraCodigo: cCode,
+                carreraNombre: cInfo.name || s.carreraNombre || 'Carrera Académica',
+                carreraTag: cInfo.tag || s.carreraTag || cCode
+              };
+            });
+          } else {
+            localStorage.removeItem(storageKey);
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (cached && cached.length > 0) {
       activeRosterStudents = cached;
       window.activeRosterStudents = activeRosterStudents;
       window.renderAttendanceCareerFilters();
       window.renderAttendanceRoster(activeRosterStudents);
-      window.updateAttendanceSyncBadge(gatewayOnline ? 'cached' : 'offline_cached');
+      window.updateAttendanceSyncBadge('cached');
+
+      // Non-blocking background status check + stale TTL refresh (> 15 min)
+      const cachedAt = Number(localStorage.getItem(storageTsKey) || '0');
+      const isStale = !cachedAt || (Date.now() - cachedAt) > ROSTER_CACHE_TTL_MS;
+      fetch('/api/v1/catalogo-academico/status')
+        .then(r => r.ok ? r.json() : null)
+        .then(sData => {
+          const online = Boolean(sData && sData.status === 'online');
+          window.updateAttendanceSyncBadge(online ? 'cached' : 'offline_cached');
+          if (online && isStale) {
+            return fetchAndNormalizeRosterFromGateway(data, mKey, false).then(({ students }) => {
+              if (students.length > 0 && (activeMateriaKey === mKey || !activeMateriaKey)) {
+                const prevSig = activeRosterStudents.map(x => x.code).join(',');
+                const nextSig = students.map(x => x.code).join(',');
+                if (prevSig !== nextSig) {
+                  activeRosterStudents = students;
+                  window.activeRosterStudents = students;
+                  window.renderAttendanceCareerFilters();
+                  window.renderAttendanceRoster(students);
+                }
+                window.updateAttendanceSyncBadge('online');
+              }
+            });
+          }
+        })
+        .catch(() => {});
       return;
     }
 
-    // Tier 2: Live SEA Gateway fetch if course has groups and gateway is online
-    const groups = data.groups || [];
-    let fetchedStudents = [];
-
-    if (gatewayOnline && groups.length > 0) {
-      try {
-        const token = localStorage.getItem('scu_access_token');
-        const authHeaders = {};
-        if (token && token !== 'demo_token') authHeaders['Authorization'] = 'Bearer ' + token;
-
-        const fetchPromises = groups.map(async (g) => {
-          const gId = g.id || g.groupId;
-          if (!gId) return [];
-          try {
-            const res = await fetch(`/api/v1/catalogo-academico/students/byGroup?groupId=${encodeURIComponent(gId)}`, {
-              headers: authHeaders
-            });
-            if (res.ok) {
-              const list = await res.json();
-              if (Array.isArray(list) && list.length > 0) {
-                return list
-                  .filter(item => (item.studentCode || item.code || item.id || item.fullName))
-                  .map(item => {
-                    const sCode = item.studentCode || item.code || item.id || '';
-                    let sName = item.fullName || `${item.firstLastName || ''} ${item.secondLastName || ''} ${item.firstName || ''}`.trim() || sCode;
-                    sName = sName.replace(/^[\s\.\-]+/, '').trim();
-                    const grpCareerCode = g.careerCode || (data.carrerasCodes && data.carrerasCodes[0]) || 'CARSIS';
-                    const careerInfo = (typeof window.resolveCarreraInfo === 'function')
-                      ? window.resolveCarreraInfo('', grpCareerCode)
-                      : { name: grpCareerCode, tag: grpCareerCode };
-                    return {
-                      id: sCode,
-                      code: sCode,
-                      studentCode: sCode,
-                      firstName: item.firstName || '',
-                      firstLastName: item.firstLastName || '',
-                      secondLastName: item.secondLastName || '',
-                      fullName: sName,
-                      carreraCodigo: grpCareerCode,
-                      carreraNombre: careerInfo.name || 'Ing. de Sistemas',
-                      carreraTag: careerInfo.tag || 'ING. SISTEMAS'
-                    };
-                  });
-              }
-            }
-          } catch (err) {
-            console.warn('Error fetching group students:', gId, err);
-          }
-          return [];
-        });
-
-        const results = await Promise.all(fetchPromises);
-        fetchedStudents = results.flat();
-      } catch (err) {
-        console.warn('Gateway ingestion error:', err);
-      }
+    // Tier 2: Cache miss -> show immediate loading state and fetch in a single parallel batch call
+    const container = document.getElementById('asistencia-roster-container');
+    if (container) {
+      container.innerHTML = `
+        <div class="p-10 text-center text-[var(--sp-ink-3)]">
+          <div class="w-8 h-8 border-2 border-[var(--sp-purple)] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+          <p class="font-semibold text-xs text-[var(--sp-ink)]">Cargando lista de estudiantes desde SEA...</p>
+          <p class="text-[11px] text-[var(--sp-ink-3)] mt-1">Consultando grupos asignados en paralelo.</p>
+        </div>
+      `;
     }
 
+    const { students: fetchedStudents, ok: gatewayResponded } = await fetchAndNormalizeRosterFromGateway(data, mKey, forceRefresh);
+    if (activeMateriaKey && activeMateriaKey !== mKey) return;
+
     if (fetchedStudents.length > 0) {
-      const map = new Map();
-      fetchedStudents.filter(s => s.code && s.code !== 'null').forEach(s => map.set(s.code, s));
-      activeRosterStudents = Array.from(map.values()).sort((a, b) => a.fullName.localeCompare(b.fullName));
+      activeRosterStudents = fetchedStudents;
       window.activeRosterStudents = activeRosterStudents;
-      localStorage.setItem(storageKey, JSON.stringify(activeRosterStudents));
       window.renderAttendanceCareerFilters();
       window.renderAttendanceRoster(activeRosterStudents);
       window.updateAttendanceSyncBadge('online');
       return;
     }
 
-    // Tier 3: If no students obtained, render truthful empty reason
+    // Tier 3: Empty or gateway offline -> verify status only when nothing returned
+    let gatewayOnline = gatewayResponded;
+    if (!gatewayOnline) {
+      try {
+        const statusRes = await fetch('/api/v1/catalogo-academico/status');
+        if (statusRes.ok) {
+          const sData = await statusRes.json();
+          gatewayOnline = (sData.status === 'online');
+        }
+      } catch (e) {
+        gatewayOnline = false;
+      }
+    }
     activeRosterStudents = [];
     window.renderAttendanceCareerFilters();
     window.renderAttendanceRoster(activeRosterStudents, gatewayOnline ? 'empty' : 'offline');

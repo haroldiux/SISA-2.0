@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -53,10 +54,17 @@ public class CatalogoAcademicoController {
     private bo.edu.unitepc.sisa.domain.repository.GestionRepository gestionRepository;
 
     private static final long CACHE_PERSIST_COOLDOWN_MS = 10 * 60 * 1000L;
+    private static final long STUDENTS_CACHE_TTL_MS = 15 * 60 * 1000L;
+    private static final long STUDENTS_EMPTY_CACHE_TTL_MS = 2 * 60 * 1000L;
+
+    private record CachedStudentsEntry(List<StudentItemDto> students, long expiresAtMs) {}
+
     private final AtomicLong lastSedesSyncMs = new AtomicLong(0L);
     private final Map<String, Long> lastCareersSyncByBranch = new ConcurrentHashMap<>();
     private final Map<String, Long> lastCoursesSyncByKey = new ConcurrentHashMap<>();
     private final AtomicLong lastGroupsSyncMs = new AtomicLong(0L);
+    private final Map<String, CachedStudentsEntry> studentsByGroupCache = new ConcurrentHashMap<>();
+    private final Map<String, CompletableFuture<List<StudentItemDto>>> studentsInFlight = new ConcurrentHashMap<>();
 
     @Autowired(required = false)
     private CacheManager cacheManager;
@@ -187,6 +195,7 @@ public class CatalogoAcademicoController {
                     }
                 }
             }
+            this.studentsByGroupCache.clear();
 
             try {
                 this.seaSyncAuditLogRepository.save(SeaSyncAuditLog.builder()
@@ -718,18 +727,95 @@ public class CatalogoAcademicoController {
     }
 
     /**
+     * Resolve enrolled students by group ID with 15-minute in-memory TTL cache and in-flight deduplication.
+     */
+    private List<StudentItemDto> resolveStudentsByGroup(String groupId, boolean forceRefresh) {
+        String key = groupId != null ? groupId.trim() : "";
+        if (key.isBlank()) {
+            return Collections.emptyList();
+        }
+        long now = System.currentTimeMillis();
+        if (!forceRefresh) {
+            CachedStudentsEntry cached = this.studentsByGroupCache.get(key);
+            if (cached != null && now < cached.expiresAtMs()) {
+                return cached.students();
+            }
+        }
+
+        CompletableFuture<List<StudentItemDto>> created = new CompletableFuture<>();
+        CompletableFuture<List<StudentItemDto>> existing = this.studentsInFlight.putIfAbsent(key, created);
+        if (existing != null) {
+            return existing.join();
+        }
+
+        try {
+            if (!forceRefresh) {
+                CachedStudentsEntry cachedAfterWait = this.studentsByGroupCache.get(key);
+                if (cachedAfterWait != null && System.currentTimeMillis() < cachedAfterWait.expiresAtMs()) {
+                    created.complete(cachedAfterWait.students());
+                    return cachedAfterWait.students();
+                }
+            }
+            List<StudentItemDto> remote = this.gatewayClient.getStudentsByGroup(key);
+            List<StudentItemDto> normalized = remote != null ? List.copyOf(remote) : Collections.emptyList();
+            long ttl = normalized.isEmpty() ? STUDENTS_EMPTY_CACHE_TTL_MS : STUDENTS_CACHE_TTL_MS;
+            this.studentsByGroupCache.put(key, new CachedStudentsEntry(normalized, System.currentTimeMillis() + ttl));
+            created.complete(normalized);
+            return normalized;
+        } catch (Exception ex) {
+            log.warn("Gateway students/byGroup unreachable for group {} ({}), checking stale cache", key, ex.getMessage());
+            CachedStudentsEntry stale = this.studentsByGroupCache.get(key);
+            List<StudentItemDto> fallback = stale != null ? stale.students() : Collections.emptyList();
+            created.complete(fallback);
+            return fallback;
+        } finally {
+            this.studentsInFlight.remove(key, created);
+        }
+    }
+
+    /**
      * List enrolled students by group ID.
      */
     @GetMapping("/students/byGroup")
     public ResponseEntity<List<StudentItemDto>> getStudentsByGroup(
-            @RequestParam String groupId) {
-        try {
-            List<StudentItemDto> remote = this.gatewayClient.getStudentsByGroup(groupId);
-            return ResponseEntity.ok(remote != null ? remote : Collections.emptyList());
-        } catch (Exception ex) {
-            log.warn("Gateway students/byGroup unreachable ({}), returning empty fallback", ex.getMessage());
-            return ResponseEntity.ok(Collections.emptyList());
+            @RequestParam String groupId,
+            @RequestParam(defaultValue = "false") boolean forceRefresh) {
+        return ResponseEntity.ok(resolveStudentsByGroup(groupId, forceRefresh));
+    }
+
+    /**
+     * Batch-resolve enrolled students for multiple group IDs in parallel.
+     */
+    @GetMapping("/students/byGroups")
+    public ResponseEntity<Map<String, List<StudentItemDto>>> getStudentsByGroups(
+            @RequestParam List<String> groupIds,
+            @RequestParam(defaultValue = "false") boolean forceRefresh) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return ResponseEntity.ok(Collections.emptyMap());
         }
+        List<String> distinctIds = groupIds.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .distinct()
+                .limit(20)
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return ResponseEntity.ok(Collections.emptyMap());
+        }
+        Map<String, CompletableFuture<List<StudentItemDto>>> futures = new LinkedHashMap<>();
+        for (String gid : distinctIds) {
+            futures.put(gid, CompletableFuture.supplyAsync(() -> resolveStudentsByGroup(gid, forceRefresh)));
+        }
+        Map<String, List<StudentItemDto>> result = new LinkedHashMap<>();
+        for (Map.Entry<String, CompletableFuture<List<StudentItemDto>>> entry : futures.entrySet()) {
+            try {
+                result.put(entry.getKey(), entry.getValue().join());
+            } catch (Exception ex) {
+                result.put(entry.getKey(), Collections.emptyList());
+            }
+        }
+        return ResponseEntity.ok(result);
     }
 
     /**
