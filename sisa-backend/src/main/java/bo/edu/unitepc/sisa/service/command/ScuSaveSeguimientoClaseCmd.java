@@ -45,9 +45,13 @@ public class ScuSaveSeguimientoClaseCmd {
 
     @Transactional
     public SeguimientoClaseDto execute(GuardarSeguimientoClaseRequest request) {
+        boolean isReposicion = Boolean.TRUE.equals(request.esReposicion());
+        boolean isScheduledReposicion = isReposicion
+                && "PROGRAMADA".equalsIgnoreCase(request.estadoReposicion() != null ? request.estadoReposicion().trim() : "");
+
         // 1. Validar reglas de negocio temporales
         LocalDate hoy = LocalDate.now();
-        if (request.fechaEjecucion().isAfter(hoy.plusDays(1))) {
+        if (!isScheduledReposicion && request.fechaEjecucion().isAfter(hoy.plusDays(1))) {
             throw new ScuException(
                     "ERR_FECHA_FUTURA",
                     "No se permite registrar seguimiento para fechas futuras superiores a 24 horas",
@@ -62,10 +66,22 @@ public class ScuSaveSeguimientoClaseCmd {
         List<String> recUtil = request.recursosUtilizados() != null
                 ? new ArrayList<>(request.recursosUtilizados())
                 : new ArrayList<>();
+        List<String> sabPlan = request.saberesPlanificados() != null
+                ? new ArrayList<>(request.saberesPlanificados())
+                : new ArrayList<>();
+        List<String> sabCumplidos = request.saberesCumplidosDetalle() != null
+                ? new ArrayList<>(request.saberesCumplidosDetalle())
+                : new ArrayList<>();
+        List<String> instPlan = request.instrumentosPlanificados() != null
+                ? new ArrayList<>(request.instrumentosPlanificados())
+                : new ArrayList<>();
+        List<String> instCumplidos = request.instrumentosCumplidosDetalle() != null
+                ? new ArrayList<>(request.instrumentosCumplidosDetalle())
+                : new ArrayList<>();
 
         // 3. Buscar existencia previa (Upsert idempotente)
         Optional<SeguimientoClase> existenteOpt = Optional.empty();
-        if (request.sesionMatriz7Id() != null) {
+        if (!isReposicion && request.sesionMatriz7Id() != null) {
             existenteOpt = this.seguimientoRepository.findBySesionMatriz7Id(request.sesionMatriz7Id());
         }
         if (existenteOpt.isEmpty()) {
@@ -79,8 +95,10 @@ public class ScuSaveSeguimientoClaseCmd {
 
         SeguimientoClase seguimiento = existenteOpt.orElseGet(SeguimientoClase::new);
 
-        // Asociar SesionMatriz7 si corresponde
-        if (request.sesionMatriz7Id() != null) {
+        // Asociar SesionMatriz7 solo en sesiones regulares (evitar colision con uq_seguimiento_sesion_matriz7)
+        if (isReposicion) {
+            seguimiento.setSesionMatriz7(null);
+        } else if (request.sesionMatriz7Id() != null) {
             SesionMatriz7 sesion = this.sesionMatriz7Repository.findById(request.sesionMatriz7Id())
                     .orElse(null);
             seguimiento.setSesionMatriz7(sesion);
@@ -100,6 +118,10 @@ public class ScuSaveSeguimientoClaseCmd {
         seguimiento.setTemaEjecutado(request.temaEjecutado());
         seguimiento.setRecursosPlanificados(recPlan);
         seguimiento.setRecursosUtilizados(recUtil);
+        seguimiento.setSaberesPlanificados(sabPlan);
+        seguimiento.setSaberesCumplidosDetalle(sabCumplidos);
+        seguimiento.setInstrumentosPlanificados(instPlan);
+        seguimiento.setInstrumentosCumplidosDetalle(instCumplidos);
 
         boolean secIntro = request.secuenciaIntroduccion() != null ? request.secuenciaIntroduccion() : Boolean.TRUE;
         boolean secRes = request.secuenciaResultados() != null ? request.secuenciaResultados() : Boolean.TRUE;
@@ -153,15 +175,55 @@ public class ScuSaveSeguimientoClaseCmd {
                         : null
         );
 
+        seguimiento.setEsReposicion(isReposicion);
+        if (request.seguimientoOrigenId() != null) {
+            seguimiento.setSeguimientoOrigenId(request.seguimientoOrigenId());
+        }
+        if (request.sesionOrigenNumero() != null) {
+            seguimiento.setSesionOrigenNumero(request.sesionOrigenNumero());
+        }
+        if (request.aulaReposicion() != null) {
+            seguimiento.setAulaReposicion(request.aulaReposicion().isBlank() ? null : request.aulaReposicion().trim());
+        }
+        if (request.horarioReposicion() != null) {
+            seguimiento.setHorarioReposicion(request.horarioReposicion().isBlank() ? null : request.horarioReposicion().trim());
+        }
+
+        if (isReposicion) {
+            String repoStatus = (request.estadoCumplimiento() == EstadoCumplimientoTema.NO_CUMPLIDO
+                    && "PROGRAMADA".equalsIgnoreCase(request.estadoReposicion() != null ? request.estadoReposicion().trim() : ""))
+                    ? "PROGRAMADA"
+                    : "REPUESTA";
+            seguimiento.setEstadoReposicion(repoStatus);
+        } else {
+            String currentRepo = seguimiento.getEstadoReposicion();
+            if (request.estadoCumplimiento() == EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO) {
+                if (!"REPUESTA".equalsIgnoreCase(currentRepo)) {
+                    seguimiento.setEstadoReposicion("NO_APLICA");
+                }
+            } else if (currentRepo == null || currentRepo.isBlank() || "NO_APLICA".equalsIgnoreCase(currentRepo)) {
+                seguimiento.setEstadoReposicion("PENDIENTE");
+            }
+        }
+
         if (seguimiento.getId() != null) {
             seguimiento.setActualizadoEn(OffsetDateTime.now());
         }
 
         SeguimientoClase guardado = this.seguimientoRepository.save(seguimiento);
 
+        // Sincronizar estado de reposicion en la sesion original si esta es sesion hija
+        if (isReposicion && guardado.getSeguimientoOrigenId() != null) {
+            this.seguimientoRepository.findById(guardado.getSeguimientoOrigenId()).ifPresent(parent -> {
+                parent.setEstadoReposicion(guardado.getEstadoReposicion());
+                parent.setActualizadoEn(OffsetDateTime.now());
+                this.seguimientoRepository.save(parent);
+            });
+        }
+
         // 4. Transicion de estado en PlanDeClase a EJECUTADO si aplica
         String planClaseActualizado = null;
-        if (request.sesionMatriz7Id() != null && request.estadoCumplimiento() != EstadoCumplimientoTema.NO_CUMPLIDO) {
+        if (!isReposicion && request.sesionMatriz7Id() != null && request.estadoCumplimiento() != EstadoCumplimientoTema.NO_CUMPLIDO) {
             Optional<PlanDeClase> planOpt = this.planDeClaseRepository.findBySesionId(request.sesionMatriz7Id());
             if (planOpt.isPresent()) {
                 PlanDeClase plan = planOpt.get();
@@ -173,6 +235,53 @@ public class ScuSaveSeguimientoClaseCmd {
         }
 
         return mapToDto(guardado, planClaseActualizado);
+    }
+
+    @Transactional
+    public void cancelarReposicion(Long reposicionId) {
+        SeguimientoClase repo = this.seguimientoRepository.findById(reposicionId)
+                .orElseThrow(() -> new ScuException(
+                        "ERR_REPOSICION_NO_ENCONTRADA",
+                        "No se encontró la sesión de reposición solicitada",
+                        HttpStatus.NOT_FOUND
+                ));
+        if (!Boolean.TRUE.equals(repo.getEsReposicion())) {
+            throw new ScuException(
+                    "ERR_NO_ES_REPOSICION",
+                    "El registro indicado no corresponde a una sesión de reposición",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        if (!"PROGRAMADA".equalsIgnoreCase(repo.getEstadoReposicion())) {
+            throw new ScuException(
+                    "ERR_REPOSICION_YA_EJECUTADA",
+                    "Solo se pueden cancelar reposiciones en estado PROGRAMADA",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        Long parentId = repo.getSeguimientoOrigenId();
+        this.seguimientoRepository.delete(repo);
+        this.seguimientoRepository.flush();
+
+        if (parentId != null) {
+            this.seguimientoRepository.findById(parentId).ifPresent(parent -> {
+                List<SeguimientoClase> remaining = this.seguimientoRepository
+                        .findBySeguimientoOrigenIdOrderByFechaEjecucionAsc(parentId);
+                if (remaining.isEmpty()) {
+                    parent.setEstadoReposicion(
+                            parent.getEstadoCumplimiento() == EstadoCumplimientoTema.TOTALMENTE_CUMPLIDO
+                                    ? "NO_APLICA"
+                                    : "PENDIENTE"
+                    );
+                } else {
+                    boolean anyRepuesta = remaining.stream().anyMatch(r -> "REPUESTA".equalsIgnoreCase(r.getEstadoReposicion()));
+                    parent.setEstadoReposicion(anyRepuesta ? "REPUESTA" : "PROGRAMADA");
+                }
+                parent.setActualizadoEn(OffsetDateTime.now());
+                this.seguimientoRepository.save(parent);
+            });
+        }
     }
 
     public static SeguimientoClaseDto mapToDto(SeguimientoClase s, String planClaseEstado) {
@@ -216,7 +325,17 @@ public class ScuSaveSeguimientoClaseCmd {
                 s.getPreguntasArchivoTipo(),
                 s.getPreguntasArchivoTamano(),
                 s.getPreguntasSubidasEn(),
-                s.tienePreguntasRegistradas()
+                s.tienePreguntasRegistradas(),
+                s.getSaberesPlanificados() != null ? s.getSaberesPlanificados() : List.of(),
+                s.getSaberesCumplidosDetalle() != null ? s.getSaberesCumplidosDetalle() : List.of(),
+                s.getInstrumentosPlanificados() != null ? s.getInstrumentosPlanificados() : List.of(),
+                s.getInstrumentosCumplidosDetalle() != null ? s.getInstrumentosCumplidosDetalle() : List.of(),
+                Boolean.TRUE.equals(s.getEsReposicion()),
+                s.getSeguimientoOrigenId(),
+                s.getSesionOrigenNumero(),
+                s.getEstadoReposicion() != null ? s.getEstadoReposicion() : "NO_APLICA",
+                s.getAulaReposicion(),
+                s.getHorarioReposicion()
         );
     }
 }

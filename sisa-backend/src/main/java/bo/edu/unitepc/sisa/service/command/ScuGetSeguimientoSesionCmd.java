@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -56,5 +57,17 @@ public class ScuGetSeguimientoSesionCmd {
                         comision.trim()
                 )
                 .map(s -> ScuSaveSeguimientoClaseCmd.mapToDto(s, null));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeguimientoClaseDto> listReposicionesByMateria(String materiaCodigo) {
+        if (materiaCodigo == null || materiaCodigo.isBlank()) {
+            return List.of();
+        }
+        return this.seguimientoRepository
+                .findByMateriaCodigoAndEsReposicionTrueOrderByFechaEjecucionAsc(materiaCodigo.trim())
+                .stream()
+                .map(s -> ScuSaveSeguimientoClaseCmd.mapToDto(s, null))
+                .toList();
     }
 }

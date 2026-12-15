@@ -32,6 +32,10 @@ public interface SeguimientoClaseRepository extends JpaRepository<SeguimientoCla
 
     List<SeguimientoClase> findByMateriaCodigoOrderByFechaEjecucionAsc(String materiaCodigo);
 
+    List<SeguimientoClase> findByMateriaCodigoAndEsReposicionTrueOrderByFechaEjecucionAsc(String materiaCodigo);
+
+    List<SeguimientoClase> findBySeguimientoOrigenIdOrderByFechaEjecucionAsc(Long seguimientoOrigenId);
+
     @Query("SELECT s FROM SeguimientoClase s WHERE UPPER(s.docenteCi) = UPPER(:ci) OR UPPER(s.docenteCi) LIKE CONCAT(UPPER(:ci), '-%') ORDER BY s.fechaEjecucion DESC")
     List<SeguimientoClase> findByDocenteCiFlexibleOrderByFechaEjecucionDesc(@Param("ci") String ci);
 
@@ -56,7 +60,8 @@ public interface SeguimientoClaseRepository extends JpaRepository<SeguimientoCla
             COALESCE(SUM(CASE WHEN s.tema_finalizado THEN 1 ELSE 0 END), 0) AS countTemasFinalizados,
             COALESCE(SUM(CASE WHEN s.tema_finalizado AND ((s.preguntas_archivo_nombre IS NOT NULL AND s.preguntas_archivo_nombre <> '') OR (s.preguntas_texto IS NOT NULL AND TRIM(s.preguntas_texto) <> '')) THEN 1 ELSE 0 END), 0) AS countTemasConPreguntas
         FROM seguimientos_clases s
-        WHERE (s.carrera_codigo = :carreraCodigo 
+        WHERE COALESCE(s.es_reposicion, false) = false
+          AND (s.carrera_codigo = :carreraCodigo
            OR (:carreraCodigo = 'SIS' AND s.carrera_codigo = 'CARSIS')
            OR (:carreraCodigo = 'CARSIS' AND s.carrera_codigo = 'SIS'))
         GROUP BY s.materia_codigo

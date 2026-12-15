@@ -261,4 +261,28 @@ public class ScuSeguimientoController {
                         .build()
         );
     }
+
+    @GetMapping("/reposiciones")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_DIR_CARRERA', 'ROLE_DIR_ACADEMICA', 'ROLE_VICERRECTOR_SEDE', 'ROLE_VICERRECTOR_NACIONAL', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> listarReposiciones(
+            @RequestParam String materiaCodigo) {
+        List<SeguimientoClaseDto> list = this.getSeguimientoSesionCmd.listReposicionesByMateria(materiaCodigo);
+        return ResponseEntity.ok(
+                ResourcesBuilder.of(list)
+                        .message("Sesiones de reposición obtenidas exitosamente")
+                        .build()
+        );
+    }
+
+    @DeleteMapping("/reposiciones/{id}")
+    @PreAuthorize("hasAnyRole('ROLE_DOCENTE', 'ROLE_ADMIN')")
+    public ResponseEntity<Map<String, Object>> cancelarReposicion(
+            @PathVariable Long id) {
+        this.saveSeguimientoCmd.cancelarReposicion(id);
+        return ResponseEntity.ok(
+                ResourceBuilder.of(Map.of("id", id, "deleted", true))
+                        .message("Reposición programada cancelada exitosamente")
+                        .build()
+        );
+    }
 }

@@ -53,7 +53,17 @@ public record SeguimientoClaseDto(
         String preguntasArchivoTipo,
         Long preguntasArchivoTamano,
         OffsetDateTime preguntasSubidasEn,
-        Boolean preguntasCompletas
+        Boolean preguntasCompletas,
+        List<String> saberesPlanificados,
+        List<String> saberesCumplidosDetalle,
+        List<String> instrumentosPlanificados,
+        List<String> instrumentosCumplidosDetalle,
+        Boolean esReposicion,
+        Long seguimientoOrigenId,
+        Integer sesionOrigenNumero,
+        String estadoReposicion,
+        String aulaReposicion,
+        String horarioReposicion
 ) {
     public SeguimientoClaseDto(
             Long id, Long sesionMatriz7Id, String materiaCodigo, String carreraCodigo,
@@ -76,7 +86,9 @@ public record SeguimientoClaseDto(
                 cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
                 creadoEn, actualizadoEn, Boolean.TRUE, Boolean.TRUE, null,
                 Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
-                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE
+                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE,
+                List.of(), List.of(), List.of(), List.of(),
+                Boolean.FALSE, null, null, "NO_APLICA", null, null
         );
     }
 
@@ -102,7 +114,9 @@ public record SeguimientoClaseDto(
                 cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
                 creadoEn, actualizadoEn, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
                 Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
-                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE
+                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE,
+                List.of(), List.of(), List.of(), List.of(),
+                Boolean.FALSE, null, null, "NO_APLICA", null, null
         );
     }
 
@@ -129,7 +143,9 @@ public record SeguimientoClaseDto(
                 cumplimientoScore, observacionesDocente, planClaseEstadoActualizado,
                 creadoEn, actualizadoEn, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
                 interaccionSocial, internacionalizacion, investigacion,
-                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE
+                Boolean.FALSE, null, null, null, null, null, null, Boolean.FALSE,
+                List.of(), List.of(), List.of(), List.of(),
+                Boolean.FALSE, null, null, "NO_APLICA", null, null
         );
     }
 }

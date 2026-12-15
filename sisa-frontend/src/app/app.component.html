@@ -2839,52 +2839,156 @@
 
                     <!-- Tarjeta 2: Planificación Personal de Aula -->
                     <div class="p-4 rounded-xl bg-[var(--sp-surface-2)] border border-[var(--sp-border)] space-y-3.5">
-                      <div class="flex items-center justify-between">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-semibold text-[var(--sp-ink)] flex items-center gap-1.5">
                           <i data-lucide="user-check" class="w-4 h-4 text-[var(--sp-purple)]"></i> Planificación personal de aula
                         </span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-3)] uppercase">
-                          Autonomía docente
-                        </span>
+                        <div class="flex items-center gap-1.5">
+                          <span id="seg-checklist-progress-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]">100% cumplido</span>
+                          <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-3)] uppercase">
+                            Autonomía docente
+                          </span>
+                        </div>
                       </div>
 
-                      <!-- Check rápido por apartados de planificación -->
+                      <!-- Banner contextual cuando la sesión activa es una REPOSICIÓN -->
+                      <div id="seg-reposicion-active-banner" class="hidden p-3 rounded-xl bg-[var(--sp-warning-soft)] border border-[var(--sp-warning)]/40 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="space-y-0.5">
+                            <div class="flex items-center gap-2">
+                              <span id="seg-repo-banner-title" class="text-xs font-bold text-[var(--sp-ink)]">Sesión de Reposición</span>
+                              <span id="seg-repo-banner-estado" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-warning)]">Programada</span>
+                            </div>
+                            <p id="seg-repo-banner-meta" class="text-[11px] text-[var(--sp-ink-2)]">—</p>
+                          </div>
+                          <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="window.irASesionOrigenReposicion()" class="px-2.5 py-1 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[11px] font-semibold text-[var(--sp-ink)] hover:border-[var(--sp-purple)] cursor-pointer">
+                              Ir a sesión original
+                            </button>
+                            <button type="button" id="seg-repo-banner-cancel-btn" onclick="window.cancelarReposicionActual()" class="hidden px-2.5 py-1 rounded-lg bg-[var(--sp-danger-soft)] border border-[var(--sp-danger)]/30 text-[11px] font-semibold text-[var(--sp-danger)] cursor-pointer">
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                        <p class="text-[10.5px] text-[var(--sp-ink-3)]">
+                          La pestaña <strong>Lista de asistencia</strong> registra un llamado de lista independiente para esta fecha de reposición. Marca abajo los ítems pendientes que lograste recuperar.
+                        </p>
+                      </div>
+
+                      <!-- Check rápido / seleccionar todos por bloque -->
                       <div class="space-y-1.5">
-                        <label class="text-[10.5px] font-medium uppercase tracking-[0.06em] text-[var(--sp-ink-3)] block">Apartados cumplidos:</label>
+                        <label class="text-[10.5px] font-medium uppercase tracking-[0.06em] text-[var(--sp-ink-3)] block">Resumen de apartados cumplidos:</label>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <label class="flex items-center gap-2 p-2 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                            <input type="checkbox" id="seg-cb-saberes" checked onchange="window.handleApartadoSeguimientoChange()" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
-                            <span class="font-semibold text-[var(--sp-ink)] text-[11px]">Saberes / Contenidos</span>
+                          <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
+                            <span class="flex items-center gap-2">
+                              <input type="checkbox" id="seg-cb-saberes" checked onchange="window.toggleGrupoChecklistSeguimiento('saberes', this.checked)" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
+                              <span class="font-semibold text-[var(--sp-ink)] text-[11px]">Saberes / Contenidos</span>
+                            </span>
+                            <span id="seg-count-saberes" class="text-[10px] font-bold text-[var(--sp-ink-3)]">0/0</span>
                           </label>
-                          <label class="flex items-center gap-2 p-2 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                            <input type="checkbox" id="seg-cb-secuencia" checked onchange="window.handleApartadoSeguimientoChange()" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
-                            <span class="font-semibold text-[var(--sp-ink)] text-[11px]">Secuencia didáctica</span>
+                          <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
+                            <span class="flex items-center gap-2">
+                              <input type="checkbox" id="seg-cb-secuencia" checked onchange="window.toggleGrupoChecklistSeguimiento('secuencia', this.checked)" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
+                              <span class="font-semibold text-[var(--sp-ink)] text-[11px]">Secuencia didáctica</span>
+                            </span>
+                            <span id="seg-count-secuencia" class="text-[10px] font-bold text-[var(--sp-ink-3)]">5/5</span>
                           </label>
-                          <label class="flex items-center gap-2 p-2 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                            <input type="checkbox" id="seg-cb-instrumentos" checked onchange="window.handleApartadoSeguimientoChange()" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
-                            <span class="font-semibold text-[var(--sp-ink)] text-[11px]">Instrumentos</span>
+                          <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
+                            <span class="flex items-center gap-2">
+                              <input type="checkbox" id="seg-cb-instrumentos" checked onchange="window.toggleGrupoChecklistSeguimiento('instrumentos', this.checked)" class="w-4 h-4 rounded text-[var(--sp-purple)] border-[var(--sp-border)]">
+                              <span class="font-semibold text-[var(--sp-ink)] text-[11px]">Instrumentos y Recursos</span>
+                            </span>
+                            <span id="seg-count-instrumentos" class="text-[10px] font-bold text-[var(--sp-ink-3)]">0/0</span>
                           </label>
                         </div>
                       </div>
 
-                      <!-- Detalle planificado desde Plan de Clase / PAC -->
-                      <div id="seg-plan-clase-context-card" class="p-3 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--sp-ink-3)]">Detalle planificado para esta sesión</span>
+                      <!-- Checklist interactivo directo desde Plan de Clase / PAC -->
+                      <div id="seg-plan-clase-context-card" class="p-3 rounded-xl bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--sp-ink-3)]">Checklist planificado para esta sesión (tilda lo ejecutado)</span>
                           <span id="seg-plan-clase-source-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]">Referencia PAC</span>
                         </div>
-                        <div class="space-y-1.5 text-[11px] leading-relaxed">
-                          <div class="p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
-                            <span class="font-semibold text-[var(--sp-ink)] block">Saberes / Contenidos planificados:</span>
-                            <span id="seg-plan-saberes-desc" class="text-[var(--sp-ink-2)] whitespace-pre-line">—</span>
+
+                        <!-- 1. Saberes / Contenidos interactivos -->
+                        <div class="space-y-1.5">
+                          <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-[var(--sp-ink)]">1. Saberes / Contenidos planificados</span>
                           </div>
-                          <div class="p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
-                            <span class="font-semibold text-[var(--sp-ink)] block">Secuencia didáctica / Metodología:</span>
-                            <span id="seg-plan-secuencia-desc" class="text-[var(--sp-ink-2)] whitespace-pre-line">—</span>
+                          <div id="seg-checklist-saberes" class="space-y-1"></div>
+                        </div>
+
+                        <!-- 2. Secuencia didáctica (5 momentos oficiales visibles directamente) -->
+                        <div class="space-y-1.5 pt-2 border-t border-[var(--sp-border)]">
+                          <span class="text-[11px] font-semibold text-[var(--sp-ink)] block">2. Secuencia didáctica (5 momentos oficiales)</span>
+                          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none hover:border-[var(--sp-purple)]/50">
+                              <input type="checkbox" id="seg-sec-intro" checked onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
+                              <div class="min-w-0">
+                                <span id="seg-sec-intro-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Introducción (10')</span>
+                                <span id="seg-sec-intro-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
+                              </div>
+                            </label>
+                            <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none hover:border-[var(--sp-purple)]/50">
+                              <input type="checkbox" id="seg-sec-resultados" checked onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
+                              <div class="min-w-0">
+                                <span id="seg-sec-resultados-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Resultados (5')</span>
+                                <span id="seg-sec-resultados-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
+                              </div>
+                            </label>
+                            <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none hover:border-[var(--sp-purple)]/50">
+                              <input type="checkbox" id="seg-sec-contenidos" checked onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
+                              <div class="min-w-0">
+                                <span id="seg-sec-contenidos-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Contenidos (10')</span>
+                                <span id="seg-sec-contenidos-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
+                              </div>
+                            </label>
+                            <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none hover:border-[var(--sp-purple)]/50">
+                              <input type="checkbox" id="seg-sec-cuerpo" checked onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
+                              <div class="min-w-0">
+                                <span id="seg-sec-cuerpo-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Cuerpo (50')</span>
+                                <span id="seg-sec-cuerpo-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
+                              </div>
+                            </label>
+                            <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none hover:border-[var(--sp-purple)]/50">
+                              <input type="checkbox" id="seg-sec-cierre" checked onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
+                              <div class="min-w-0">
+                                <span id="seg-sec-cierre-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Conclusión (15')</span>
+                                <span id="seg-sec-cierre-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
+                              </div>
+                            </label>
+                            <input type="checkbox" id="seg-momento-inicio" class="hidden" checked>
+                            <input type="checkbox" id="seg-momento-desarrollo" class="hidden" checked>
+                            <input type="checkbox" id="seg-momento-cierre" class="hidden" checked>
                           </div>
-                          <div class="p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
-                            <span class="font-semibold text-[var(--sp-ink)] block">Instrumentos y recursos previstos:</span>
-                            <span id="seg-plan-instrumentos-desc" class="text-[var(--sp-ink-2)] whitespace-pre-line">—</span>
+                        </div>
+
+                        <!-- 3. Instrumentos, evidencias y recursos previstos -->
+                        <div class="space-y-2 pt-2 border-t border-[var(--sp-border)]">
+                          <span class="text-[11px] font-semibold text-[var(--sp-ink)] block">3. Instrumentos, evidencias y recursos previstos</span>
+                          <div id="seg-checklist-instrumentos" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+                          <div class="space-y-1">
+                            <span class="text-[10px] font-medium uppercase tracking-[0.05em] text-[var(--sp-ink-3)] block">Recursos didácticos utilizados:</span>
+                            <div id="seg-recursos-container" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+                          </div>
+                        </div>
+
+                        <!-- 4. Ejes institucionales transversales (visibles directamente) -->
+                        <div class="space-y-1.5 pt-2 border-t border-[var(--sp-border)]">
+                          <span class="text-[11px] font-semibold text-[var(--sp-ink)] block">4. Enfoque de la clase (ejes transversales)</span>
+                          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <label class="flex items-center gap-1.5 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] font-medium text-[var(--sp-ink-2)] cursor-pointer select-none">
+                              <input type="checkbox" id="seg-eje-interaccion" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)]">
+                              <span>Interacción Social</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] font-medium text-[var(--sp-ink-2)] cursor-pointer select-none">
+                              <input type="checkbox" id="seg-eje-internacionalizacion" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)]">
+                              <span>Internacionalización</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] font-medium text-[var(--sp-ink-2)] cursor-pointer select-none">
+                              <input type="checkbox" id="seg-eje-investigacion" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)]">
+                              <span>Investigación</span>
+                            </label>
                           </div>
                         </div>
                       </div>
@@ -2908,18 +3012,69 @@
                         </div>
                       </div>
 
-                      <!-- Motivo breve si hubo cumplimiento parcial o incumplimiento -->
-                      <div id="seg-motivo-container" class="hidden p-3 rounded-lg bg-[var(--sp-warning-soft)] border border-[var(--sp-warning)]/30 space-y-2">
-                        <label for="seg-motivo-input" class="text-[10.5px] font-semibold uppercase text-[var(--sp-warning)] flex items-center gap-1">
-                          <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Motivo / dificultad presentada en sesión:
-                        </label>
-                        <div class="flex flex-wrap gap-1.5">
-                          <button type="button" onclick="window.selectMotivoDificultad('Falta de tiempo en sesión')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Falta de tiempo</button>
-                          <button type="button" onclick="window.selectMotivoDificultad('Repaso o nivelación necesaria del grupo')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Repaso / Nivelación</button>
-                          <button type="button" onclick="window.selectMotivoDificultad('Falla técnica o disponibilidad de laboratorio')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Falla técnica / Lab</button>
-                          <button type="button" onclick="window.selectMotivoDificultad('Actividad institucional / Feriado / Suspensión')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Actividad / Feriado</button>
+                      <!-- Motivo breve + Programación de Reposición cuando es Parcial o No cumplido -->
+                      <div id="seg-motivo-container" class="hidden p-3 rounded-xl bg-[var(--sp-warning-soft)] border border-[var(--sp-warning)]/30 space-y-3">
+                        <div class="space-y-2">
+                          <label for="seg-motivo-input" class="text-[10.5px] font-semibold uppercase text-[var(--sp-warning)] flex items-center gap-1">
+                            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Motivo / dificultad presentada en sesión:
+                          </label>
+                          <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="window.selectMotivoDificultad('Falta de tiempo en sesión')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Falta de tiempo</button>
+                            <button type="button" onclick="window.selectMotivoDificultad('Repaso o nivelación necesaria del grupo')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Repaso / Nivelación</button>
+                            <button type="button" onclick="window.selectMotivoDificultad('Falla técnica o disponibilidad de laboratorio')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Falla técnica / Lab</button>
+                            <button type="button" onclick="window.selectMotivoDificultad('Actividad institucional / Feriado / Suspensión')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] hover:border-[var(--sp-purple)] cursor-pointer">Actividad / Feriado</button>
+                          </div>
+                          <input type="text" id="seg-motivo-input" maxlength="255" placeholder="Describe brevemente qué impidió completar el apartado o la sesión..." class="w-full px-3 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] text-xs text-[var(--sp-ink)] placeholder:text-[var(--sp-ink-4)] outline-none">
                         </div>
-                        <input type="text" id="seg-motivo-input" maxlength="255" placeholder="Describe brevemente qué impidió completar el apartado o la sesión..." class="w-full px-3 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface)] text-xs text-[var(--sp-ink)] placeholder:text-[var(--sp-ink-4)] outline-none">
+
+                        <!-- Panel de Reposición con lista de asistencia propia -->
+                        <div id="seg-reposicion-panel" class="p-3 rounded-lg bg-[var(--sp-surface)] border border-[var(--sp-border)] space-y-2.5">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-[var(--sp-ink)] flex items-center gap-1.5">
+                              <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-[var(--sp-purple)]"></i>
+                              Reposición de clase (con lista de asistencia propia)
+                            </span>
+                            <span id="seg-repo-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]">Pendiente de programar</span>
+                          </div>
+
+                          <div id="seg-repo-linked-view" class="hidden flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)]">
+                            <span id="seg-repo-linked-summary" class="text-[11px] font-medium text-[var(--sp-ink-2)]">—</span>
+                            <div class="flex items-center gap-1.5">
+                              <button type="button" onclick="window.abrirReposicionVinculada()" class="px-2.5 py-1 rounded-lg bg-[var(--sp-purple)] text-white text-[11px] font-semibold hover:opacity-90 cursor-pointer">
+                                Abrir sesión de reposición
+                              </button>
+                              <button type="button" id="seg-repo-linked-cancel-btn" onclick="window.cancelarReposicionVinculada()" class="px-2.5 py-1 rounded-lg bg-[var(--sp-danger-soft)] border border-[var(--sp-danger)]/30 text-[11px] font-semibold text-[var(--sp-danger)] cursor-pointer">
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
+
+                          <div id="seg-repo-form-view" class="space-y-2">
+                            <p class="text-[10.5px] text-[var(--sp-ink-3)]">
+                              Creará una sesión vinculada en el selector de sesiones para tomar asistencia ese día y recuperar únicamente los puntos que quedaron pendientes.
+                            </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <div>
+                                <label for="seg-repo-fecha" class="text-[10px] font-semibold uppercase text-[var(--sp-ink-3)] block mb-0.5">Fecha de reposición</label>
+                                <input type="date" id="seg-repo-fecha" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-xs text-[var(--sp-ink)] outline-none">
+                              </div>
+                              <div>
+                                <label for="seg-repo-horario" class="text-[10px] font-semibold uppercase text-[var(--sp-ink-3)] block mb-0.5">Horario</label>
+                                <input type="text" id="seg-repo-horario" maxlength="60" placeholder="Ej: 10:00 - 11:30" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-xs text-[var(--sp-ink)] outline-none">
+                              </div>
+                              <div>
+                                <label for="seg-repo-aula" class="text-[10px] font-semibold uppercase text-[var(--sp-ink-3)] block mb-0.5">Aula / Modalidad</label>
+                                <input type="text" id="seg-repo-aula" maxlength="120" placeholder="Ej: C 103 o Virtual" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--sp-border)] bg-[var(--sp-surface-2)] text-xs text-[var(--sp-ink)] outline-none">
+                              </div>
+                            </div>
+                            <div class="flex justify-end">
+                              <button type="button" id="seg-btn-programar-repo" onclick="window.programarReposicionSesion()" class="px-3 py-1.5 rounded-lg bg-[var(--sp-purple)] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 cursor-pointer">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                                <span id="seg-btn-programar-repo-text">+ Programar reposición</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
                       <!-- Control de Cierre de Tema / Unidad y Banco de Preguntas (Visible directamente) -->
@@ -2978,107 +3133,6 @@
                           </div>
                         </div>
                       </div>
-
-                      <!-- Accordion: Detalle metodológico, recursos y ejes (collapsed by default) -->
-                      <details class="rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] group">
-                        <summary class="px-3.5 py-2.5 flex items-center justify-between cursor-pointer select-none list-none text-xs font-semibold text-[var(--sp-ink-2)]">
-                          <span>Detalle metodológico, recursos y ejes</span>
-                          <i data-lucide="chevron-down" class="w-4 h-4 text-[var(--sp-ink-3)] group-open:rotate-180 transition-transform"></i>
-                        </summary>
-                        <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--sp-border)] space-y-3">
-                          <div class="space-y-1.5">
-                            <label class="text-[10.5px] font-medium uppercase text-[var(--sp-ink-3)] block">Secuencia didáctica (5 momentos oficiales):</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                              <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                                <input type="checkbox" id="seg-sec-intro" checked class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
-                                <div class="min-w-0">
-                                  <span id="seg-sec-intro-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Introducción (15')</span>
-                                  <span id="seg-sec-intro-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
-                                </div>
-                              </label>
-                              <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                                <input type="checkbox" id="seg-sec-resultados" checked class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
-                                <div class="min-w-0">
-                                  <span id="seg-sec-resultados-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Resultados (10')</span>
-                                  <span id="seg-sec-resultados-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
-                                </div>
-                              </label>
-                              <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                                <input type="checkbox" id="seg-sec-contenidos" checked class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
-                                <div class="min-w-0">
-                                  <span id="seg-sec-contenidos-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Contenidos (15')</span>
-                                  <span id="seg-sec-contenidos-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
-                                </div>
-                              </label>
-                              <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                                <input type="checkbox" id="seg-sec-cuerpo" checked class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
-                                <div class="min-w-0">
-                                  <span id="seg-sec-cuerpo-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Cuerpo (40')</span>
-                                  <span id="seg-sec-cuerpo-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
-                                </div>
-                              </label>
-                              <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-xs select-none">
-                                <input type="checkbox" id="seg-sec-cierre" checked class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0">
-                                <div class="min-w-0">
-                                  <span id="seg-sec-cierre-title" class="font-semibold text-[var(--sp-ink)] text-[11px] block">Conclusión (10')</span>
-                                  <span id="seg-sec-cierre-desc" class="block text-[10px] font-normal text-[var(--sp-ink-3)] mt-0.5 leading-snug">—</span>
-                                </div>
-                              </label>
-                              <input type="checkbox" id="seg-momento-inicio" class="hidden" checked>
-                              <input type="checkbox" id="seg-momento-desarrollo" class="hidden" checked>
-                              <input type="checkbox" id="seg-momento-cierre" class="hidden" checked>
-                            </div>
-                          </div>
-
-                          <div class="space-y-1.5">
-                            <label class="text-[10.5px] font-medium uppercase text-[var(--sp-ink-3)] block">Recursos didácticos utilizados:</label>
-                            <div id="seg-recursos-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                              <label class="flex items-center gap-1.5 p-1.5 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" value="Pizarra Acrílica" checked class="w-3.5 h-3.5 rounded text-[var(--sp-purple)] seg-recurso-cb">
-                                <span>Pizarra</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-1.5 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" value="Diapositivas" checked class="w-3.5 h-3.5 rounded text-[var(--sp-purple)] seg-recurso-cb">
-                                <span>Diapositivas</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-1.5 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" value="Proyector Multimedia" checked class="w-3.5 h-3.5 rounded text-[var(--sp-purple)] seg-recurso-cb">
-                                <span>Proyector</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-1.5 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" value="Guía de Laboratorio / Taller" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)] seg-recurso-cb">
-                                <span>Guía Lab</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-1.5 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" value="Código Fuente / IDE" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)] seg-recurso-cb">
-                                <span>IDE / Código</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-1.5 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" value="Plataforma Virtual Moodle" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)] seg-recurso-cb">
-                                <span>Moodle</span>
-                              </label>
-                            </div>
-                          </div>
-
-                          <div class="space-y-1.5">
-                            <label class="text-[10.5px] font-medium uppercase text-[var(--sp-ink-3)] block">Enfoque de la clase (ejes transversales):</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                              <label class="flex items-center gap-1.5 p-2 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] font-medium text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" id="seg-eje-interaccion" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)]">
-                                <span>Interacción Social</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-2 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] font-medium text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" id="seg-eje-internacionalizacion" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)]">
-                                <span>Internacionalización</span>
-                              </label>
-                              <label class="flex items-center gap-1.5 p-2 rounded-md bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] font-medium text-[var(--sp-ink-2)] cursor-pointer select-none">
-                                <input type="checkbox" id="seg-eje-investigacion" class="w-3.5 h-3.5 rounded text-[var(--sp-purple)]">
-                                <span>Investigación</span>
-                              </label>
-                            </div>
-                          </div>
-                        </div>
-                      </details>
 
                       <!-- Observaciones Breves -->
                       <div class="space-y-1">

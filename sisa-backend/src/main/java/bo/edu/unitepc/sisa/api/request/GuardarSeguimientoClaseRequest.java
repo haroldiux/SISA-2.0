@@ -43,7 +43,17 @@ public record GuardarSeguimientoClaseRequest(
         Boolean investigacion,
         Boolean temaFinalizado,
         String unidadFinalizada,
-        String preguntasTexto
+        String preguntasTexto,
+        List<String> saberesPlanificados,
+        List<String> saberesCumplidosDetalle,
+        List<String> instrumentosPlanificados,
+        List<String> instrumentosCumplidosDetalle,
+        Boolean esReposicion,
+        Long seguimientoOrigenId,
+        Integer sesionOrigenNumero,
+        String estadoReposicion,
+        String aulaReposicion,
+        String horarioReposicion
 ) {
     /**
      * Backwards-compatible constructor preserving existing callers and tests (21 args).
@@ -79,7 +89,9 @@ public record GuardarSeguimientoClaseRequest(
                 secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
                 observacionesDocente, Boolean.TRUE, Boolean.TRUE, null,
                 Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
-                Boolean.FALSE, null, null
+                Boolean.FALSE, null, null,
+                null, null, null, null,
+                Boolean.FALSE, null, null, null, null, null
         );
     }
 
@@ -120,7 +132,9 @@ public record GuardarSeguimientoClaseRequest(
                 secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
                 observacionesDocente, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
                 Boolean.FALSE, Boolean.FALSE, Boolean.FALSE,
-                Boolean.FALSE, null, null
+                Boolean.FALSE, null, null,
+                null, null, null, null,
+                Boolean.FALSE, null, null, null, null, null
         );
     }
 
@@ -164,7 +178,58 @@ public record GuardarSeguimientoClaseRequest(
                 secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
                 observacionesDocente, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
                 interaccionSocial, internacionalizacion, investigacion,
-                Boolean.FALSE, null, null
+                Boolean.FALSE, null, null,
+                null, null, null, null,
+                Boolean.FALSE, null, null, null, null, null
+        );
+    }
+
+    /**
+     * Backwards-compatible constructor preserving 30-arg callers without checklist detail and reposicion fields.
+     */
+    public GuardarSeguimientoClaseRequest(
+            Long sesionMatriz7Id,
+            String materiaCodigo,
+            String carreraCodigo,
+            String docenteCi,
+            LocalDate fechaEjecucion,
+            TipoSesion tipoClase,
+            String comision,
+            String temaOficial,
+            String temaEjecutado,
+            List<String> recursosPlanificados,
+            List<String> recursosUtilizados,
+            Boolean momentoInicioCumplido,
+            Boolean momentoDesarrolloCumplido,
+            Boolean momentoCierreCumplido,
+            Boolean secuenciaIntroduccion,
+            Boolean secuenciaResultados,
+            Boolean secuenciaContenidos,
+            Boolean secuenciaCuerpo,
+            Boolean secuenciaCierre,
+            EstadoCumplimientoTema estadoCumplimiento,
+            String observacionesDocente,
+            Boolean saberesCumplidos,
+            Boolean instrumentosCumplidos,
+            String motivoDificultad,
+            Boolean interaccionSocial,
+            Boolean internacionalizacion,
+            Boolean investigacion,
+            Boolean temaFinalizado,
+            String unidadFinalizada,
+            String preguntasTexto
+    ) {
+        this(
+                sesionMatriz7Id, materiaCodigo, carreraCodigo, docenteCi, fechaEjecucion,
+                tipoClase, comision, temaOficial, temaEjecutado, recursosPlanificados,
+                recursosUtilizados, momentoInicioCumplido, momentoDesarrolloCumplido,
+                momentoCierreCumplido, secuenciaIntroduccion, secuenciaResultados,
+                secuenciaContenidos, secuenciaCuerpo, secuenciaCierre, estadoCumplimiento,
+                observacionesDocente, saberesCumplidos, instrumentosCumplidos, motivoDificultad,
+                interaccionSocial, internacionalizacion, investigacion,
+                temaFinalizado, unidadFinalizada, preguntasTexto,
+                null, null, null, null,
+                Boolean.FALSE, null, null, null, null, null
         );
     }
 }

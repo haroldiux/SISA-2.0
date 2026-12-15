@@ -139,6 +139,40 @@ public class SeguimientoClase {
     @Column(name = "motivo_dificultad", length = 255)
     private String motivoDificultad;
 
+    @Convert(converter = JsonbStringListConverter.class)
+    @Column(name = "saberes_planificados", nullable = false, columnDefinition = "JSONB")
+    private List<String> saberesPlanificados = new ArrayList<>();
+
+    @Convert(converter = JsonbStringListConverter.class)
+    @Column(name = "saberes_cumplidos_detalle", nullable = false, columnDefinition = "JSONB")
+    private List<String> saberesCumplidosDetalle = new ArrayList<>();
+
+    @Convert(converter = JsonbStringListConverter.class)
+    @Column(name = "instrumentos_planificados", nullable = false, columnDefinition = "JSONB")
+    private List<String> instrumentosPlanificados = new ArrayList<>();
+
+    @Convert(converter = JsonbStringListConverter.class)
+    @Column(name = "instrumentos_cumplidos_detalle", nullable = false, columnDefinition = "JSONB")
+    private List<String> instrumentosCumplidosDetalle = new ArrayList<>();
+
+    @Column(name = "es_reposicion", nullable = false)
+    private Boolean esReposicion = Boolean.FALSE;
+
+    @Column(name = "seguimiento_origen_id")
+    private Long seguimientoOrigenId;
+
+    @Column(name = "sesion_origen_numero")
+    private Integer sesionOrigenNumero;
+
+    @Column(name = "estado_reposicion", nullable = false, length = 25)
+    private String estadoReposicion = "NO_APLICA";
+
+    @Column(name = "aula_reposicion", length = 120)
+    private String aulaReposicion;
+
+    @Column(name = "horario_reposicion", length = 60)
+    private String horarioReposicion;
+
     @Transient
     public boolean tienePreguntasRegistradas() {
         boolean tieneArchivo = this.preguntasArchivoNombre != null && !this.preguntasArchivoNombre.isBlank();

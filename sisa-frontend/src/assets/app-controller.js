@@ -18111,7 +18111,9 @@ document.addEventListener('change', (e) => {
       tipoClase: tipoClase,
       comision: comision,
       tema: tema,
-      observaciones: `Sesión ${tipoClase} - Comisión ${comision}`,
+      observaciones: currentAttendanceSession.esReposicion
+        ? `Reposición Sesión ${currentAttendanceSession.sesionOrigenNumero || ''} (${tipoClase} - Comisión ${comision})`
+        : `Sesión ${tipoClase} - Comisión ${comision}`,
       estudiantes: estudiantesPayload,
       docenteCi: docenteCiVal || null,
       docenteNombre: docenteNombreVal || null,
@@ -18875,34 +18877,111 @@ document.addEventListener('change', (e) => {
     return sessions;
   };
 
-  window.initCourseAttendanceSessions = function(mKey) {
-    const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
-    courseOfficialSessions = window.buildCourseSessionsFromSea(data, mKey);
-    window.courseOfficialSessions = courseOfficialSessions;
+  window.__ACTIVE_BASE_SESSIONS__ = [];
+  window.__ACTIVE_REPOSICIONES__ = [];
+
+  function parseRepoTimeRange(horarioStr, fallbackStart, fallbackEnd) {
+    const raw = String(horarioStr || '').trim();
+    const m = raw.match(/(\d{1,2}:\d{2})\s*[-–a]\s*(\d{1,2}:\d{2})/i);
+    if (m) return [m[1], m[2]];
+    return [fallbackStart || '08:15', fallbackEnd || '09:45'];
+  }
+
+  function formatRepoSessionOption(repo, baseList) {
+    const parentSes = (Array.isArray(baseList) ? baseList : []).find(s =>
+      (repo.sesionOrigenNumero && Number(s.number) === Number(repo.sesionOrigenNumero))
+      || (repo.tipoClase && s.tipoClase === repo.tipoClase && repo.temaOficial && s.tema === repo.temaOficial)
+    );
+    const iso = repo.fechaEjecucion || formatLocalIsoDate(new Date());
+    const [yyyy, mm, dd] = String(iso).split('-');
+    const dateFormatted = (dd && mm && yyyy) ? `${dd}/${mm}/${yyyy}` : iso;
+    let dayName = 'Reposición';
+    try {
+      const dt = new Date(`${iso}T12:00:00`);
+      const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      if (!isNaN(dt.getTime())) dayName = dias[dt.getDay()];
+    } catch (e) {}
+    const [startTime, endTime] = parseRepoTimeRange(repo.horarioReposicion, parentSes?.startTime, parentSes?.endTime);
+    const sesNum = repo.sesionOrigenNumero || parentSes?.number || 1;
+    return {
+      id: null,
+      seguimientoId: repo.id || null,
+      esReposicion: true,
+      seguimientoOrigenId: repo.seguimientoOrigenId || null,
+      sesionOrigenNumero: sesNum,
+      estadoReposicion: repo.estadoReposicion || 'PROGRAMADA',
+      aulaReposicion: repo.aulaReposicion || '',
+      horarioReposicion: repo.horarioReposicion || '',
+      saberesPlanificadosOverride: Array.isArray(repo.saberesPlanificados) ? repo.saberesPlanificados : [],
+      instrumentosPlanificadosOverride: Array.isArray(repo.instrumentosPlanificados) ? repo.instrumentosPlanificados : [],
+      recursosPlanificadosOverride: Array.isArray(repo.recursosPlanificados) ? repo.recursosPlanificados : [],
+      dtoSnapshot: repo,
+      number: sesNum,
+      week: parentSes?.week || 1,
+      fecha: iso,
+      dateFormatted,
+      dayName,
+      startTime,
+      endTime,
+      tipoClase: repo.tipoClase || parentSes?.tipoClase || 'TEORICA',
+      comision: repo.comision || parentSes?.comision || 'TA-01',
+      classroom: repo.aulaReposicion || parentSes?.classroom || 'Aula / Virtual',
+      unidadTematica: parentSes?.unidadTematica || 'Reposición de clase',
+      tema: repo.temaOficial || parentSes?.tema || `Reposición Sesión ${sesNum}`,
+      key: `REPO_${iso}_${repo.tipoClase || 'TEORICA'}_${repo.comision || 'TA-01'}`
+    };
+  }
+
+  window.mergeAndRenderAttendanceSessions = function(preferredKey = null) {
+    const baseList = Array.isArray(window.__ACTIVE_BASE_SESSIONS__) ? window.__ACTIVE_BASE_SESSIONS__ : [];
+    const reposRaw = Array.isArray(window.__ACTIVE_REPOSICIONES__) ? window.__ACTIVE_REPOSICIONES__ : [];
+    const repoSessions = reposRaw.map(r => formatRepoSessionOption(r, baseList));
+
+    const merged = [];
+    const usedRepoIndices = new Set();
+    baseList.forEach(ses => {
+      merged.push(ses);
+      repoSessions.forEach((rep, idx) => {
+        if (!usedRepoIndices.has(idx) && rep.sesionOrigenNumero && Number(rep.sesionOrigenNumero) === Number(ses.number)) {
+          merged.push(rep);
+          usedRepoIndices.add(idx);
+        }
+      });
+    });
+    repoSessions.forEach((rep, idx) => {
+      if (!usedRepoIndices.has(idx)) merged.push(rep);
+    });
+
+    courseOfficialSessions = merged;
+    window.courseOfficialSessions = merged;
 
     const select = document.getElementById('asistencia-sesion-select');
     if (!select) return;
 
     const todayIso = formatLocalIsoDate(new Date());
-
-    // Find if today is an exact scheduled class day
-    let selectedSession = courseOfficialSessions.find(s => s.fecha === todayIso);
-
-    // If today is not a class day, find the closest past session, or first upcoming
+    const targetKey = preferredKey || select.value || null;
+    let selectedSession = targetKey ? merged.find(s => s.key === targetKey) : null;
     if (!selectedSession) {
-      const pastSessions = courseOfficialSessions.filter(s => s.fecha <= todayIso);
-      if (pastSessions.length > 0) {
-        selectedSession = pastSessions[pastSessions.length - 1]; // closest past session
-      } else {
-        selectedSession = courseOfficialSessions[0]; // first session
-      }
+      selectedSession = merged.find(s => !s.esReposicion && s.fecha === todayIso);
+    }
+    if (!selectedSession) {
+      const pastSessions = merged.filter(s => !s.esReposicion && s.fecha <= todayIso);
+      selectedSession = pastSessions.length > 0 ? pastSessions[pastSessions.length - 1] : merged[0];
     }
 
-    select.innerHTML = courseOfficialSessions.map((s, idx) => {
+    select.innerHTML = merged.map((s, idx) => {
       const isToday = (s.fecha === todayIso);
       const isSelected = (selectedSession && s.key === selectedSession.key);
       const todayTag = isToday ? ' • ⭐ HOY' : '';
       const typeLabel = s.tipoClase === 'TEORICA' ? 'Teórica' : 'Práctica';
+      if (s.esReposicion) {
+        const repoTag = s.estadoReposicion === 'REPUESTA' ? 'Repuesta' : 'Programada';
+        return `
+          <option value="${s.key}" data-index="${idx}" ${isSelected ? 'selected' : ''}>
+            🔄 Reposición (Sesión ${s.sesionOrigenNumero || s.number}): ${s.dayName} ${s.dateFormatted} • ${s.startTime}-${s.endTime} • ${s.comision} (${typeLabel}) - ${s.classroom} [${repoTag}]
+          </option>
+        `;
+      }
       return `
         <option value="${s.key}" data-index="${idx}" ${isSelected ? 'selected' : ''}>
           Sesión ${s.number}: ${s.dayName} ${s.dateFormatted} • ${s.startTime}-${s.endTime} • ${s.comision} (${typeLabel}) - ${s.classroom}${todayTag}
@@ -18910,15 +18989,54 @@ document.addEventListener('change', (e) => {
       `;
     }).join('');
 
-    // Native change event binding to ensure execution across browser environments
     select.onchange = function() {
       window.handleAttendanceSessionSelect(this.value, this.selectedIndex);
     };
 
-    if (selectedSession) {
+    if (selectedSession && (preferredKey || !window.__ACTIVE_SEGUIMIENTO_STATE__?.fechaEjecucion || selectedSession.key !== window.__LAST_APPLIED_SESSION_KEY__)) {
+      window.__LAST_APPLIED_SESSION_KEY__ = selectedSession.key;
       window.applySelectedSession(selectedSession);
-    } else if (typeof window.refreshCarpetaNextSessionAlert === 'function') {
-      window.refreshCarpetaNextSessionAlert(null);
+    }
+  };
+
+  window.fetchReposicionesForActiveMateria = async function(materiaCodigo, selectKeyAfter = null) {
+    if (!materiaCodigo) return [];
+    const token = localStorage.getItem('scu_access_token');
+    const headers = (token && token !== 'demo_token') ? { 'Authorization': `Bearer ${token}` } : {};
+    try {
+      const res = await fetch(`/api/v1/seguimiento/reposiciones?materiaCodigo=${encodeURIComponent(materiaCodigo)}`, { headers });
+      if (!res.ok) return window.__ACTIVE_REPOSICIONES__ || [];
+      const json = await res.json();
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      window.__ACTIVE_REPOSICIONES__ = list;
+      window.mergeAndRenderAttendanceSessions(selectKeyAfter);
+      if (typeof window.refreshReposicionPanelUi === 'function') {
+        window.refreshReposicionPanelUi();
+      }
+      return list;
+    } catch (e) {
+      return window.__ACTIVE_REPOSICIONES__ || [];
+    }
+  };
+
+  window.initCourseAttendanceSessions = function(mKey) {
+    const data = materiasData[mKey] || (Object.values(materiasData)[0] || {});
+    const baseSessions = window.buildCourseSessionsFromSea(data, mKey);
+    window.__ACTIVE_BASE_SESSIONS__ = baseSessions;
+    window.__ACTIVE_REPOSICIONES__ = [];
+    window.__LAST_APPLIED_SESSION_KEY__ = null;
+
+    window.mergeAndRenderAttendanceSessions(null);
+
+    if (!baseSessions || baseSessions.length === 0) {
+      if (typeof window.refreshCarpetaNextSessionAlert === 'function') {
+        window.refreshCarpetaNextSessionAlert(null);
+      }
+    }
+
+    const materiaCodigo = data.codigo || mKey;
+    if (materiaCodigo) {
+      window.fetchReposicionesForActiveMateria(materiaCodigo, null);
     }
   };
 
@@ -18949,10 +19067,13 @@ document.addEventListener('change', (e) => {
 
   window.applySelectedSession = function(ses) {
     if (!ses) return;
+    window.__LAST_APPLIED_SESSION_KEY__ = ses.key;
     currentAttendanceSession.fecha = ses.fecha;
     currentAttendanceSession.tipoClase = ses.tipoClase;
     currentAttendanceSession.comision = ses.comision;
     currentAttendanceSession.tema = ses.tema;
+    currentAttendanceSession.esReposicion = Boolean(ses.esReposicion);
+    currentAttendanceSession.sesionOrigenNumero = ses.sesionOrigenNumero || ses.number || null;
 
     // Synchronize hidden elements for backward-compat
     if (document.getElementById('asistencia-fecha-input')) {
@@ -18969,7 +19090,8 @@ document.addEventListener('change', (e) => {
     const badgeAula = document.getElementById('badge-sesion-aula-text');
 
     if (badgeTipo) {
-      badgeTipo.innerText = `${ses.tipoClase === 'TEORICA' ? 'Teórica' : 'Práctica / Lab'} (${ses.comision})`;
+      const baseTipo = `${ses.tipoClase === 'TEORICA' ? 'Teórica' : 'Práctica / Lab'} (${ses.comision})`;
+      badgeTipo.innerText = ses.esReposicion ? `Reposición • ${baseTipo}` : baseTipo;
     }
     if (badgeTipoWrap) {
       badgeTipoWrap.className = ses.tipoClase === 'TEORICA'
@@ -19168,7 +19290,17 @@ document.addEventListener('change', (e) => {
     preguntasCompletas: false,
     pendingPreguntasFile: null,
     removePreguntasFilePending: false,
-    autoDetectedUnitEnd: false
+    autoDetectedUnitEnd: false,
+    saberesPlanificados: [],
+    instrumentosPlanificados: [],
+    recursosPlanificadosList: [],
+    sesionNumero: 1,
+    esReposicion: false,
+    seguimientoOrigenId: null,
+    sesionOrigenNumero: null,
+    estadoReposicion: 'NO_APLICA',
+    aulaReposicion: '',
+    horarioReposicion: ''
   };
 
   function resolveActiveSeguimientoContext() {
@@ -19477,32 +19609,112 @@ document.addEventListener('change', (e) => {
 
     const matchedPlan = resolveMatchedPlanForSeguimiento();
     const elPlanBadge = document.getElementById('seg-plan-clase-source-badge');
-    const elPlanSaberes = document.getElementById('seg-plan-saberes-desc');
-    const elPlanSecuencia = document.getElementById('seg-plan-secuencia-desc');
-    const elPlanInstrumentos = document.getElementById('seg-plan-instrumentos-desc');
+    const elSaberesBox = document.getElementById('seg-checklist-saberes');
+    const elInstrumentosBox = document.getElementById('seg-checklist-instrumentos');
+    const elRecursosBox = document.getElementById('seg-recursos-container');
 
     if (elPlanBadge) {
-      elPlanBadge.textContent = matchedPlan ? ('Plan de Clase · ' + (matchedPlan.nombreHoja || 'Vinculado')) : 'Referencia PAC';
+      elPlanBadge.textContent = ses.esReposicion
+        ? (`Reposición · Sesión ${ses.sesionOrigenNumero || ses.number || 1}`)
+        : (matchedPlan ? ('Plan de Clase · ' + (matchedPlan.nombreHoja || 'Vinculado')) : 'Referencia PAC');
     }
 
     const extractCleanText = (val) => {
       const s = String(val || '').trim();
-      return (!s || s === '-' || s.startsWith('—')) ? '' : s;
+      return (!s || s === '-' || s.startsWith('—') || s.toLowerCase().includes('no planificado') || s.toLowerCase().includes('no asignado')) ? '' : s;
     };
 
-    if (elPlanSaberes) {
-      const sabLines = isPractica
-        ? [
-            extractCleanText(matchedPlan && matchedPlan.objetivoAprendizaje) ? ('Objetivo: ' + extractCleanText(matchedPlan.objetivoAprendizaje)) : '',
-            extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental) ? ('Procedimental: ' + extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental)) : '',
-            extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias) ? ('Evidencia: ' + extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias)) : ''
-          ]
-        : [
-            extractCleanText((matchedPlan && matchedPlan.saberConceptual) || saberConceptual) ? ('Conceptual: ' + extractCleanText((matchedPlan && matchedPlan.saberConceptual) || saberConceptual)) : '',
-            extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental) ? ('Procedimental: ' + extractCleanText((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental)) : '',
-            extractCleanText((matchedPlan && matchedPlan.saberActitudinal) || saberActitudinal) ? ('Actitudinal: ' + extractCleanText((matchedPlan && matchedPlan.saberActitudinal) || saberActitudinal)) : ''
-          ];
-      elPlanSaberes.textContent = sabLines.filter(Boolean).join('\n') || 'Sin saberes detallados para esta sesión.';
+    const escapeSegHtml = (str) => String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    const parseChecklistLines = (rawVal, category, splitCommas = false) => {
+      const clean = extractCleanText(rawVal);
+      if (!clean) return [];
+      const splitter = splitCommas ? /[\r\n;]+|,(?=\s*[^0-9])/ : /[\r\n]+/;
+      const out = [];
+      const seen = new Set();
+      clean.split(splitter).forEach(part => {
+        const line = String(part || '').replace(/^[\s•\-*·]+/, '').trim();
+        if (!line || line === '-' || line.startsWith('—')) return;
+        const key = `${category}: ${line}`;
+        if (!seen.has(key.toLowerCase())) {
+          seen.add(key.toLowerCase());
+          out.push({ category, text: line, key });
+        }
+      });
+      return out;
+    };
+
+    const parseStoredChecklistItems = (arr, defaultCat) => {
+      if (!Array.isArray(arr)) return [];
+      const out = [];
+      const seen = new Set();
+      arr.forEach(entry => {
+        const s = String(entry || '').trim();
+        if (!s) return;
+        const colonIdx = s.indexOf(':');
+        let category = defaultCat;
+        let text = s;
+        if (colonIdx > 0 && colonIdx < 24) {
+          category = s.slice(0, colonIdx).trim();
+          text = s.slice(colonIdx + 1).trim();
+        }
+        const key = `${category}: ${text}`;
+        if (text && !seen.has(key.toLowerCase())) {
+          seen.add(key.toLowerCase());
+          out.push({ category, text, key });
+        }
+      });
+      return out;
+    };
+
+    let saberesItems = [];
+    if (ses.esReposicion && Array.isArray(ses.saberesPlanificadosOverride) && ses.saberesPlanificadosOverride.length > 0) {
+      saberesItems = parseStoredChecklistItems(ses.saberesPlanificadosOverride, 'Pendiente');
+    } else if (isPractica) {
+      saberesItems = [
+        ...parseChecklistLines(matchedPlan && matchedPlan.objetivoAprendizaje, 'Objetivo'),
+        ...parseChecklistLines((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental, 'Procedimental'),
+        ...parseChecklistLines((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias, 'Evidencia')
+      ];
+    } else {
+      saberesItems = [
+        ...parseChecklistLines((matchedPlan && matchedPlan.saberConceptual) || saberConceptual, 'Conceptual'),
+        ...parseChecklistLines((matchedPlan && matchedPlan.saberProcedimental) || saberProcedimental, 'Procedimental'),
+        ...parseChecklistLines((matchedPlan && matchedPlan.saberActitudinal) || saberActitudinal, 'Actitudinal')
+      ];
+    }
+
+    const saberCatStyles = {
+      'Conceptual': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
+      'Procedimental': 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300',
+      'Actitudinal': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+      'Objetivo': 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
+      'Evidencia': 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+      'Pendiente': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+    };
+
+    if (elSaberesBox) {
+      if (saberesItems.length === 0) {
+        elSaberesBox.innerHTML = `<div class="p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-3)]">Sin saberes detallados para esta sesión.</div>`;
+      } else {
+        elSaberesBox.innerHTML = saberesItems.map(item => {
+          const badgeCls = saberCatStyles[item.category] || 'bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]';
+          return `
+            <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-[11px] leading-snug select-none hover:border-[var(--sp-purple)]/50">
+              <input type="checkbox" checked data-item-key="${escapeSegHtml(item.key)}" onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0 seg-saber-item-cb">
+              <div class="min-w-0 flex-1">
+                <span class="inline-block px-1.5 py-0.5 mr-1.5 rounded text-[9.5px] font-bold uppercase ${badgeCls}">${escapeSegHtml(item.category)}</span>
+                <span class="text-[var(--sp-ink)]">${escapeSegHtml(item.text)}</span>
+              </div>
+            </label>
+          `;
+        }).join('');
+      }
     }
 
     const findMoment = (types) => {
@@ -19547,40 +19759,67 @@ document.addEventListener('change', (e) => {
       if (tEl) tEl.textContent = `${labelBase} (${durNum}')`;
       if (dEl) dEl.textContent = String(descText || '—').replace(/\n--- Complemento del docente ---\n/g, ' · ');
     };
-    setMomentDetail('seg-sec-intro', 'Introducción', 15, mIntroPlan && mIntroPlan.duracionMin, introDesc);
-    setMomentDetail('seg-sec-resultados', 'Resultados', 10, mResPlan && mResPlan.duracionMin, resDesc);
-    setMomentDetail('seg-sec-contenidos', 'Contenidos', 15, mContPlan && mContPlan.duracionMin, contDesc);
-    setMomentDetail('seg-sec-cuerpo', 'Cuerpo', 40, mDesPlan && mDesPlan.duracionMin, cuerpoDesc);
-    setMomentDetail('seg-sec-cierre', 'Conclusión', 10, mCiePlan && mCiePlan.duracionMin, cierreDesc);
+    setMomentDetail('seg-sec-intro', 'Introducción', 10, mIntroPlan && mIntroPlan.duracionMin, introDesc);
+    setMomentDetail('seg-sec-resultados', 'Resultados', 5, mResPlan && mResPlan.duracionMin, resDesc);
+    setMomentDetail('seg-sec-contenidos', 'Contenidos', 10, mContPlan && mContPlan.duracionMin, contDesc);
+    setMomentDetail('seg-sec-cuerpo', 'Cuerpo', 50, mDesPlan && mDesPlan.duracionMin, cuerpoDesc);
+    setMomentDetail('seg-sec-cierre', 'Conclusión', 15, mCiePlan && mCiePlan.duracionMin, cierreDesc);
 
-    if (elPlanSecuencia) {
-      const truncateAtWord = (text, maxLen) => {
-        const clean = String(text || '').replace(/\s+/g, ' ').trim();
-        if (clean.length <= maxLen) return clean;
-        const cut = clean.slice(0, maxLen);
-        const lastSpace = cut.lastIndexOf(' ');
-        return (lastSpace > maxLen * 0.5 ? cut.slice(0, lastSpace) : cut).trim() + '…';
-      };
-      const estEns = extractCleanText(matchedPlan && matchedPlan.estrategiaEnsenanza);
-      const secLines = [
-        estEns ? ('Estrategia: ' + estEns) : '',
-        '• Inicio: ' + truncateAtWord(introDesc, 140),
-        '• Desarrollo: ' + truncateAtWord(cuerpoDesc, 160),
-        '• Cierre: ' + truncateAtWord(cierreDesc, 140)
-      ].filter(Boolean);
-      elPlanSecuencia.textContent = secLines.join('\n');
+    let instrumentosItems = [];
+    if (ses.esReposicion && Array.isArray(ses.instrumentosPlanificadosOverride) && ses.instrumentosPlanificadosOverride.length > 0) {
+      instrumentosItems = parseStoredChecklistItems(ses.instrumentosPlanificadosOverride, 'Instrumento');
+    } else {
+      instrumentosItems = [
+        ...parseChecklistLines((matchedPlan && matchedPlan.evaluacionFormativaInstrumento) || instrumentoEvaluacion, 'Instrumento'),
+        ...parseChecklistLines((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias, 'Evidencia')
+      ];
     }
 
-    if (elPlanInstrumentos) {
-      const instForm = extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaInstrumento) || instrumentoEvaluacion);
-      const evidText = extractCleanText((matchedPlan && matchedPlan.evaluacionFormativaEvidencia) || evidencias);
-      const recText = extractCleanText(matchedPlan && (matchedPlan.recursosEnsenanza || matchedPlan.equipamiento));
-      const instLines = [
-        instForm ? ('Instrumento: ' + instForm) : '',
-        evidText ? ('Evidencia: ' + evidText) : '',
-        recText ? ('Recursos: ' + recText) : ''
-      ].filter(Boolean);
-      elPlanInstrumentos.textContent = instLines.join('\n') || 'Sin instrumentos o recursos especificados.';
+    if (elInstrumentosBox) {
+      if (instrumentosItems.length === 0) {
+        elInstrumentosBox.innerHTML = `<div class="col-span-full p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-3)]">Sin instrumentos registrados para esta sesión.</div>`;
+      } else {
+        elInstrumentosBox.innerHTML = instrumentosItems.map(item => `
+          <label class="flex items-start gap-2 p-2 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] cursor-pointer text-[11px] leading-snug select-none hover:border-[var(--sp-purple)]/50">
+            <input type="checkbox" checked data-item-key="${escapeSegHtml(item.key)}" onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0 seg-inst-item-cb">
+            <div class="min-w-0 flex-1">
+              <span class="font-semibold text-[var(--sp-ink)]">${escapeSegHtml(item.category)}:</span>
+              <span class="text-[var(--sp-ink-2)]"> ${escapeSegHtml(item.text)}</span>
+            </div>
+          </label>
+        `).join('');
+      }
+    }
+
+    let recursosItems = [];
+    if (ses.esReposicion && Array.isArray(ses.recursosPlanificadosOverride) && ses.recursosPlanificadosOverride.length > 0) {
+      recursosItems = ses.recursosPlanificadosOverride.map(r => String(r || '').trim()).filter(Boolean);
+    } else {
+      const rawRecText = extractCleanText(matchedPlan && (matchedPlan.recursosEnsenanza || matchedPlan.equipamiento || matchedPlan.equipos));
+      if (rawRecText) {
+        const seenRec = new Set();
+        rawRecText.split(/[\r\n;]+/).forEach(part => {
+          const line = String(part || '').replace(/^[\s•\-*·]+/, '').trim();
+          if (line && !seenRec.has(line.toLowerCase())) {
+            seenRec.add(line.toLowerCase());
+            recursosItems.push(line);
+          }
+        });
+      }
+      if (recursosItems.length === 0) {
+        recursosItems = isPractica
+          ? ['Guía de Laboratorio / Taller', 'Software / Plataforma', 'Proyector Multimedia']
+          : ['Pizarra y marcadores', 'Presentaciones multimedia', 'Material de lectura'];
+      }
+    }
+
+    if (elRecursosBox) {
+      elRecursosBox.innerHTML = recursosItems.map(rec => `
+        <label class="flex items-start gap-1.5 p-1.5 rounded-lg bg-[var(--sp-surface-2)] border border-[var(--sp-border)] text-[11px] text-[var(--sp-ink-2)] cursor-pointer select-none hover:border-[var(--sp-purple)]/50">
+          <input type="checkbox" value="${escapeSegHtml(rec)}" checked onchange="window.handleChecklistItemChange()" class="w-3.5 h-3.5 mt-0.5 rounded text-[var(--sp-purple)] shrink-0 seg-recurso-cb">
+          <span class="leading-snug">${escapeSegHtml(rec)}</span>
+        </label>
+      `).join('');
     }
 
     // Synchronize top input with exact active topic
@@ -19597,12 +19836,14 @@ document.addEventListener('change', (e) => {
       window.lucide.createIcons();
     }
 
-    const resolvedMatrizId = (ses.id && !isNaN(Number(ses.id)))
-      ? Number(ses.id)
-      : ((matchedRow && matchedRow.id && !isNaN(Number(matchedRow.id))) ? Number(matchedRow.id) : null);
+    const resolvedMatrizId = ses.esReposicion
+      ? null
+      : ((ses.id && !isNaN(Number(ses.id)))
+          ? Number(ses.id)
+          : ((matchedRow && matchedRow.id && !isNaN(Number(matchedRow.id))) ? Number(matchedRow.id) : null));
 
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
-    state.seguimientoId = null;
+    state.seguimientoId = ses.esReposicion ? (ses.seguimientoId || null) : null;
     state.sesionMatriz7Id = resolvedMatrizId;
     state.materiaCodigo = ctx.materiaCodigo;
     state.carreraCodigo = carreraCodigo;
@@ -19615,10 +19856,27 @@ document.addEventListener('change', (e) => {
     state.autoDetectedUnitEnd = isLastSessionOfUnit;
     state.pendingPreguntasFile = null;
     state.removePreguntasFilePending = false;
+    state.saberesPlanificados = saberesItems.map(i => i.key);
+    state.instrumentosPlanificados = instrumentosItems.map(i => i.key);
+    state.recursosPlanificadosList = recursosItems.slice();
+    state.sesionNumero = ses.number || 1;
+    state.esReposicion = Boolean(ses.esReposicion);
+    state.seguimientoOrigenId = ses.seguimientoOrigenId || null;
+    state.sesionOrigenNumero = ses.sesionOrigenNumero || null;
+    state.estadoReposicion = ses.estadoReposicion || 'NO_APLICA';
+    state.aulaReposicion = ses.aulaReposicion || ses.classroom || '';
+    state.horarioReposicion = ses.horarioReposicion || `${ses.startTime || '08:15'} - ${ses.endTime || '09:45'}`;
+
+    const repoFechaReset = document.getElementById('seg-repo-fecha');
+    const repoHorReset = document.getElementById('seg-repo-horario');
+    const repoAulaReset = document.getElementById('seg-repo-aula');
+    if (repoFechaReset) repoFechaReset.value = '';
+    if (repoHorReset) repoHorReset.value = state.horarioReposicion;
+    if (repoAulaReset) repoAulaReset.value = state.aulaReposicion || 'Virtual';
 
     const detectorEl = document.getElementById('seg-tema-finalizado-detector');
     if (detectorEl) {
-      detectorEl.classList.toggle('hidden', !isLastSessionOfUnit);
+      detectorEl.classList.toggle('hidden', !isLastSessionOfUnit || Boolean(ses.esReposicion));
     }
 
     const cacheKey = `sisa_seguimiento_${materiaKey}_${ses.fecha}_${ses.tipoClase}_${ses.comision}`;
@@ -19627,20 +19885,38 @@ document.addEventListener('change', (e) => {
       const raw = localStorage.getItem(cacheKey);
       if (raw) saved = JSON.parse(raw);
     } catch (e) {}
+    if (!saved && ses.esReposicion && ses.dtoSnapshot) {
+      saved = { ...ses.dtoSnapshot, isPersisted: true };
+    }
 
     const applyStateToUi = (data) => {
-      // 5 official moments checkboxes
+      // 1. Saberes granular checkboxes
+      const saberCbs = Array.from(document.querySelectorAll('#seg-checklist-saberes .seg-saber-item-cb'));
+      const hasGranularSaberes = Array.isArray(data.saberesPlanificados) && data.saberesPlanificados.length > 0 && Array.isArray(data.saberesCumplidosDetalle);
+      if (hasGranularSaberes) {
+        const setSab = new Set(data.saberesCumplidosDetalle.map(x => String(x || '').trim().toLowerCase()));
+        saberCbs.forEach(cb => {
+          const key = String(cb.getAttribute('data-item-key') || '').trim().toLowerCase();
+          cb.checked = setSab.has(key);
+        });
+      } else {
+        const sabDefault = (data.saberesCumplidos !== undefined ? Boolean(data.saberesCumplidos) : !ses.esReposicion);
+        saberCbs.forEach(cb => { cb.checked = sabDefault; });
+      }
+
+      // 2. 5 official moments checkboxes
       const cbIntro = document.getElementById('seg-sec-intro');
       const cbRes = document.getElementById('seg-sec-resultados');
       const cbCont = document.getElementById('seg-sec-contenidos');
       const cbCuer = document.getElementById('seg-sec-cuerpo');
       const cbCier = document.getElementById('seg-sec-cierre');
 
-      const introVal = (data.secuenciaIntroduccion !== undefined ? data.secuenciaIntroduccion : (data.momentoInicioCumplido !== undefined ? data.momentoInicioCumplido : true));
-      const resVal = (data.secuenciaResultados !== undefined ? data.secuenciaResultados : (data.momentoInicioCumplido !== undefined ? data.momentoInicioCumplido : true));
-      const contVal = (data.secuenciaContenidos !== undefined ? data.secuenciaContenidos : (data.momentoDesarrolloCumplido !== undefined ? data.momentoDesarrolloCumplido : true));
-      const cuerVal = (data.secuenciaCuerpo !== undefined ? data.secuenciaCuerpo : (data.momentoDesarrolloCumplido !== undefined ? data.momentoDesarrolloCumplido : true));
-      const cierVal = (data.secuenciaCierre !== undefined ? data.secuenciaCierre : (data.momentoCierreCumplido !== undefined ? data.momentoCierreCumplido : true));
+      const defaultMoment = !ses.esReposicion;
+      const introVal = (data.secuenciaIntroduccion !== undefined ? data.secuenciaIntroduccion : (data.momentoInicioCumplido !== undefined ? data.momentoInicioCumplido : defaultMoment));
+      const resVal = (data.secuenciaResultados !== undefined ? data.secuenciaResultados : (data.momentoInicioCumplido !== undefined ? data.momentoInicioCumplido : defaultMoment));
+      const contVal = (data.secuenciaContenidos !== undefined ? data.secuenciaContenidos : (data.momentoDesarrolloCumplido !== undefined ? data.momentoDesarrolloCumplido : defaultMoment));
+      const cuerVal = (data.secuenciaCuerpo !== undefined ? data.secuenciaCuerpo : (data.momentoDesarrolloCumplido !== undefined ? data.momentoDesarrolloCumplido : defaultMoment));
+      const cierVal = (data.secuenciaCierre !== undefined ? data.secuenciaCierre : (data.momentoCierreCumplido !== undefined ? data.momentoCierreCumplido : defaultMoment));
 
       if (cbIntro) cbIntro.checked = introVal;
       if (cbRes) cbRes.checked = resVal;
@@ -19656,15 +19932,32 @@ document.addEventListener('change', (e) => {
       if (cbDes) cbDes.checked = (contVal && cuerVal);
       if (cbCierre) cbCierre.checked = cierVal;
 
-      const cbSaberes = document.getElementById('seg-cb-saberes');
-      const cbSecuencia = document.getElementById('seg-cb-secuencia');
-      const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
-      const sabVal = (data.saberesCumplidos !== undefined ? Boolean(data.saberesCumplidos) : true);
-      const secVal = (introVal && resVal && contVal && cuerVal && cierVal);
-      const instVal = (data.instrumentosCumplidos !== undefined ? Boolean(data.instrumentosCumplidos) : true);
-      if (cbSaberes) cbSaberes.checked = sabVal;
-      if (cbSecuencia) cbSecuencia.checked = secVal;
-      if (cbInstrumentos) cbInstrumentos.checked = instVal;
+      // 3. Instrumentos granular checkboxes
+      const instCbs = Array.from(document.querySelectorAll('#seg-checklist-instrumentos .seg-inst-item-cb'));
+      const hasGranularInst = Array.isArray(data.instrumentosPlanificados) && data.instrumentosPlanificados.length > 0 && Array.isArray(data.instrumentosCumplidosDetalle);
+      if (hasGranularInst) {
+        const setInst = new Set(data.instrumentosCumplidosDetalle.map(x => String(x || '').trim().toLowerCase()));
+        instCbs.forEach(cb => {
+          const key = String(cb.getAttribute('data-item-key') || '').trim().toLowerCase();
+          cb.checked = setInst.has(key);
+        });
+      } else {
+        const instDefault = (data.instrumentosCumplidos !== undefined ? Boolean(data.instrumentosCumplidos) : !ses.esReposicion);
+        instCbs.forEach(cb => { cb.checked = instDefault; });
+      }
+
+      // 4. Recursos checkboxes
+      const recCbs = Array.from(document.querySelectorAll('#seg-recursos-container .seg-recurso-cb'));
+      if (Array.isArray(data.recursosUtilizados) && data.isPersisted) {
+        const normRecs = data.recursosUtilizados.map(r => String(r || '').trim().toLowerCase());
+        recCbs.forEach(cb => {
+          const val = String(cb.value || '').trim().toLowerCase();
+          cb.checked = normRecs.some(r => r === val || r.includes(val) || val.includes(r));
+        });
+      } else {
+        const recDefault = !ses.esReposicion;
+        recCbs.forEach(cb => { cb.checked = recDefault; });
+      }
 
       const motivoInput = document.getElementById('seg-motivo-input');
       if (motivoInput) motivoInput.value = data.motivoDificultad || '';
@@ -19676,19 +19969,22 @@ document.addEventListener('change', (e) => {
       if (cbInternac) cbInternac.checked = Boolean(data.internacionalizacion);
       if (cbInvestigacion) cbInvestigacion.checked = Boolean(data.investigacion);
 
-      window.setSeguimientoCumplimiento(data.estadoCumplimiento || 'TOTALMENTE_CUMPLIDO', false);
+      state.seguimientoId = data.id || data.seguimientoId || state.seguimientoId || null;
+      if (data.esReposicion !== undefined) state.esReposicion = Boolean(data.esReposicion);
+      if (data.seguimientoOrigenId !== undefined && data.seguimientoOrigenId !== null) state.seguimientoOrigenId = data.seguimientoOrigenId;
+      if (data.sesionOrigenNumero !== undefined && data.sesionOrigenNumero !== null) state.sesionOrigenNumero = data.sesionOrigenNumero;
+      if (data.estadoReposicion) state.estadoReposicion = data.estadoReposicion;
+      if (data.aulaReposicion) state.aulaReposicion = data.aulaReposicion;
+      if (data.horarioReposicion) state.horarioReposicion = data.horarioReposicion;
 
-      const recursos = data.recursosUtilizados || (isPractica
-        ? ['Guía de Laboratorio / Taller', 'Código Fuente / IDE', 'Proyector Multimedia']
-        : ['Pizarra Acrílica', 'Diapositivas', 'Proyector Multimedia']);
-      document.querySelectorAll('#seg-recursos-container .seg-recurso-cb').forEach(cb => {
-        cb.checked = recursos.some(r => r.toLowerCase().includes(cb.value.toLowerCase()) || cb.value.toLowerCase().includes(r.toLowerCase()));
-      });
+      if (typeof window.updateChecklistCountersUi === 'function') {
+        window.updateChecklistCountersUi();
+      }
+      window.setSeguimientoCumplimiento(data.estadoCumplimiento || (ses.esReposicion ? 'NO_CUMPLIDO' : 'TOTALMENTE_CUMPLIDO'), true);
 
       const obsInput = document.getElementById('seg-observaciones-input');
       if (obsInput) obsInput.value = data.observacionesDocente || '';
 
-      state.seguimientoId = data.id || data.seguimientoId || state.seguimientoId || null;
       state.temaFinalizado = Boolean(data.temaFinalizado);
       state.unidadFinalizada = data.unidadFinalizada || '';
       state.preguntasTexto = data.preguntasTexto || '';
@@ -19726,6 +20022,10 @@ document.addEventListener('change', (e) => {
           badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[var(--sp-warning)]"></span><span>Pendiente de Registro</span>`;
         }
       }
+
+      if (typeof window.refreshReposicionPanelUi === 'function') {
+        window.refreshReposicionPanelUi();
+      }
     };
 
     if (saved) {
@@ -19733,14 +20033,12 @@ document.addEventListener('change', (e) => {
       applyStateToUi(saved);
     } else {
       applyStateToUi({
-        momentoInicioCumplido: true,
-        momentoDesarrolloCumplido: true,
-        momentoCierreCumplido: true,
-        estadoCumplimiento: 'TOTALMENTE_CUMPLIDO',
-        cumplimientoScore: 1.0,
-        recursosUtilizados: isPractica
-          ? ['Guía de Laboratorio / Taller', 'Código Fuente / IDE', 'Proyector Multimedia']
-          : ['Pizarra Acrílica', 'Diapositivas', 'Proyector Multimedia'],
+        momentoInicioCumplido: !ses.esReposicion,
+        momentoDesarrolloCumplido: !ses.esReposicion,
+        momentoCierreCumplido: !ses.esReposicion,
+        estadoCumplimiento: ses.esReposicion ? 'NO_CUMPLIDO' : 'TOTALMENTE_CUMPLIDO',
+        cumplimientoScore: ses.esReposicion ? 0.0 : 1.0,
+        recursosUtilizados: ses.esReposicion ? [] : recursosItems,
         interaccionSocial: false,
         internacionalizacion: false,
         investigacion: false,
@@ -19783,7 +20081,7 @@ document.addEventListener('change', (e) => {
     const btnParcial = document.getElementById('seg-btn-parcial');
     const btnNo = document.getElementById('seg-btn-no');
 
-    const defaultBtnClass = 'px-2.5 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-all cursor-pointer';
+    const defaultBtnClass = 'px-2.5 py-1.5 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-ink-2)] transition-colors cursor-pointer';
 
     if (btnTotal) btnTotal.className = defaultBtnClass;
     if (btnParcial) btnParcial.className = defaultBtnClass;
@@ -19791,13 +20089,13 @@ document.addEventListener('change', (e) => {
 
     let score = 1.0;
     if (estado === 'TOTALMENTE_CUMPLIDO') {
-      if (btnTotal) btnTotal.className = 'px-2.5 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow-xs transition-all cursor-pointer';
+      if (btnTotal) btnTotal.className = 'px-2.5 py-1.5 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 bg-emerald-600 text-white transition-colors cursor-pointer';
       score = 1.0;
     } else if (estado === 'PARCIALMENTE_CUMPLIDO') {
-      if (btnParcial) btnParcial.className = 'px-2.5 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 bg-amber-500 text-white shadow-xs transition-all cursor-pointer';
+      if (btnParcial) btnParcial.className = 'px-2.5 py-1.5 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 bg-amber-500 text-white transition-colors cursor-pointer';
       score = 0.5;
     } else {
-      if (btnNo) btnNo.className = 'px-2.5 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 bg-rose-600 text-white shadow-xs transition-all cursor-pointer';
+      if (btnNo) btnNo.className = 'px-2.5 py-1.5 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 bg-rose-600 text-white transition-colors cursor-pointer';
       score = 0.0;
     }
 
@@ -19814,24 +20112,409 @@ document.addEventListener('change', (e) => {
         motivoBox.classList.add('hidden');
       }
     }
+    if (typeof window.refreshReposicionPanelUi === 'function') {
+      window.refreshReposicionPanelUi();
+    }
   };
 
-  window.handleApartadoSeguimientoChange = function() {
-    const cbSaberes = document.getElementById('seg-cb-saberes');
-    const cbSecuencia = document.getElementById('seg-cb-secuencia');
-    const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
-    const checks = [
-      cbSaberes ? cbSaberes.checked : true,
-      cbSecuencia ? cbSecuencia.checked : true,
-      cbInstrumentos ? cbInstrumentos.checked : true
+  window.updateChecklistCountersUi = function() {
+    const saberCbs = Array.from(document.querySelectorAll('#seg-checklist-saberes .seg-saber-item-cb'));
+    const momentCbs = ['seg-sec-intro', 'seg-sec-resultados', 'seg-sec-contenidos', 'seg-sec-cuerpo', 'seg-sec-cierre']
+      .map(id => document.getElementById(id))
+      .filter(Boolean);
+    const instCbs = [
+      ...Array.from(document.querySelectorAll('#seg-checklist-instrumentos .seg-inst-item-cb')),
+      ...Array.from(document.querySelectorAll('#seg-recursos-container .seg-recurso-cb'))
     ];
-    const done = checks.filter(Boolean).length;
-    if (done === 3) {
+
+    const sabChecked = saberCbs.filter(c => c.checked).length;
+    const secChecked = momentCbs.filter(c => c.checked).length;
+    const instChecked = instCbs.filter(c => c.checked).length;
+
+    const elCntSab = document.getElementById('seg-count-saberes');
+    const elCntSec = document.getElementById('seg-count-secuencia');
+    const elCntInst = document.getElementById('seg-count-instrumentos');
+    if (elCntSab) elCntSab.textContent = `${sabChecked}/${saberCbs.length}`;
+    if (elCntSec) elCntSec.textContent = `${secChecked}/${momentCbs.length}`;
+    if (elCntInst) elCntInst.textContent = `${instChecked}/${instCbs.length}`;
+
+    const cbSab = document.getElementById('seg-cb-saberes');
+    const cbSec = document.getElementById('seg-cb-secuencia');
+    const cbInst = document.getElementById('seg-cb-instrumentos');
+    if (cbSab) {
+      cbSab.checked = saberCbs.length > 0 ? sabChecked === saberCbs.length : true;
+      cbSab.indeterminate = sabChecked > 0 && sabChecked < saberCbs.length;
+    }
+    if (cbSec) {
+      cbSec.checked = momentCbs.length > 0 ? secChecked === momentCbs.length : true;
+      cbSec.indeterminate = secChecked > 0 && secChecked < momentCbs.length;
+    }
+    if (cbInst) {
+      cbInst.checked = instCbs.length > 0 ? instChecked === instCbs.length : true;
+      cbInst.indeterminate = instChecked > 0 && instChecked < instCbs.length;
+    }
+
+    // Legacy hidden summary checkboxes
+    const introOn = Boolean(document.getElementById('seg-sec-intro')?.checked);
+    const resOn = Boolean(document.getElementById('seg-sec-resultados')?.checked);
+    const contOn = Boolean(document.getElementById('seg-sec-contenidos')?.checked);
+    const cuerOn = Boolean(document.getElementById('seg-sec-cuerpo')?.checked);
+    const cierOn = Boolean(document.getElementById('seg-sec-cierre')?.checked);
+    const cbIni = document.getElementById('seg-momento-inicio');
+    const cbDes = document.getElementById('seg-momento-desarrollo');
+    const cbCie = document.getElementById('seg-momento-cierre');
+    if (cbIni) cbIni.checked = introOn && resOn;
+    if (cbDes) cbDes.checked = contOn && cuerOn;
+    if (cbCie) cbCie.checked = cierOn;
+
+    const totalItems = saberCbs.length + momentCbs.length + instCbs.length;
+    const totalChecked = sabChecked + secChecked + instChecked;
+    const pct = totalItems > 0 ? Math.round((totalChecked / totalItems) * 100) : 100;
+
+    const progBadge = document.getElementById('seg-checklist-progress-badge');
+    if (progBadge) {
+      progBadge.textContent = `${pct}% (${totalChecked}/${totalItems} ítems)`;
+      if (pct === 100) {
+        progBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-success-soft)] text-[var(--sp-success)]';
+      } else if (pct > 0) {
+        progBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]';
+      } else {
+        progBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-danger-soft)] text-[var(--sp-danger)]';
+      }
+    }
+    return { totalItems, totalChecked, pct };
+  };
+
+  window.handleChecklistItemChange = function() {
+    const stats = window.updateChecklistCountersUi();
+    if (stats.totalItems === 0 || stats.totalChecked === stats.totalItems) {
       window.setSeguimientoCumplimiento('TOTALMENTE_CUMPLIDO', true);
-    } else if (done > 0) {
+    } else if (stats.totalChecked > 0) {
       window.setSeguimientoCumplimiento('PARCIALMENTE_CUMPLIDO', true);
     } else {
       window.setSeguimientoCumplimiento('NO_CUMPLIDO', true);
+    }
+  };
+
+  window.toggleGrupoChecklistSeguimiento = function(grupo, checked) {
+    const val = Boolean(checked);
+    if (grupo === 'saberes') {
+      document.querySelectorAll('#seg-checklist-saberes .seg-saber-item-cb').forEach(cb => { cb.checked = val; });
+    } else if (grupo === 'secuencia') {
+      ['seg-sec-intro', 'seg-sec-resultados', 'seg-sec-contenidos', 'seg-sec-cuerpo', 'seg-sec-cierre'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.checked = val;
+      });
+    } else if (grupo === 'instrumentos') {
+      document.querySelectorAll('#seg-checklist-instrumentos .seg-inst-item-cb').forEach(cb => { cb.checked = val; });
+      document.querySelectorAll('#seg-recursos-container .seg-recurso-cb').forEach(cb => { cb.checked = val; });
+    }
+    window.handleChecklistItemChange();
+  };
+
+  window.handleApartadoSeguimientoChange = function() {
+    window.handleChecklistItemChange();
+  };
+
+  function findLinkedReposicionForActiveSession(state) {
+    const repos = Array.isArray(window.__ACTIVE_REPOSICIONES__) ? window.__ACTIVE_REPOSICIONES__ : [];
+    if (!state || repos.length === 0) return null;
+    return repos.find(r =>
+      (state.seguimientoId && r.seguimientoOrigenId && Number(r.seguimientoOrigenId) === Number(state.seguimientoId))
+      || (state.sesionNumero && r.sesionOrigenNumero && Number(r.sesionOrigenNumero) === Number(state.sesionNumero)
+          && r.tipoClase === state.tipoClase && r.comision === state.comision)
+    ) || null;
+  }
+
+  window.refreshReposicionPanelUi = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+    const activeBanner = document.getElementById('seg-reposicion-active-banner');
+    const bannerTitle = document.getElementById('seg-repo-banner-title');
+    const bannerEstado = document.getElementById('seg-repo-banner-estado');
+    const bannerMeta = document.getElementById('seg-repo-banner-meta');
+    const bannerCancelBtn = document.getElementById('seg-repo-banner-cancel-btn');
+
+    if (activeBanner) {
+      if (state.esReposicion) {
+        activeBanner.classList.remove('hidden');
+        if (bannerTitle) bannerTitle.textContent = `Sesión de Reposición · Recuperando Sesión ${state.sesionOrigenNumero || state.sesionNumero || 1}`;
+        const isRepuesta = String(state.estadoReposicion || '').toUpperCase() === 'REPUESTA';
+        if (bannerEstado) {
+          bannerEstado.textContent = isRepuesta ? 'Repuesta' : 'Programada';
+          bannerEstado.className = isRepuesta
+            ? 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-success-soft)] text-[var(--sp-success)]'
+            : 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-surface)] border border-[var(--sp-border)] text-[var(--sp-warning)]';
+        }
+        if (bannerMeta) {
+          bannerMeta.textContent = `${state.fechaEjecucion || ''} • ${state.horarioReposicion || ''} • ${state.aulaReposicion || ''}`;
+        }
+        if (bannerCancelBtn) {
+          bannerCancelBtn.classList.toggle('hidden', isRepuesta || !state.seguimientoId);
+        }
+      } else {
+        activeBanner.classList.add('hidden');
+      }
+    }
+
+    const panel = document.getElementById('seg-reposicion-panel');
+    if (!panel) return;
+    if (state.esReposicion || state.estadoCumplimiento === 'TOTALMENTE_CUMPLIDO') {
+      panel.classList.add('hidden');
+      return;
+    }
+    panel.classList.remove('hidden');
+
+    const statusBadge = document.getElementById('seg-repo-status-badge');
+    const linkedView = document.getElementById('seg-repo-linked-view');
+    const formView = document.getElementById('seg-repo-form-view');
+    const linkedSummary = document.getElementById('seg-repo-linked-summary');
+    const linkedCancelBtn = document.getElementById('seg-repo-linked-cancel-btn');
+
+    const linkedRepo = findLinkedReposicionForActiveSession(state);
+    if (linkedRepo) {
+      const isRepuesta = String(linkedRepo.estadoReposicion || '').toUpperCase() === 'REPUESTA';
+      if (statusBadge) {
+        statusBadge.textContent = isRepuesta ? 'Repuesta' : 'Programada';
+        statusBadge.className = isRepuesta
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-success-soft)] text-[var(--sp-success)]'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]';
+      }
+      if (linkedView) {
+        linkedView.classList.remove('hidden');
+        linkedView.classList.add('flex');
+      }
+      if (formView) formView.classList.add('hidden');
+      if (linkedSummary) {
+        linkedSummary.textContent = `${isRepuesta ? 'Repuesta' : 'Programada'} para el ${linkedRepo.fechaEjecucion || ''} • ${linkedRepo.horarioReposicion || state.horarioReposicion || ''} • ${linkedRepo.aulaReposicion || state.aulaReposicion || ''}`;
+      }
+      if (linkedCancelBtn) {
+        linkedCancelBtn.classList.toggle('hidden', isRepuesta);
+      }
+    } else {
+      if (statusBadge) {
+        statusBadge.textContent = 'Pendiente de programar';
+        statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]';
+      }
+      if (linkedView) {
+        linkedView.classList.add('hidden');
+        linkedView.classList.remove('flex');
+      }
+      if (formView) formView.classList.remove('hidden');
+
+      const fechaEl = document.getElementById('seg-repo-fecha');
+      const horEl = document.getElementById('seg-repo-horario');
+      const aulaEl = document.getElementById('seg-repo-aula');
+      if (fechaEl && !fechaEl.value) {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        fechaEl.value = formatLocalIsoDate(tomorrow);
+      }
+      if (horEl && !horEl.value) horEl.value = state.horarioReposicion || '08:15 - 09:45';
+      if (aulaEl && !aulaEl.value) aulaEl.value = state.aulaReposicion || 'Virtual';
+    }
+  };
+
+  window.abrirReposicionVinculada = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+    const linked = findLinkedReposicionForActiveSession(state);
+    if (!linked) return;
+    const key = `REPO_${linked.fechaEjecucion}_${linked.tipoClase || state.tipoClase}_${linked.comision || state.comision}`;
+    window.handleAttendanceSessionSelect(key);
+  };
+
+  window.irASesionOrigenReposicion = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+    const list = window.courseOfficialSessions || [];
+    const parent = list.find(s => !s.esReposicion && (
+      (state.sesionOrigenNumero && Number(s.number) === Number(state.sesionOrigenNumero))
+      || (state.seguimientoOrigenId && Number(s.seguimientoId) === Number(state.seguimientoOrigenId))
+    ));
+    if (parent) {
+      window.handleAttendanceSessionSelect(parent.key);
+    }
+  };
+
+  window.cancelarReposicionPorId = async function(repoId) {
+    if (!repoId) return;
+    const token = localStorage.getItem('scu_access_token');
+    const headers = (token && token !== 'demo_token') ? { 'Authorization': `Bearer ${token}` } : {};
+    try {
+      const res = await fetch(`/api/v1/seguimiento/reposiciones/${encodeURIComponent(repoId)}`, {
+        method: 'DELETE',
+        headers
+      });
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const j = await res.json();
+          if (j && j.message) msg = j.message;
+        } catch (e) {}
+        throw new Error(msg);
+      }
+      const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+      const returnToParent = Boolean(state.esReposicion);
+      const list = window.courseOfficialSessions || [];
+      const parent = list.find(s => !s.esReposicion && state.sesionOrigenNumero && Number(s.number) === Number(state.sesionOrigenNumero));
+      await window.fetchReposicionesForActiveMateria(state.materiaCodigo, returnToParent && parent ? parent.key : null);
+      if (returnToParent && parent) {
+        window.handleAttendanceSessionSelect(parent.key);
+      }
+      if (typeof window.showToast === 'function') {
+        window.showToast('Reposición programada cancelada correctamente');
+      }
+    } catch (err) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(`⚠️ No se pudo cancelar la reposición (${err?.message || 'error'})`);
+      }
+    }
+  };
+
+  window.cancelarReposicionActual = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+    if (state.esReposicion && state.seguimientoId) {
+      window.cancelarReposicionPorId(state.seguimientoId);
+    }
+  };
+
+  window.cancelarReposicionVinculada = function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__ || {};
+    const linked = findLinkedReposicionForActiveSession(state);
+    if (linked && linked.id) {
+      window.cancelarReposicionPorId(linked.id);
+    }
+  };
+
+  window.programarReposicionSesion = async function() {
+    const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
+    if (!state || state.esReposicion) return;
+
+    const fechaInput = document.getElementById('seg-repo-fecha');
+    const horarioInput = document.getElementById('seg-repo-horario');
+    const aulaInput = document.getElementById('seg-repo-aula');
+    const fechaRepo = fechaInput ? fechaInput.value.trim() : '';
+    const horarioRepo = horarioInput ? horarioInput.value.trim() : (state.horarioReposicion || '08:15 - 09:45');
+    const aulaRepo = aulaInput ? aulaInput.value.trim() : (state.aulaReposicion || 'Virtual');
+
+    if (!fechaRepo) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('⚠️ Elegí una fecha para la clase de reposición.');
+      }
+      if (fechaInput) fechaInput.focus();
+      return;
+    }
+
+    const baseList = window.__ACTIVE_BASE_SESSIONS__ || [];
+    const collidesWithRegular = baseList.some(s =>
+      s.fecha === fechaRepo && s.tipoClase === state.tipoClase && s.comision === state.comision
+    );
+    if (collidesWithRegular) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('⚠️ Ya existe una sesión regular en esa fecha y comisión. Elegí otra fecha para que su lista de asistencia no se mezcle.');
+      }
+      return;
+    }
+
+    const btnText = document.getElementById('seg-btn-programar-repo-text');
+    const btn = document.getElementById('seg-btn-programar-repo');
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Programando...';
+
+    try {
+      // 1. Ensure parent session is saved in backend first so we have a real seguimientoOrigenId
+      await window.saveSeguimientoSesion({ silent: true });
+      if (!state.seguimientoId) {
+        throw new Error('No se pudo obtener el identificador de la sesión original');
+      }
+
+      // 2. Collect pending (unchecked) items from parent session
+      const saberCbs = Array.from(document.querySelectorAll('#seg-checklist-saberes .seg-saber-item-cb'));
+      const instCbs = Array.from(document.querySelectorAll('#seg-checklist-instrumentos .seg-inst-item-cb'));
+      const recCbs = Array.from(document.querySelectorAll('#seg-recursos-container .seg-recurso-cb'));
+
+      const uncheckedSaberes = saberCbs.filter(c => !c.checked).map(c => c.getAttribute('data-item-key')).filter(Boolean);
+      const uncheckedInst = instCbs.filter(c => !c.checked).map(c => c.getAttribute('data-item-key')).filter(Boolean);
+      const uncheckedRecs = recCbs.filter(c => !c.checked).map(c => c.value).filter(Boolean);
+
+      const pendingSaberes = uncheckedSaberes.length > 0 ? uncheckedSaberes : state.saberesPlanificados.slice();
+      const pendingInst = uncheckedInst.length > 0 ? uncheckedInst : state.instrumentosPlanificados.slice();
+      const pendingRecs = uncheckedRecs.length > 0 ? uncheckedRecs : state.recursosPlanificadosList.slice();
+
+      const ctx = resolveActiveSeguimientoContext();
+      const repoPayload = {
+        sesionMatriz7Id: null,
+        materiaCodigo: state.materiaCodigo || ctx.materiaCodigo,
+        carreraCodigo: state.carreraCodigo || ctx.carreraCodigo,
+        docenteCi: state.docenteCi || ctx.docenteCi,
+        fechaEjecucion: fechaRepo,
+        tipoClase: state.tipoClase || 'TEORICA',
+        comision: state.comision || 'TA-01',
+        temaOficial: state.temaOficial || state.temaEjecutado || `Reposición Sesión ${state.sesionNumero}`,
+        temaEjecutado: state.temaEjecutado || state.temaOficial || `Reposición Sesión ${state.sesionNumero}`,
+        recursosPlanificados: pendingRecs,
+        recursosUtilizados: [],
+        momentoInicioCumplido: false,
+        momentoDesarrolloCumplido: false,
+        momentoCierreCumplido: false,
+        secuenciaIntroduccion: false,
+        secuenciaResultados: false,
+        secuenciaContenidos: false,
+        secuenciaCuerpo: false,
+        secuenciaCierre: false,
+        estadoCumplimiento: 'NO_CUMPLIDO',
+        observacionesDocente: `Reposición programada de Sesión ${state.sesionNumero} (${state.fechaEjecucion}).`,
+        saberesCumplidos: false,
+        instrumentosCumplidos: false,
+        interaccionSocial: false,
+        internacionalizacion: false,
+        investigacion: false,
+        motivoDificultad: state.motivoDificultad || 'Pendiente de reposición',
+        temaFinalizado: false,
+        unidadFinalizada: null,
+        preguntasTexto: null,
+        saberesPlanificados: pendingSaberes,
+        saberesCumplidosDetalle: [],
+        instrumentosPlanificados: pendingInst,
+        instrumentosCumplidosDetalle: [],
+        esReposicion: true,
+        seguimientoOrigenId: state.seguimientoId,
+        sesionOrigenNumero: state.sesionNumero || 1,
+        estadoReposicion: 'PROGRAMADA',
+        aulaReposicion: aulaRepo,
+        horarioReposicion: horarioRepo
+      };
+
+      const token = localStorage.getItem('scu_access_token');
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      };
+
+      const res = await fetch('/api/v1/seguimiento/sesion', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(repoPayload)
+      });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try {
+          const ej = await res.json();
+          if (ej && ej.message) errMsg = ej.message;
+        } catch (e) {}
+        throw new Error(errMsg);
+      }
+
+      await window.fetchReposicionesForActiveMateria(repoPayload.materiaCodigo, null);
+      window.refreshReposicionPanelUi();
+      if (typeof window.showToast === 'function') {
+        window.showToast(`✓ Reposición programada para el ${fechaRepo}. Ya podés abrirla para tomar lista.`);
+      }
+    } catch (err) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(`⚠️ Error al programar reposición: ${err?.message || 'intenta nuevamente'}`);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+      if (btnText) btnText.textContent = '+ Programar reposición';
     }
   };
 
@@ -20097,9 +20780,10 @@ document.addEventListener('change', (e) => {
     window.openModal('Revisión de Banco de Preguntas', bodyHtml);
   };
 
-  window.saveSeguimientoSesion = function() {
+  window.saveSeguimientoSesion = function(options = {}) {
+    const silent = Boolean(options && options.silent);
     const state = window.__ACTIVE_SEGUIMIENTO_STATE__;
-    if (!state) return;
+    if (!state) return Promise.resolve(null);
 
     const cbIntro = document.getElementById('seg-sec-intro');
     const cbRes = document.getElementById('seg-sec-resultados');
@@ -20107,19 +20791,27 @@ document.addEventListener('change', (e) => {
     const cbCuer = document.getElementById('seg-sec-cuerpo');
     const cbCier = document.getElementById('seg-sec-cierre');
     const cbSaberes = document.getElementById('seg-cb-saberes');
-    const cbSecuencia = document.getElementById('seg-cb-secuencia');
     const cbInstrumentos = document.getElementById('seg-cb-instrumentos');
     const motivoInput = document.getElementById('seg-motivo-input');
 
-    const secChecked = cbSecuencia ? cbSecuencia.checked : true;
-    state.secuenciaIntroduccion = secChecked ? (cbIntro ? cbIntro.checked : true) : false;
-    state.secuenciaResultados = secChecked ? (cbRes ? cbRes.checked : true) : false;
-    state.secuenciaContenidos = secChecked ? (cbCont ? cbCont.checked : true) : false;
-    state.secuenciaCuerpo = secChecked ? (cbCuer ? cbCuer.checked : true) : false;
-    state.secuenciaCierre = secChecked ? (cbCier ? cbCier.checked : true) : false;
+    state.secuenciaIntroduccion = cbIntro ? cbIntro.checked : true;
+    state.secuenciaResultados = cbRes ? cbRes.checked : true;
+    state.secuenciaContenidos = cbCont ? cbCont.checked : true;
+    state.secuenciaCuerpo = cbCuer ? cbCuer.checked : true;
+    state.secuenciaCierre = cbCier ? cbCier.checked : true;
 
-    state.saberesCumplidos = cbSaberes ? cbSaberes.checked : true;
-    state.instrumentosCumplidos = cbInstrumentos ? cbInstrumentos.checked : true;
+    const saberCbs = Array.from(document.querySelectorAll('#seg-checklist-saberes .seg-saber-item-cb'));
+    const sabCheckedList = saberCbs.filter(c => c.checked).map(c => c.getAttribute('data-item-key')).filter(Boolean);
+    const instCbs = Array.from(document.querySelectorAll('#seg-checklist-instrumentos .seg-inst-item-cb'));
+    const instCheckedList = instCbs.filter(c => c.checked).map(c => c.getAttribute('data-item-key')).filter(Boolean);
+
+    state.saberesCumplidos = saberCbs.length > 0 ? (sabCheckedList.length > 0) : (cbSaberes ? cbSaberes.checked : true);
+    const recCbsAll = Array.from(document.querySelectorAll('#seg-recursos-container .seg-recurso-cb'));
+    const recursosSel = recCbsAll.filter(cb => cb.checked).map(cb => cb.value);
+    state.instrumentosCumplidos = (instCbs.length + recCbsAll.length) > 0
+      ? (instCheckedList.length > 0 || recursosSel.length > 0)
+      : (cbInstrumentos ? cbInstrumentos.checked : true);
+
     const cbInteraccion = document.getElementById('seg-eje-interaccion');
     const cbInternac = document.getElementById('seg-eje-internacionalizacion');
     const cbInvestigacion = document.getElementById('seg-eje-investigacion');
@@ -20159,10 +20851,10 @@ document.addEventListener('change', (e) => {
         errPregBox.classList.remove('hidden');
       }
       if (inputPregTxt) inputPregTxt.focus();
-      if (typeof window.showToast === 'function') {
+      if (!silent && typeof window.showToast === 'function') {
         window.showToast('⚠️ Debes subir el archivo de preguntas o redactar las preguntas del tema finalizado.');
       }
-      return;
+      return Promise.reject(new Error('Falta banco de preguntas del tema finalizado'));
     }
     if (errPregBox) errPregBox.classList.add('hidden');
 
@@ -20171,16 +20863,16 @@ document.addEventListener('change', (e) => {
       state.temaEjecutado = topicInput.value.trim();
     }
 
-    const recursosSel = [];
-    document.querySelectorAll('#seg-recursos-container .seg-recurso-cb:checked').forEach(cb => {
-      recursosSel.push(cb.value);
-    });
-    state.recursosUtilizados = recursosSel.length > 0 ? recursosSel : ['Pizarra Acrílica'];
-    state.recursosPlanificados = state.recursosUtilizados;
+    state.recursosUtilizados = recursosSel;
+    state.recursosPlanificados = recCbsAll.length > 0 ? recCbsAll.map(cb => cb.value) : (state.recursosPlanificadosList || []);
+
+    const nextRepoStatus = state.esReposicion
+      ? (state.estadoCumplimiento === 'NO_CUMPLIDO' && String(state.estadoReposicion || '').toUpperCase() === 'PROGRAMADA' ? 'PROGRAMADA' : 'REPUESTA')
+      : state.estadoReposicion;
 
     const ctx = resolveActiveSeguimientoContext();
     const payload = {
-      sesionMatriz7Id: state.sesionMatriz7Id,
+      sesionMatriz7Id: state.esReposicion ? null : state.sesionMatriz7Id,
       materiaCodigo: state.materiaCodigo || ctx.materiaCodigo,
       carreraCodigo: state.carreraCodigo || ctx.carreraCodigo,
       docenteCi: state.docenteCi || ctx.docenteCi,
@@ -20209,7 +20901,17 @@ document.addEventListener('change', (e) => {
       motivoDificultad: state.motivoDificultad,
       temaFinalizado: state.temaFinalizado,
       unidadFinalizada: state.unidadFinalizada || null,
-      preguntasTexto: state.preguntasTexto || null
+      preguntasTexto: state.preguntasTexto || null,
+      saberesPlanificados: state.saberesPlanificados || [],
+      saberesCumplidosDetalle: sabCheckedList,
+      instrumentosPlanificados: state.instrumentosPlanificados || [],
+      instrumentosCumplidosDetalle: instCheckedList,
+      esReposicion: Boolean(state.esReposicion),
+      seguimientoOrigenId: state.seguimientoOrigenId || null,
+      sesionOrigenNumero: state.sesionOrigenNumero || null,
+      estadoReposicion: nextRepoStatus || 'NO_APLICA',
+      aulaReposicion: state.aulaReposicion || null,
+      horarioReposicion: state.horarioReposicion || null
     };
 
     const cacheKey = `sisa_seguimiento_${payload.materiaCodigo}_${payload.fechaEjecucion}_${payload.tipoClase}_${payload.comision}`;
@@ -20231,7 +20933,7 @@ document.addEventListener('change', (e) => {
     }
 
     const btnText = document.getElementById('btn-guardar-seguimiento-text');
-    if (btnText) btnText.textContent = 'Guardando...';
+    if (btnText && !silent) btnText.textContent = 'Guardando...';
 
     const token = localStorage.getItem('scu_access_token');
     const headers = {
@@ -20239,7 +20941,7 @@ document.addEventListener('change', (e) => {
       ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     };
 
-    fetch('/api/v1/seguimiento/sesion', {
+    return fetch('/api/v1/seguimiento/sesion', {
       method: 'POST',
       headers,
       body: JSON.stringify(payload)
@@ -20261,6 +20963,9 @@ document.addEventListener('change', (e) => {
         let attachmentError = null;
         if (segId) {
           state.seguimientoId = segId;
+          if (dto && dto.estadoReposicion) {
+            state.estadoReposicion = dto.estadoReposicion;
+          }
           const authOnlyHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
           if (state.removePreguntasFilePending && !state.pendingPreguntasFile) {
             const delRes = await fetch(`/api/v1/seguimiento/${encodeURIComponent(segId)}/preguntas-archivo`, {
@@ -20316,28 +21021,36 @@ document.addEventListener('change', (e) => {
             } catch (e) {}
           }
           window.updatePreguntasComplianceUi();
+          if (state.esReposicion) {
+            const currentRepoKey = `REPO_${payload.fechaEjecucion}_${payload.tipoClase}_${payload.comision}`;
+            await window.fetchReposicionesForActiveMateria(payload.materiaCodigo, currentRepoKey);
+          } else {
+            window.refreshReposicionPanelUi();
+          }
         }
-        if (btnText) btnText.textContent = 'Guardar Seguimiento de Clase';
+        if (btnText && !silent) btnText.textContent = 'Guardar Seguimiento de Clase';
         if (attachmentError) {
           if (errPregBox) {
             const errSpan = errPregBox.querySelector('span');
             if (errSpan) errSpan.textContent = attachmentError;
             errPregBox.classList.remove('hidden');
           }
-          if (typeof window.showToast === 'function') {
+          if (!silent && typeof window.showToast === 'function') {
             window.showToast(`⚠️ Seguimiento guardado, pero ${attachmentError}`);
           }
-          return;
+          return dto;
         }
-        if (typeof window.showToast === 'function') {
+        if (!silent && typeof window.showToast === 'function') {
           window.showToast(`✓ Seguimiento de clase guardado exitosamente (Score: +${state.cumplimientoScore.toFixed(1)})`);
         }
+        return dto;
       })
       .catch(err => {
-        if (btnText) btnText.textContent = 'Guardar Seguimiento de Clase';
-        if (typeof window.showToast === 'function') {
+        if (btnText && !silent) btnText.textContent = 'Guardar Seguimiento de Clase';
+        if (!silent && typeof window.showToast === 'function') {
           window.showToast(`⚠️ Error al guardar seguimiento en servidor (${err?.message || 'sin conexión'}); respaldo local conservado.`);
         }
+        throw err;
       });
   };
 
