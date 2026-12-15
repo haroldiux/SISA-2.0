@@ -1705,44 +1705,28 @@
                   </div>
                 </div>
 
-                <!-- PAC PRÁCTICO: MODELO METODOLÓGICO EN 4 FASES INSTITUCIONALES (Task 5.2) -->
+                <!-- PAC PRÁCTICO: 7. MODELO METODOLÓGICO (Excel Oficial) -->
                 <div id="pac-sec-practico-metodologia" class="bg-white dark:bg-slate-900 p-6 rounded-xl border border-teal-200 dark:border-teal-800/60 shadow-sm space-y-4 hidden">
                   <div class="flex items-center justify-between">
                     <div class="form-section-title text-[#1F9FAD] dark:text-[#6CCBD5]">
                       <i data-lucide="git-merge" class="w-4 h-4"></i>
-                      <span>PAC Práctico • Modelo Metodológico en 4 Fases Institucionales</span>
+                      <span>PAC Práctico • 7. Modelo Metodológico</span>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-200 dark:border-teal-700">Normativa UNITEPC</span>
                   </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
-                      <div class="flex items-center gap-2 font-bold text-teal-800 dark:text-teal-300">
-                        <span class="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center text-[10px]">1</span>
-                        <span>Fase 1: Preparación (Inducción previa)</span>
-                      </div>
-                      <textarea id="pac-prac-fase1-prep" rows="2" placeholder="Organización previa, verificación de EPP, inducción teórica de la guía de práctica..." class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                    </div>
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
-                      <div class="flex items-center gap-2 font-bold text-blue-800 dark:text-blue-300">
-                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">2</span>
-                        <span>Fase 2: Ejecución Guiada (Demostración docente)</span>
-                      </div>
-                      <textarea id="pac-prac-fase2-guiada" rows="2" placeholder="Modelado docente, demostración práctica de técnicas y procedimientos paso a paso..." class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                    </div>
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
-                      <div class="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
-                        <span class="w-5 h-5 rounded-full bg-amber-600 text-white flex items-center justify-center text-[10px]">3</span>
-                        <span>Fase 3: Ejecución Autónoma (Práctica del estudiante)</span>
-                      </div>
-                      <textarea id="pac-prac-fase3-autonoma" rows="2" placeholder="Manipulación directa por los estudiantes, experimentación, resolución de casos prácticos..." class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                    </div>
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
-                      <div class="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300">
-                        <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px]">4</span>
-                        <span>Fase 4: Cierre (Evaluación y retroalimentación)</span>
-                      </div>
-                      <textarea id="pac-prac-fase4-cierre" rows="2" placeholder="Evaluación del producto o procedimiento, retroalimentación, registro de resultados, orden y limpieza..." class="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"></textarea>
-                    </div>
+                  <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                      <thead class="bg-teal-50/70 dark:bg-teal-950/40 text-teal-950 dark:text-teal-200 font-bold uppercase text-[10px] tracking-wider border-b border-teal-200 dark:border-teal-800">
+                        <tr>
+                          <th class="py-2.5 px-3 w-44">Fase común</th>
+                          <th class="py-2.5 px-3">Finalidad</th>
+                          <th class="py-2.5 px-3">Actuación del docente</th>
+                          <th class="py-2.5 px-3">Actuación del estudiante</th>
+                        </tr>
+                      </thead>
+                      <tbody id="pac-prac-modelo-metodologico-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 
@@ -1777,24 +1761,30 @@
                   </div>
                 </div>
 
-                <!-- PAC PRÁCTICO: 9.- EVALUACIÓN DE LAS ACTIVIDADES (Task 5.2 / Excel Oficial) -->
+                <!-- PAC PRÁCTICO: 9.- EVALUACIÓN DE LAS ACTIVIDADES (Excel Oficial) -->
                 <div id="pac-sec-practico-evaluacion" class="bg-white dark:bg-slate-900 p-6 rounded-xl border border-teal-200 dark:border-teal-800/60 shadow-sm space-y-4 hidden">
                   <div class="flex items-center justify-between">
                     <div class="form-section-title text-[#1F9FAD] dark:text-[#6CCBD5]">
                       <i data-lucide="check-square" class="w-4 h-4"></i>
-                      <span>PAC Práctico • 9.- Evaluación de las Actividades</span>
+                      <span>PAC Práctico • 9. Evaluación de las Actividades</span>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-200 dark:border-teal-700">Rúbrica & Ponderación</span>
                   </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Criterios e Indicadores de Desempeño Práctico:</label>
-                      <textarea id="pac-prac-eval-criterios" rows="3" placeholder="Criterios e indicadores de desempeño en laboratorio o simulación..." class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed focus:bg-white dark:focus:bg-slate-900"></textarea>
-                    </div>
-                    <div>
-                      <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Instrumentos y Evidencias de Evaluación:</label>
-                      <textarea id="pac-prac-eval-instrumentos" rows="3" placeholder="Instrumentos (Rúbricas, listas de cotejo) y evidencias (informes técnicos, demostraciones)..." class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed focus:bg-white dark:focus:bg-slate-900"></textarea>
-                    </div>
+                  <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                      <thead class="bg-teal-50/70 dark:bg-teal-950/40 text-teal-950 dark:text-teal-200 font-bold uppercase text-[10px] tracking-wider border-b border-teal-200 dark:border-teal-800">
+                        <tr>
+                          <th class="py-2.5 px-3">Actividad</th>
+                          <th class="py-2.5 px-3 w-36">Tipo de evaluación</th>
+                          <th class="py-2.5 px-3">Instrumento</th>
+                          <th class="py-2.5 px-3 w-44">Momento</th>
+                          <th class="py-2.5 px-3 w-24 text-center">Ponderación</th>
+                          <th class="py-2.5 px-3 w-48">Evidencia</th>
+                        </tr>
+                      </thead>
+                      <tbody id="pac-prac-evaluacion-actividades-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 

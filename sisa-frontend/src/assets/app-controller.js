@@ -1497,15 +1497,15 @@
       targetObj.unidadCompetencia = getVal('pac-unidad-competencia');
 
       if (currentType === 'PRACTICO') {
-        targetObj.pracEscenario = getVal('pac-prac-escenario');
-        targetObj.pracBioseguridad = getVal('pac-prac-bioseguridad');
-        targetObj.pracEquipamiento = getVal('pac-prac-equipamiento');
-        targetObj.pracFase1Prep = getVal('pac-prac-fase1-prep');
-        targetObj.pracFase2Guiada = getVal('pac-prac-fase2-guiada');
-        targetObj.pracFase3Autonoma = getVal('pac-prac-fase3-autonoma');
-        targetObj.pracFase4Cierre = getVal('pac-prac-fase4-cierre');
-        targetObj.pracEvalCriterios = getVal('pac-prac-eval-criterios');
-        targetObj.pracEvalInstrumentos = getVal('pac-prac-eval-instrumentos');
+        if (document.getElementById('pac-prac-escenario')) targetObj.pracEscenario = getVal('pac-prac-escenario');
+        if (document.getElementById('pac-prac-bioseguridad')) targetObj.pracBioseguridad = getVal('pac-prac-bioseguridad');
+        if (document.getElementById('pac-prac-equipamiento')) targetObj.pracEquipamiento = getVal('pac-prac-equipamiento');
+        if (document.getElementById('pac-prac-fase1-prep')) targetObj.pracFase1Prep = getVal('pac-prac-fase1-prep');
+        if (document.getElementById('pac-prac-fase2-guiada')) targetObj.pracFase2Guiada = getVal('pac-prac-fase2-guiada');
+        if (document.getElementById('pac-prac-fase3-autonoma')) targetObj.pracFase3Autonoma = getVal('pac-prac-fase3-autonoma');
+        if (document.getElementById('pac-prac-fase4-cierre')) targetObj.pracFase4Cierre = getVal('pac-prac-fase4-cierre');
+        if (document.getElementById('pac-prac-eval-criterios')) targetObj.pracEvalCriterios = getVal('pac-prac-eval-criterios');
+        if (document.getElementById('pac-prac-eval-instrumentos')) targetObj.pracEvalInstrumentos = getVal('pac-prac-eval-instrumentos');
         targetObj.pacPracticas = window.pacPracticasList || [];
         window.activePacPracData = targetObj;
         localStorage.setItem('sisa_saved_pac_prac_' + mKey, JSON.stringify(targetObj));
@@ -7714,6 +7714,88 @@ window.populatePacDom = function(data) {
             <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(c.resultadoAprendizaje || '')}</td>
           </tr>
         `).join('');
+      }
+    }
+
+    // 7. Modelo Metodológico (tabla oficial 4 columnas en orden institucional)
+    const modeloBody = document.getElementById('pac-prac-modelo-metodologico-body');
+    if (modeloBody) {
+      const mmRaw = (data.seccionesIdentificacion && data.seccionesIdentificacion.modeloMetodologico) || data.modeloMetodologico || null;
+      const phaseOrder = (label) => {
+        const l = String(label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (l.includes('preparacion') || l.includes('fase 1')) return 1;
+        if (l.includes('guiada') || l.includes('fase 2')) return 2;
+        if (l.includes('autonoma') || l.includes('fase 3')) return 3;
+        if (l.includes('cierre') || l.includes('fase 4')) return 4;
+        return 9;
+      };
+      let mmRows = [];
+      if (Array.isArray(mmRaw)) {
+        mmRows = [...mmRaw];
+      } else if (mmRaw && typeof mmRaw === 'object') {
+        mmRows = Object.entries(mmRaw).map(([k, v]) => Object.assign({ fase: (v && v.fase) || k }, v || {}));
+      }
+      mmRows.sort((a, b) => phaseOrder(a.fase) - phaseOrder(b.fase));
+
+      if (mmRows.length === 0) {
+        const legacyFases = [
+          { fase: 'Preparación:', raw: data.pracFase1Prep || data.fase1Prep },
+          { fase: 'Ejecución guiada:', raw: data.pracFase2Guiada || data.fase2Guiada },
+          { fase: 'Ejecución autónoma:', raw: data.pracFase3Autonoma || data.fase3Autonoma },
+          { fase: 'Cierre:', raw: data.pracFase4Cierre || data.fase4Cierre }
+        ].filter(x => x.raw && String(x.raw).trim());
+        mmRows = legacyFases.map(item => {
+          const parts = String(item.raw).split('|').map(s => s.trim());
+          const docPart = parts.find(p => /^Docente:/i.test(p)) || '';
+          const estPart = parts.find(p => /^Estudiante:/i.test(p)) || '';
+          const finPart = parts.find(p => !/^Docente:/i.test(p) && !/^Estudiante:/i.test(p)) || '';
+          return {
+            fase: item.fase,
+            finalidad: finPart,
+            actuacionDocente: docPart.replace(/^Docente:\s*/i, ''),
+            actuacionEstudiante: estPart.replace(/^Estudiante:\s*/i, '')
+          };
+        });
+      }
+
+      if (mmRows.length === 0) {
+        modeloBody.innerHTML = '<tr><td colspan="4" class="p-3 text-center text-xs text-slate-400">Sin fases metodológicas registradas.</td></tr>';
+      } else {
+        modeloBody.innerHTML = mmRows.map(m => `
+          <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
+            <td class="p-2.5 text-xs font-bold text-teal-800 dark:text-teal-300 align-top whitespace-nowrap">${escapeHtml(String(m.fase || '').replace(/:$/, ''))}</td>
+            <td class="p-2.5 text-xs text-slate-800 dark:text-slate-200 align-top">${escapeHtml(m.finalidad || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(m.actuacionDocente || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(m.actuacionEstudiante || '')}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // 9. Evaluación de las Actividades (tabla oficial 6 columnas)
+    const evalBody = document.getElementById('pac-prac-evaluacion-actividades-body');
+    if (evalBody) {
+      const rows9 = (data.seccionesIdentificacion && Array.isArray(data.seccionesIdentificacion.evaluacionActividades))
+        ? data.seccionesIdentificacion.evaluacionActividades
+        : (Array.isArray(data.evaluacionActividades) ? data.evaluacionActividades : []);
+      if (rows9.length === 0) {
+        evalBody.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-xs text-slate-400">Sin actividades de evaluación registradas.</td></tr>';
+      } else {
+        evalBody.innerHTML = rows9.map(ev => {
+          const isSum = String(ev.tipo || '').toLowerCase().includes('sumativ');
+          const tipoCls = isSum
+            ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+            : 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border-teal-200 dark:border-teal-800';
+          return `
+          <tr class="hover:bg-teal-50/30 dark:hover:bg-teal-950/20">
+            <td class="p-2.5 text-xs font-semibold text-slate-900 dark:text-white align-top">${escapeHtml(ev.actividad || '')}</td>
+            <td class="p-2.5 align-top"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${tipoCls}">${escapeHtml(ev.tipo || '')}</span></td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(ev.instrumento || '')}</td>
+            <td class="p-2.5 text-xs text-slate-700 dark:text-slate-300 align-top">${escapeHtml(ev.momento || '')}</td>
+            <td class="p-2.5 text-xs font-mono font-bold text-center text-slate-900 dark:text-white align-top">${escapeHtml(String(ev.ponderacion || '-'))}</td>
+            <td class="p-2.5 text-xs font-medium text-teal-700 dark:text-teal-300 align-top">${escapeHtml(ev.evidencia || '')}</td>
+          </tr>`;
+        }).join('');
       }
     }
   }
