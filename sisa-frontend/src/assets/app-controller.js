@@ -2147,6 +2147,8 @@
         const sec6Desarrollo = document.getElementById('plan-sec-6-desarrollo');
         const secNotas = document.getElementById('plan-sec-7-notas');
 
+        const teoResBlock = document.getElementById('plan-teorico-resultados-block');
+        const teoSabBlock = document.getElementById('plan-teorico-saberes-block');
         const procContainer = document.getElementById('plan-procedimental-container');
         const saberesGrid = document.getElementById('plan-saberes-grid');
         const saberesTitle = document.getElementById('plan-saberes-title');
@@ -2156,6 +2158,8 @@
 
         if (currentType === 'TEORICO') {
           // Show theoretical sequence, hide practical fields & omit Saber Procedimental cleanly
+          if (teoResBlock) teoResBlock.classList.remove('hidden');
+          if (teoSabBlock) teoSabBlock.classList.remove('hidden');
           if (planTeoricoFields) planTeoricoFields.classList.remove('hidden');
           if (secStandard) secStandard.classList.remove('hidden');
           if (secPractica) secPractica.classList.add('hidden');
@@ -2180,7 +2184,9 @@
           }
           if (procBadge) procBadge.classList.remove('hidden');
         } else {
-          // Show 7-section practical fields, hide theoretical sequence
+          // Show 7-section practical fields, hide theoretical sequence & duplicate Teórico-only top blocks
+          if (teoResBlock) teoResBlock.classList.add('hidden');
+          if (teoSabBlock) teoSabBlock.classList.add('hidden');
           if (planTeoricoFields) planTeoricoFields.classList.add('hidden');
           if (secStandard) secStandard.classList.add('hidden');
           if (secPractica) secPractica.classList.remove('hidden');

@@ -242,7 +242,6 @@ public class PlanesClaseExcelParser {
                 String eq = firstNonEmpty(colD, colC, extractAfterColon(colB));
                 if (!eq.isEmpty()) {
                     plan.setEquipo(eq);
-                    plan.setEquipamiento(appendUnique(plan.getEquipamiento(), eq, "\n"));
                     plan.setRecursosEnsenanza(appendUnique(plan.getRecursosEnsenanza(), eq, "\n"));
                 }
             }
