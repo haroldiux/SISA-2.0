@@ -19927,16 +19927,44 @@ document.addEventListener('change', (e) => {
       return planList[Math.max(0, (ses.number || 1) - 1) % planList.length];
     };
 
-    const matchedPlan = resolveMatchedPlanForSeguimiento();
+    const examCheckText = `${temaOficial || ''} ${(ses && ses.tema) || ''}`;
+    const isExamSession = /\b(primer|1er|1º|segundo|2do|2º|tercer|3er)?\s*parcial\b|\bexamen(?:es)?\b|\bsegunda\s+instancia\b|\bevaluaci[oó]n\s+(final|parcial|diagn[oó]stica|pr[aá]ctica|sumativa)\b|\brecuperatorio\b|\bcierre\s+de\s+gesti[oó]n\b/i.test(examCheckText);
+    const isSegundaInstancia = /\bsegunda\s+instancia\b|\bcierre\s+de\s+gesti[oó]n\b/i.test(examCheckText);
+
+    const matchedPlan = isExamSession ? null : resolveMatchedPlanForSeguimiento();
     const elPlanBadge = document.getElementById('seg-plan-clase-source-badge');
     const elSaberesBox = document.getElementById('seg-checklist-saberes');
     const elInstrumentosBox = document.getElementById('seg-checklist-instrumentos');
     const elRecursosBox = document.getElementById('seg-recursos-container');
+    const elLblSaberes = document.getElementById('seg-lbl-saberes');
+    const elLblSecuencia = document.getElementById('seg-lbl-secuencia');
+    const elLblInstrumentos = document.getElementById('seg-lbl-instrumentos');
+    const elTemaFinalizadoCard = document.getElementById('seg-tema-finalizado-card');
+
+    if (elLblSaberes) {
+      elLblSaberes.textContent = isExamSession ? '1. Actividades de la evaluación (PAC)' : '1. Saberes / Contenidos planificados';
+    }
+    if (elLblSecuencia) {
+      elLblSecuencia.textContent = isExamSession ? '2. Control operativo de la evaluación' : '2. Secuencia didáctica (5 momentos oficiales)';
+    }
+    if (elLblInstrumentos) {
+      elLblInstrumentos.textContent = isExamSession ? '3. Instrumentos y recursos de evaluación' : '3. Instrumentos, evidencias y recursos previstos';
+    }
+    if (elTemaFinalizadoCard) {
+      elTemaFinalizadoCard.classList.toggle('hidden', Boolean(isExamSession));
+    }
 
     if (elPlanBadge) {
-      elPlanBadge.textContent = ses.esReposicion
-        ? (`Reposición · Sesión ${ses.sesionOrigenNumero || ses.number || 1}`)
-        : (matchedPlan ? ('Plan de Clase · ' + (matchedPlan.nombreHoja || 'Vinculado')) : 'Referencia PAC');
+      if (ses.esReposicion) {
+        elPlanBadge.textContent = `Reposición · Sesión ${ses.sesionOrigenNumero || ses.number || 1}`;
+        elPlanBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]';
+      } else if (isExamSession) {
+        elPlanBadge.textContent = isSegundaInstancia ? 'Evaluación · Segunda Instancia (PAC)' : 'Sesión de Evaluación (PAC)';
+        elPlanBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-warning-soft)] text-[var(--sp-warning)]';
+      } else {
+        elPlanBadge.textContent = matchedPlan ? ('Plan de Clase · ' + (matchedPlan.nombreHoja || 'Vinculado')) : 'Referencia PAC';
+        elPlanBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sp-purple-soft)] text-[var(--sp-purple-dark)]';
+      }
     }
 
     const extractCleanText = (val) => {
@@ -19951,10 +19979,12 @@ document.addEventListener('change', (e) => {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const parseChecklistLines = (rawVal, category, splitCommas = false) => {
+    const parseChecklistLines = (rawVal, category, splitCommas = false, splitInlineDashes = false) => {
       const clean = extractCleanText(rawVal);
       if (!clean) return [];
-      const splitter = splitCommas ? /[\r\n;]+|,(?=\s*[^0-9])/ : /[\r\n]+/;
+      const splitter = splitInlineDashes
+        ? /[\r\n;]+|\s+-\s+/
+        : (splitCommas ? /[\r\n;]+|,(?=\s*[^0-9])/ : /[\r\n]+/);
       const out = [];
       const seen = new Set();
       clean.split(splitter).forEach(part => {
@@ -19995,6 +20025,15 @@ document.addEventListener('change', (e) => {
     let saberesItems = [];
     if (ses.esReposicion && Array.isArray(ses.saberesPlanificadosOverride) && ses.saberesPlanificadosOverride.length > 0) {
       saberesItems = parseStoredChecklistItems(ses.saberesPlanificadosOverride, 'Pendiente');
+    } else if (isExamSession) {
+      saberesItems = [
+        ...parseChecklistLines(saberConceptual, 'Evaluación', false, true),
+        ...parseChecklistLines(saberProcedimental, 'Evaluación', false, true),
+        ...parseChecklistLines(criterioDesempeno, 'Criterio', false, true)
+      ];
+      if (saberesItems.length === 0 && extractCleanText(temaOficial)) {
+        saberesItems = parseChecklistLines(temaOficial, 'Evaluación', false, true);
+      }
     } else if (isPractica) {
       saberesItems = [
         ...parseChecklistLines(matchedPlan && matchedPlan.objetivoAprendizaje, 'Objetivo'),
@@ -20015,6 +20054,8 @@ document.addEventListener('change', (e) => {
       'Actitudinal': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
       'Objetivo': 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
       'Evidencia': 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+      'Evaluación': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+      'Criterio': 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
       'Pendiente': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
     };
 
@@ -20079,15 +20120,33 @@ document.addEventListener('change', (e) => {
       if (tEl) tEl.textContent = `${labelBase} (${durNum}')`;
       if (dEl) dEl.textContent = String(descText || '—').replace(/\n--- Complemento del docente ---\n/g, ' · ');
     };
-    setMomentDetail('seg-sec-intro', 'Introducción', 10, mIntroPlan && mIntroPlan.duracionMin, introDesc);
-    setMomentDetail('seg-sec-resultados', 'Resultados', 5, mResPlan && mResPlan.duracionMin, resDesc);
-    setMomentDetail('seg-sec-contenidos', 'Contenidos', 10, mContPlan && mContPlan.duracionMin, contDesc);
-    setMomentDetail('seg-sec-cuerpo', 'Cuerpo', 50, mDesPlan && mDesPlan.duracionMin, cuerpoDesc);
-    setMomentDetail('seg-sec-cierre', 'Conclusión', 15, mCiePlan && mCiePlan.duracionMin, cierreDesc);
+    if (isExamSession) {
+      setMomentDetail('seg-sec-intro', 'Asistencia y habilitación', 10, 10, 'Control de asistencia, verificación de identidad y nómina de estudiantes habilitados.');
+      setMomentDetail('seg-sec-resultados', 'Instrucciones y criterios', 5, 5, 'Socialización de consignas, modalidad, tiempo y criterios de evaluación.');
+      setMomentDetail('seg-sec-contenidos', 'Aplicación de la prueba', 50, 50, 'Entrega/habilitación del examen y supervisión directa durante el desarrollo.');
+      setMomentDetail('seg-sec-cuerpo', 'Recepción y registro', 15, 15, 'Recolección de pruebas o evidencias entregadas y control de entrega completa.');
+      setMomentDetail('seg-sec-cierre', 'Cierre y actas', 10, 10, isSegundaInstancia
+        ? 'Consolidación final de calificaciones, registro en actas e informe final de la asignatura.'
+        : 'Retroalimentación general, cierre de sesión y registro en acta de calificaciones.');
+    } else {
+      setMomentDetail('seg-sec-intro', 'Introducción', 10, mIntroPlan && mIntroPlan.duracionMin, introDesc);
+      setMomentDetail('seg-sec-resultados', 'Resultados', 5, mResPlan && mResPlan.duracionMin, resDesc);
+      setMomentDetail('seg-sec-contenidos', 'Contenidos', 10, mContPlan && mContPlan.duracionMin, contDesc);
+      setMomentDetail('seg-sec-cuerpo', 'Cuerpo', 50, mDesPlan && mDesPlan.duracionMin, cuerpoDesc);
+      setMomentDetail('seg-sec-cierre', 'Conclusión', 15, mCiePlan && mCiePlan.duracionMin, cierreDesc);
+    }
 
     let instrumentosItems = [];
     if (ses.esReposicion && Array.isArray(ses.instrumentosPlanificadosOverride) && ses.instrumentosPlanificadosOverride.length > 0) {
       instrumentosItems = parseStoredChecklistItems(ses.instrumentosPlanificadosOverride, 'Instrumento');
+    } else if (isExamSession) {
+      instrumentosItems = [
+        ...parseChecklistLines(instrumentoEvaluacion, 'Instrumento', true),
+        ...parseChecklistLines(evidencias, 'Evidencia', true)
+      ];
+      if (instrumentosItems.length === 0) {
+        instrumentosItems = [{ category: 'Instrumento', text: 'Prueba de evaluación / Rúbrica', key: 'Instrumento: Prueba de evaluación / Rúbrica' }];
+      }
     } else {
       instrumentosItems = [
         ...parseChecklistLines((matchedPlan && matchedPlan.evaluacionFormativaInstrumento) || instrumentoEvaluacion, 'Instrumento'),
@@ -20114,6 +20173,8 @@ document.addEventListener('change', (e) => {
     let recursosItems = [];
     if (ses.esReposicion && Array.isArray(ses.recursosPlanificadosOverride) && ses.recursosPlanificadosOverride.length > 0) {
       recursosItems = ses.recursosPlanificadosOverride.map(r => String(r || '').trim()).filter(Boolean);
+    } else if (isExamSession) {
+      recursosItems = ['Prueba / Consigna oficial', 'Lista de habilitados y asistencia', 'Rúbrica / Clave de corrección'];
     } else {
       const rawRecText = extractCleanText(matchedPlan && (matchedPlan.recursosEnsenanza || matchedPlan.equipamiento || matchedPlan.equipos));
       if (rawRecText) {
@@ -20173,7 +20234,7 @@ document.addEventListener('change', (e) => {
     state.comision = ses.comision || 'TA-01';
     state.temaOficial = temaOficial;
     state.temaEjecutado = temaOficial;
-    state.autoDetectedUnitEnd = isLastSessionOfUnit;
+    state.autoDetectedUnitEnd = !isExamSession && isLastSessionOfUnit;
     state.pendingPreguntasFile = null;
     state.removePreguntasFilePending = false;
     state.saberesPlanificados = saberesItems.map(i => i.key);
@@ -20196,7 +20257,7 @@ document.addEventListener('change', (e) => {
 
     const detectorEl = document.getElementById('seg-tema-finalizado-detector');
     if (detectorEl) {
-      detectorEl.classList.toggle('hidden', !isLastSessionOfUnit || Boolean(ses.esReposicion));
+      detectorEl.classList.toggle('hidden', !isLastSessionOfUnit || Boolean(ses.esReposicion) || Boolean(isExamSession));
     }
 
     const cacheKey = `sisa_seguimiento_${materiaKey}_${ses.fecha}_${ses.tipoClase}_${ses.comision}`;
@@ -20305,7 +20366,7 @@ document.addEventListener('change', (e) => {
       const obsInput = document.getElementById('seg-observaciones-input');
       if (obsInput) obsInput.value = data.observacionesDocente || '';
 
-      state.temaFinalizado = Boolean(data.temaFinalizado);
+      state.temaFinalizado = isExamSession ? false : Boolean(data.temaFinalizado);
       state.unidadFinalizada = data.unidadFinalizada || '';
       state.preguntasTexto = data.preguntasTexto || '';
       state.preguntasArchivoNombre = data.preguntasArchivoNombre || null;
