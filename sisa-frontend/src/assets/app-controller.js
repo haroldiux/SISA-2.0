@@ -777,7 +777,7 @@
           }
         } else {
           if (typeof window.clearAdminDocenteWorkspaceUi === 'function') {
-            window.clearAdminDocenteWorkspaceUi('Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.');
+            window.clearAdminDocenteWorkspaceUi('Para inspeccionar la carpeta de un docente, abrila desde Seguimiento Curricular.');
           }
           if (!window.__API_DOCENTES__ || window.__API_DOCENTES__.length === 0) {
             if (typeof window.loadDocentesFromApi === 'function') {
@@ -8413,7 +8413,7 @@ document.addEventListener('change', (e) => {
   window.__ACTIVE_DOCENTE__ = null;
 
   window.clearAdminDocenteWorkspaceUi = function(msg) {
-    const emptyMsg = msg || 'Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.';
+    const emptyMsg = msg || 'Para inspeccionar la carpeta de un docente, abrila desde Seguimiento Curricular.';
     window.__ACTIVE_DOCENTE__ = null;
     if (typeof materiasData !== 'undefined' && materiasData) {
       Object.keys(materiasData).forEach(k => delete materiasData[k]);
@@ -8433,14 +8433,43 @@ document.addEventListener('change', (e) => {
     if (carpetaContext) carpetaContext.classList.add('hidden');
     const cardsGrid = document.getElementById('doc-materia-cards-grid');
     if (cardsGrid) {
-      cardsGrid.innerHTML = `<div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400 font-semibold">${emptyMsg}</div>`;
+      cardsGrid.innerHTML = `
+        <div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center space-y-3">
+          <p class="text-xs text-slate-600 dark:text-slate-300 font-semibold">${emptyMsg}</p>
+          <button type="button" onclick="window.switchView('view2')" class="px-3.5 py-2 rounded-xl bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+            <span>Ir a Seguimiento Curricular</span>
+          </button>
+        </div>
+      `;
     }
-    const bannerTitle = document.getElementById('banner-materia-title');
-    if (bannerTitle) bannerTitle.textContent = emptyMsg;
-    const bannerCarrera = document.getElementById('banner-carrera-tag');
-    if (bannerCarrera) bannerCarrera.textContent = 'SIN DOCENTE SELECCIONADO';
-    const bannerGrupo = document.getElementById('banner-grupo-tag');
-    if (bannerGrupo) bannerGrupo.textContent = 'Seleccioná un docente para inspeccionar su carpeta';
+    ['subject-banner-container', 'view1-carrera-context-bar', 'materia-schedules-breakdown', 'teacher-observation-banner', 'view1-tabs-container'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+    const setEmpty = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    const setHtmlEmpty = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = val;
+    };
+    setEmpty('docente-carrera-crumb', '');
+    setEmpty('docente-breadcrumb', '');
+    setEmpty('banner-materia-title', emptyMsg);
+    setEmpty('banner-carrera-tag', 'SIN CARPETA ACTIVA');
+    setEmpty('banner-grupo-tag', '');
+    setHtmlEmpty('banner-materia-meta', '');
+    setEmpty('schedules-breakdown-count', '0 bloques');
+    setHtmlEmpty('schedules-breakdown-grid', '');
+    setHtmlEmpty('asistencia-roster-container', '');
+    setHtmlEmpty('asistencia-sesion-select', '');
+    if (typeof currentAttendanceSession !== 'undefined' && currentAttendanceSession) {
+      currentAttendanceSession.estudiantes = {};
+      currentAttendanceSession.tema = '';
+      currentAttendanceSession.esReposicion = false;
+      currentAttendanceSession.sesionOrigenNumero = null;
+    }
   };
 
   window.loadDocentesFromApi = async function(autoSelectFirst = true) {
@@ -8529,7 +8558,7 @@ document.addEventListener('change', (e) => {
               cc.classList.remove('hidden');
             }
           } else {
-            renderEmptyDocenteWorkspace('Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.');
+            renderEmptyDocenteWorkspace('Para inspeccionar la carpeta de un docente, abrila desde Seguimiento Curricular.');
           }
         });
       }
@@ -8552,7 +8581,7 @@ document.addEventListener('change', (e) => {
         renderEmptyDocenteWorkspace(
           sortedDocentes.length === 0
             ? 'Sin docentes o materias sincronizadas desde SEA para esta sede.'
-            : 'Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.'
+            : 'Para inspeccionar la carpeta de un docente, abrila desde Seguimiento Curricular.'
         );
       }
     } catch (err) {
@@ -8634,6 +8663,10 @@ document.addEventListener('change', (e) => {
           document.querySelectorAll('.docente-ci-label').forEach(el => { el.textContent = cached.docente.ci; });
           window.syncDocenteSelectorWithCi(cleanCi, cached.docente.nombreCompleto);
           window.renderDynamicSidebarForDocente(cached.docente, cached.courses || [], cached.groups, preferredCourseCode);
+          ['subject-banner-container', 'materia-schedules-breakdown', 'view1-tabs-container'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+          });
         }
       } catch (e) {}
     }
@@ -8703,6 +8736,10 @@ document.addEventListener('change', (e) => {
       }
 
       window.renderDynamicSidebarForDocente(docente, courses, activeGroups, preferredCourseCode);
+      ['subject-banner-container', 'materia-schedules-breakdown', 'view1-tabs-container'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+      });
 
       if (!silent && typeof window.showToast === 'function') {
         window.showToast(`👨‍🏫 Sesión Docente SEA: ${docente.nombreCompleto} (${docente.ci})`);

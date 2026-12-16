@@ -581,8 +581,8 @@
 
           <div data-roles="ROLE_DOCENTE,ROLE_DIR_CARRERA,ROLE_DIR_ACADEMICA,ROLE_VICERRECTOR_SEDE,ROLE_VICERRECTOR_NACIONAL,ROLE_ADMIN" class="sidebar-label-wrap px-3 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--sp-ink-4)]">Gestión Académica</div>
 
-          <!-- 2. Carpeta Docente (Docente, Dir Carrera, Admin) -->
-          <button onclick="window.switchView('view1')" id="nav-item-view1" data-roles="ROLE_DOCENTE,ROLE_ADMIN" class="global-nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] transition-all">
+          <!-- 2. Carpeta Docente (Docente; Admin y Directores ingresan desde Seguimiento Curricular) -->
+          <button onclick="window.switchView('view1')" id="nav-item-view1" data-roles="ROLE_DOCENTE" class="global-nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[var(--sp-ink-2)] hover:bg-[var(--sp-surface-hover)] transition-all">
             <i data-lucide="folder-kanban" class="w-4 h-4 flex-shrink-0"></i>
             <span class="sidebar-item-label truncate">Carpeta Docente</span>
           </button>
@@ -992,11 +992,11 @@
                   Gestión <span id="dash-admin-gestion-badge" class="ml-1 text-[var(--sp-ink)]">--</span>
                 </span>
 
-                <button data-roles="ROLE_DIR_CARRERA,ROLE_DIR_ACADEMICA,ROLE_VICERRECTOR_SEDE,ROLE_VICERRECTOR_NACIONAL" onclick="window.switchView('view2')" class="px-4 py-2 rounded-xl bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer">
+                <button data-roles="ROLE_DIR_CARRERA,ROLE_DIR_ACADEMICA,ROLE_VICERRECTOR_SEDE,ROLE_VICERRECTOR_NACIONAL,ROLE_ADMIN" onclick="window.switchView('view2')" class="px-4 py-2 rounded-xl bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer">
                   <i data-lucide="clipboard-check" class="w-4 h-4"></i>
                   <span>Ir a Seguimiento Curricular</span>
                 </button>
-                <button data-roles="ROLE_DOCENTE,ROLE_ADMIN" onclick="window.switchView('view1')" class="px-4 py-2 rounded-xl bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer">
+                <button data-roles="ROLE_DOCENTE" onclick="window.switchView('view1')" class="px-4 py-2 rounded-xl bg-[var(--sp-purple)] hover:bg-[var(--sp-purple-dark)] text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer">
                   <i data-lucide="folder-kanban" class="w-4 h-4"></i>
                   <span>Ir a Carpeta Docente</span>
                 </button>
@@ -1110,7 +1110,7 @@
                   <span class="text-[10px] uppercase font-medium tracking-wider text-[var(--sp-ink-4)]">Módulos habilitados</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
-                  <button onclick="window.switchView('view1')" data-roles="ROLE_DOCENTE,ROLE_ADMIN" class="p-3.5 rounded-xl bg-[var(--sp-surface-2)] hover:bg-[var(--sp-purple-soft)] border border-[var(--sp-border)] hover:border-[var(--sp-purple)]/30 text-left transition-colors group cursor-pointer">
+                  <button onclick="window.switchView('view1')" data-roles="ROLE_DOCENTE" class="p-3.5 rounded-xl bg-[var(--sp-surface-2)] hover:bg-[var(--sp-purple-soft)] border border-[var(--sp-border)] hover:border-[var(--sp-purple)]/30 text-left transition-colors group cursor-pointer">
                     <i data-lucide="folder-kanban" class="w-4 h-4 text-[var(--sp-purple)] mb-1.5"></i>
                     <div class="text-xs font-semibold text-[var(--sp-ink)] group-hover:text-[var(--sp-purple-dark)]">Carpeta Docente</div>
                     <div class="text-[11px] text-[var(--sp-ink-3)] mt-0.5">Planificación y 5 documentos</div>
@@ -1325,7 +1325,7 @@
             </div>
 
             <!-- THE 5 CLEAN TABS CONTAINER -->
-            <div class="bg-[var(--sp-surface)] rounded-xl border border-[var(--sp-border)] overflow-hidden">
+            <div id="view1-tabs-container" class="bg-[var(--sp-surface)] rounded-xl border border-[var(--sp-border)] overflow-hidden">
               
               <!-- Tab Navigation Bar -->
               <div class="px-5 py-2.5 border-b border-[var(--sp-border)] flex flex-wrap items-center justify-between gap-3 bg-[var(--sp-surface)] no-print">
