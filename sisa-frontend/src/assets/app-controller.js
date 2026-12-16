@@ -10489,6 +10489,11 @@ document.addEventListener('change', (e) => {
     window.__PAC_CACHE__ = {};
     window.__LAST_APPLIED_SESSION_KEY__ = null;
     window.__ROSTER_FETCH_PROMISES__ = {};
+    window.__SISA_NAV_HISTORY__ = [];
+    window.__SISA_CURRENT_NAV__ = null;
+    if (typeof window._updateSisaBackButton === 'function') {
+      window._updateSisaBackButton();
+    }
     if (typeof _lastAttendanceInitKey !== 'undefined') _lastAttendanceInitKey = '';
     if (typeof _lastAttendanceInitAt !== 'undefined') _lastAttendanceInitAt = 0;
 
