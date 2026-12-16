@@ -738,6 +738,8 @@
         const returnBar = document.getElementById('director-supervision-return-bar');
         if (returnBar) returnBar.classList.add('hidden');
       } else {
+        const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+        const activeRole = currentUser && currentUser.role ? currentUser.role : 'ROLE_DOCENTE';
         const auditCourse = localStorage.getItem('sisa_supervision_audit_course');
         const auditCourseName = localStorage.getItem('sisa_supervision_audit_course_name');
         if (auditCourse) {
@@ -758,15 +760,29 @@
           }
         }
         const hasLoadedSubjects = typeof materiasData !== 'undefined' && materiasData && Object.keys(materiasData).length > 0;
-        if (!window.__ACTIVE_DOCENTE__ || !hasLoadedSubjects) {
-          const activeRole = currentUser && currentUser.role ? currentUser.role : 'ROLE_DOCENTE';
-          const fallbackCi = (activeRole === 'ROLE_DOCENTE' && currentUser && (currentUser.ci || currentUser.username))
-            ? String(currentUser.ci || currentUser.username).trim()
-            : (localStorage.getItem('sisa_active_docente_ci') || '');
-          if (fallbackCi && typeof window.selectDocenteFromApi === 'function') {
-            window.selectDocenteFromApi(fallbackCi, true, auditCourse);
-          } else if (typeof window.loadDocentesFromApi === 'function') {
-            window.loadDocentesFromApi();
+        const explicitDocenteCi = window.__ADMIN_EXPLICIT_DOCENTE_CI__ || null;
+        if (activeRole === 'ROLE_DOCENTE') {
+          if (!window.__ACTIVE_DOCENTE__ || !hasLoadedSubjects) {
+            const fallbackCi = (currentUser && (currentUser.ci || currentUser.username))
+              ? String(currentUser.ci || currentUser.username).trim()
+              : (localStorage.getItem('sisa_active_docente_ci') || '');
+            if (fallbackCi && typeof window.selectDocenteFromApi === 'function') {
+              window.selectDocenteFromApi(fallbackCi, true, auditCourse);
+            }
+          }
+        } else if (auditCourse || explicitDocenteCi) {
+          const targetCi = explicitDocenteCi || localStorage.getItem('sisa_active_docente_ci') || '';
+          if ((!window.__ACTIVE_DOCENTE__ || !hasLoadedSubjects) && targetCi && typeof window.selectDocenteFromApi === 'function') {
+            window.selectDocenteFromApi(targetCi, true, auditCourse);
+          }
+        } else {
+          if (typeof window.clearAdminDocenteWorkspaceUi === 'function') {
+            window.clearAdminDocenteWorkspaceUi('Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.');
+          }
+          if (!window.__API_DOCENTES__ || window.__API_DOCENTES__.length === 0) {
+            if (typeof window.loadDocentesFromApi === 'function') {
+              window.loadDocentesFromApi(false);
+            }
           }
         }
       }
@@ -793,10 +809,13 @@
         window.loadParametrosAdmin();
       }
 
-      // 5. Contextual Carpeta Docente Sidebar Menu (Only visible inside a folder / view1)
+      // 5. Contextual Carpeta Docente Sidebar Menu (Only visible when inspecting or inside a Docente folder)
       const carpetaContext = document.getElementById('global-sidebar-carpeta-context');
       if (carpetaContext) {
-        if (viewId === 'view1') {
+        const curUserCtx = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+        const curRoleCtx = (curUserCtx && curUserCtx.role) ? curUserCtx.role : 'ROLE_DOCENTE';
+        const hasLoadedDoc = Boolean(window.__ACTIVE_DOCENTE__ || (typeof materiasData !== 'undefined' && materiasData && Object.keys(materiasData).length > 0));
+        if (viewId === 'view1' && (curRoleCtx === 'ROLE_DOCENTE' || hasLoadedDoc)) {
           carpetaContext.classList.remove('hidden');
         } else {
           carpetaContext.classList.add('hidden');
@@ -8393,21 +8412,39 @@ document.addEventListener('change', (e) => {
   window.__API_DOCENTES__ = [];
   window.__ACTIVE_DOCENTE__ = null;
 
-  window.loadDocentesFromApi = async function() {
-    const renderEmptyDocenteWorkspace = (msg) => {
-      const summaryBadge = document.getElementById('docente-summary-badge');
-      if (summaryBadge) summaryBadge.textContent = '0 Materias • 0h';
-      const cardsGrid = document.getElementById('doc-materia-cards-grid');
-      if (cardsGrid) {
-        cardsGrid.innerHTML = `<div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400 font-semibold">${msg}</div>`;
-      }
-      const bannerTitle = document.getElementById('banner-materia-title');
-      if (bannerTitle) bannerTitle.textContent = msg;
-      const bannerCarrera = document.getElementById('banner-carrera-tag');
-      if (bannerCarrera) bannerCarrera.textContent = 'SIN CÁTEDRAS';
-      const bannerGrupo = document.getElementById('banner-grupo-tag');
-      if (bannerGrupo) bannerGrupo.textContent = 'Sin asignaciones activas en el periodo';
-    };
+  window.clearAdminDocenteWorkspaceUi = function(msg) {
+    const emptyMsg = msg || 'Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.';
+    window.__ACTIVE_DOCENTE__ = null;
+    if (typeof materiasData !== 'undefined' && materiasData) {
+      Object.keys(materiasData).forEach(k => delete materiasData[k]);
+    }
+    if (typeof activeMateriaKey !== 'undefined') activeMateriaKey = null;
+    window.activeMateriaKey = null;
+    if (typeof window.resetAllDocenteFormFields === 'function') {
+      window.resetAllDocenteFormFields();
+    }
+    const summaryBadge = document.getElementById('docente-summary-badge');
+    if (summaryBadge) summaryBadge.textContent = '0 Materias • 0h';
+    const sidebarSummaryHours = document.getElementById('sidebar-summary-hours');
+    if (sidebarSummaryHours) sidebarSummaryHours.textContent = '--';
+    const sidebarList = document.getElementById('sidebar-materias-list');
+    if (sidebarList) sidebarList.innerHTML = '';
+    const carpetaContext = document.getElementById('global-sidebar-carpeta-context');
+    if (carpetaContext) carpetaContext.classList.add('hidden');
+    const cardsGrid = document.getElementById('doc-materia-cards-grid');
+    if (cardsGrid) {
+      cardsGrid.innerHTML = `<div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400 font-semibold">${emptyMsg}</div>`;
+    }
+    const bannerTitle = document.getElementById('banner-materia-title');
+    if (bannerTitle) bannerTitle.textContent = emptyMsg;
+    const bannerCarrera = document.getElementById('banner-carrera-tag');
+    if (bannerCarrera) bannerCarrera.textContent = 'SIN DOCENTE SELECCIONADO';
+    const bannerGrupo = document.getElementById('banner-grupo-tag');
+    if (bannerGrupo) bannerGrupo.textContent = 'Seleccioná un docente para inspeccionar su carpeta';
+  };
+
+  window.loadDocentesFromApi = async function(autoSelectFirst = true) {
+    const renderEmptyDocenteWorkspace = (msg) => window.clearAdminDocenteWorkspaceUi(msg);
 
     try {
       const res = await fetch('/api/v1/catalogo-academico/docentes?branchOfficeId=ea4fb26e-11a9-452f-9bae-4962de2dd931');
@@ -8420,11 +8457,20 @@ document.addEventListener('change', (e) => {
         .sort((a, b) => String(a.nombreCompleto || '').localeCompare(String(b.nombreCompleto || ''), 'es'));
 
       const currentUser = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
-      let defaultCi = (currentUser && currentUser.role === 'ROLE_DOCENTE' && (currentUser.ci || currentUser.username))
-        ? (currentUser.ci || currentUser.username)
-        : localStorage.getItem('sisa_active_docente_ci');
+      const isDocenteRole = Boolean(currentUser && currentUser.role === 'ROLE_DOCENTE');
+      const savedAuditCourse = localStorage.getItem('sisa_supervision_audit_course');
+      const explicitCi = window.__ADMIN_EXPLICIT_DOCENTE_CI__ || null;
 
-      if (currentUser && currentUser.role === 'ROLE_DOCENTE' && defaultCi && !sortedDocentes.some(d => String(d.ci) === String(defaultCi))) {
+      let defaultCi = '';
+      if (isDocenteRole) {
+        defaultCi = (currentUser.ci || currentUser.username) || localStorage.getItem('sisa_active_docente_ci') || '';
+      } else if (explicitCi) {
+        defaultCi = explicitCi;
+      } else if (savedAuditCourse) {
+        defaultCi = localStorage.getItem('sisa_active_docente_ci') || '';
+      }
+
+      if (isDocenteRole && defaultCi && !sortedDocentes.some(d => String(d.ci) === String(defaultCi))) {
         sortedDocentes.unshift({
           ci: defaultCi,
           nombreCompleto: currentUser.nombreCompleto || currentUser.username
@@ -8434,6 +8480,13 @@ document.addEventListener('change', (e) => {
       const selector = document.getElementById('docente-api-selector');
       if (selector) {
         selector.innerHTML = '';
+
+        if (!isDocenteRole) {
+          const placeholderOpt = document.createElement('option');
+          placeholderOpt.value = '';
+          placeholderOpt.textContent = '— Seleccionar docente para inspeccionar —';
+          selector.appendChild(placeholderOpt);
+        }
 
         if (sortedDocentes.length === 0) {
           const opt = document.createElement('option');
@@ -8460,6 +8513,7 @@ document.addEventListener('change', (e) => {
         // Attach single clean change listener calling selectDocenteFromApi directly
         selector.addEventListener('change', function() {
           const ci = this.value;
+          window.__ADMIN_EXPLICIT_DOCENTE_CI__ = ci ? String(ci).trim() : null;
           window.__SUPERVISION_AUDIT_COURSE_CODE__ = null;
           window.__SUPERVISION_AUDIT_COURSE_NAME__ = null;
           try {
@@ -8468,25 +8522,38 @@ document.addEventListener('change', (e) => {
           } catch (e) {}
           const returnBar = document.getElementById('director-supervision-return-bar');
           if (returnBar) returnBar.classList.add('hidden');
-          if (typeof window.selectDocenteFromApi === 'function' && ci) {
+          if (ci && typeof window.selectDocenteFromApi === 'function') {
             window.selectDocenteFromApi(ci, false);
+            const cc = document.getElementById('global-sidebar-carpeta-context');
+            if (cc && localStorage.getItem('sisa_active_view_id') === 'view1') {
+              cc.classList.remove('hidden');
+            }
+          } else {
+            renderEmptyDocenteWorkspace('Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.');
           }
         });
       }
 
       const hasMatch = defaultCi && sortedDocentes.some(d => String(d.ci) === String(defaultCi));
       if (!hasMatch) {
-        defaultCi = sortedDocentes.length > 0 ? sortedDocentes[0].ci : '';
+        defaultCi = (isDocenteRole && autoSelectFirst && sortedDocentes.length > 0) ? sortedDocentes[0].ci : '';
       }
       if (defaultCi) {
         if (selector) selector.value = defaultCi;
-        const savedAuditCourse = localStorage.getItem('sisa_supervision_audit_course');
         const loadedDoc = await window.selectDocenteFromApi(defaultCi, true, savedAuditCourse);
         if (!loadedDoc || (!loadedDoc.grupos?.length && !(typeof materiasData !== 'undefined' && Object.keys(materiasData).length > 0))) {
           renderEmptyDocenteWorkspace('Sin materias asignadas para el docente seleccionado en la gestión activa.');
+        } else if (localStorage.getItem('sisa_active_view_id') === 'view1') {
+          const cc = document.getElementById('global-sidebar-carpeta-context');
+          if (cc) cc.classList.remove('hidden');
         }
       } else {
-        renderEmptyDocenteWorkspace('Sin docentes o materias sincronizadas desde SEA para esta sede.');
+        if (selector) selector.value = '';
+        renderEmptyDocenteWorkspace(
+          sortedDocentes.length === 0
+            ? 'Sin docentes o materias sincronizadas desde SEA para esta sede.'
+            : 'Seleccioná un docente en el selector superior o desde Seguimiento Curricular para inspeccionar su carpeta.'
+        );
       }
     } catch (err) {
       console.warn('Could not load docentes from API:', err);
@@ -8495,8 +8562,11 @@ document.addEventListener('change', (e) => {
   };
 
   window.handleDocenteSelectorChange = function(ci) {
-    if (typeof window.selectDocenteFromApi === 'function') {
+    window.__ADMIN_EXPLICIT_DOCENTE_CI__ = ci ? String(ci).trim() : null;
+    if (ci && typeof window.selectDocenteFromApi === 'function') {
       window.selectDocenteFromApi(ci, false);
+    } else if (typeof window.clearAdminDocenteWorkspaceUi === 'function') {
+      window.clearAdminDocenteWorkspaceUi();
     }
   };
 
@@ -10358,6 +10428,82 @@ document.addEventListener('change', (e) => {
     }
   };
 
+  window.resetUserSessionState = function(preserveAuthTokens = false) {
+    if (typeof window.cancelAutoSave === 'function') {
+      window.cancelAutoSave();
+    }
+    window._seaShellBootstrapped = false;
+    window.__ADMIN_EXPLICIT_DOCENTE_CI__ = null;
+    window.__SUPERVISION_AUDIT_COURSE_CODE__ = null;
+    window.__SUPERVISION_AUDIT_COURSE_NAME__ = null;
+    window.__ACTIVE_DOCENTE__ = null;
+    window.activePacGralData = null;
+    window.activePacPracData = null;
+    window.activePlanesTeoricoList = [];
+    window.activePlanesPracticoList = [];
+    if (typeof activePlanesList !== 'undefined') activePlanesList = [];
+    if (typeof activeAnaliticoUnidades !== 'undefined') activeAnaliticoUnidades = [];
+    if (typeof activeRosterStudents !== 'undefined') activeRosterStudents = [];
+    window.activeRosterStudents = [];
+    if (typeof courseOfficialSessions !== 'undefined') courseOfficialSessions = [];
+    window.courseOfficialSessions = [];
+    window.__ACTIVE_BASE_SESSIONS__ = [];
+    window.__ACTIVE_REPOSICIONES__ = [];
+    window.__PAC_CACHE__ = {};
+    window.__LAST_APPLIED_SESSION_KEY__ = null;
+    window.__ROSTER_FETCH_PROMISES__ = {};
+    if (typeof _lastAttendanceInitKey !== 'undefined') _lastAttendanceInitKey = '';
+    if (typeof _lastAttendanceInitAt !== 'undefined') _lastAttendanceInitAt = 0;
+
+    if (typeof materiasData !== 'undefined' && materiasData) {
+      Object.keys(materiasData).forEach(k => delete materiasData[k]);
+    }
+    if (typeof activeMateriaKey !== 'undefined') activeMateriaKey = null;
+    window.activeMateriaKey = null;
+
+    try {
+      const exactKeys = [
+        'sisa_active_docente_ci',
+        'sisa_active_materia_key',
+        'sisa_active_view_id',
+        'sisa_active_doc_tab',
+        'sisa_supervision_audit_course',
+        'sisa_supervision_audit_course_name',
+        'sisa_user'
+      ];
+      if (!preserveAuthTokens) {
+        exactKeys.push('scu_access_token', 'scu_refresh_token', 'scu_user_info', 'sisa_active_role', 'sisa_user_role');
+      }
+      exactKeys.forEach(k => localStorage.removeItem(k));
+
+      const dynamicPrefixes = [
+        'sisa_saved_',
+        'sisa_roster_',
+        'sisa_seguimiento_',
+        'sisa_attendance_',
+        'sisa_docente_'
+      ];
+      Object.keys(localStorage).forEach(k => {
+        if (dynamicPrefixes.some(p => k.startsWith(p))) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch (e) {}
+
+    if (typeof window.clearAdminDocenteWorkspaceUi === 'function') {
+      window.clearAdminDocenteWorkspaceUi();
+    } else {
+      const carpetaContext = document.getElementById('global-sidebar-carpeta-context');
+      if (carpetaContext) carpetaContext.classList.add('hidden');
+      const sidebarList = document.getElementById('sidebar-materias-list');
+      if (sidebarList) sidebarList.innerHTML = '';
+      const cardsGrid = document.getElementById('doc-materia-cards-grid');
+      if (cardsGrid) cardsGrid.innerHTML = '';
+      const sidebarHours = document.getElementById('sidebar-summary-hours');
+      if (sidebarHours) sidebarHours.textContent = '--';
+    }
+  };
+
   window.getAuthToken = function() {
     return localStorage.getItem('scu_access_token') || null;
   };
@@ -10367,6 +10513,12 @@ document.addEventListener('change', (e) => {
       localStorage.setItem('scu_access_token', token);
     }
     if (user) {
+      let prevUser = null;
+      try {
+        const rawPrev = localStorage.getItem('scu_user_info');
+        if (rawPrev) prevUser = JSON.parse(rawPrev);
+      } catch (e) {}
+
       const roles = (Array.isArray(user.roles) && user.roles.length > 0)
         ? [...new Set(user.roles)]
         : (user.role ? [user.role] : ['ROLE_DOCENTE']);
@@ -10376,6 +10528,23 @@ document.addEventListener('change', (e) => {
         ? savedActiveRole
         : (user.role || roles[0]);
       user.role = effectiveRole;
+
+      const userChanged = Boolean(
+        prevUser && (
+          String(prevUser.username || '') !== String(user.username || '')
+          || String(prevUser.ci || '') !== String(user.ci || '')
+          || String(prevUser.role || '') !== String(effectiveRole || '')
+        )
+      );
+      const nonDocenteHasStaleDocente = (effectiveRole !== 'ROLE_DOCENTE') && Boolean(
+        window.__ACTIVE_DOCENTE__
+        || (typeof materiasData !== 'undefined' && materiasData && Object.keys(materiasData).length > 0)
+        || (localStorage.getItem('sisa_active_docente_ci') && !localStorage.getItem('sisa_supervision_audit_course'))
+      );
+
+      if (userChanged || nonDocenteHasStaleDocente) {
+        window.resetUserSessionState(true);
+      }
 
       localStorage.setItem('scu_user_info', JSON.stringify(user));
       localStorage.setItem('sisa_user_role', effectiveRole);
@@ -10394,25 +10563,11 @@ document.addEventListener('change', (e) => {
   };
 
   window.logoutUser = function() {
-    if (typeof window.cancelAutoSave === 'function') {
-      window.cancelAutoSave();
-    }
-    window._seaShellBootstrapped = false;
     window._initialAuthChecked = false;
-    window.__SUPERVISION_AUDIT_COURSE_CODE__ = null;
-    window.__SUPERVISION_AUDIT_COURSE_NAME__ = null;
+    window.resetUserSessionState(false);
     try {
-      localStorage.removeItem('sisa_supervision_audit_course');
-      localStorage.removeItem('sisa_supervision_audit_course_name');
-      localStorage.removeItem('sisa_active_view_id');
-      localStorage.removeItem('sisa_active_doc_tab');
-      localStorage.removeItem('sisa_active_role');
-      localStorage.removeItem('sisa_user_role');
       document.documentElement.classList.remove('sisa-authenticated');
     } catch (e) {}
-    localStorage.removeItem('scu_access_token');
-    localStorage.removeItem('scu_refresh_token');
-    localStorage.removeItem('scu_user_info');
     window._tempPasswordChangeUser = null;
     window._tempPasswordChangeToken = null;
 
@@ -13710,6 +13865,7 @@ document.addEventListener('change', (e) => {
     } catch (e) {}
 
     // 1. Switch or load teacher dynamically with preferred course pre-selected
+    window.__ADMIN_EXPLICIT_DOCENTE_CI__ = hasTeacherCi ? String(teacherCi).trim() : null;
     if (typeof window.selectDocenteFromApi === 'function') {
       await window.selectDocenteFromApi(hasTeacherCi ? teacherCi : '', true, courseCode);
     }
@@ -15535,6 +15691,8 @@ document.addEventListener('change', (e) => {
     }
 
     if (currentUser && currentUser.role === 'ROLE_DOCENTE' && targetViewId !== 'view-dashboard' && targetViewId !== 'view1') {
+      targetViewId = 'view-dashboard';
+    } else if (currentUser && currentUser.role === 'ROLE_ADMIN' && targetViewId === 'view1' && !localStorage.getItem('sisa_supervision_audit_course') && !window.__ADMIN_EXPLICIT_DOCENTE_CI__) {
       targetViewId = 'view-dashboard';
     } else if (currentUser && currentUser.role === 'ROLE_DIR_CARRERA' && (!targetViewId || targetViewId === 'view-dashboard')) {
       targetViewId = savedActiveView || 'view2';
@@ -22910,7 +23068,7 @@ document.addEventListener('change', (e) => {
           window.selectDocenteFromApi(cleanCi, true, savedAuditCourse);
         }
       } else if (typeof window.loadDocentesFromApi === 'function') {
-        window.loadDocentesFromApi();
+        window.loadDocentesFromApi(false);
       }
     }, 30);
   };
